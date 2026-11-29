@@ -36,15 +36,17 @@ export function setState(s: CatalogueSet, progress: PullProgress | null): { colo
   return { color: 'off', words: 'Not downloaded' }
 }
 
-/** The kinds the studio has a window for, in the order the list shows them; the others are for apps (speech, transcription). */
-export const STUDIO_KINDS: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'image', 'song', 'video']
+/** The kinds the studio has a window for, in the order the list shows them; the other, speech, is for apps. */
+export const STUDIO_KINDS: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'transcription', 'image', 'song', 'video']
 
 /**
- * The sets the studio offers to get, in its kinds' order: those not all on disk, and those downloading. `keep` names
+ * The sets the studio offers to get, in its kinds' order: those not all on disk, and those downloading. A transcription set
+ * without the studio's id among its aliases is an older backend's, which can't run it, so it isn't offered. `keep` names
  * sets to list even when on disk (one this window just finished getting, so its row says Downloaded rather than vanishing).
  */
 export function offered(sets: readonly CatalogueSet[], keep: ReadonlySet<string> = new Set()): CatalogueSet[] {
-  return sets.filter(s => STUDIO_KINDS.includes(s.kind) && (s.state !== 'PRESENT' || s.downloading || keep.has(s.id)))
+  return sets.filter(s => STUDIO_KINDS.includes(s.kind)
+    && (s.kind !== 'transcription' || s.aliases.some(a => a.startsWith('transcription:'))) && (s.state !== 'PRESENT' || s.downloading || keep.has(s.id)))
     .sort((a, b) => STUDIO_KINDS.indexOf(a.kind) - STUDIO_KINDS.indexOf(b.kind))
 }
 

@@ -42,7 +42,15 @@ describe('backendCommand', () => {
     })
     expect(named.command).toBe('/j25/java')
     expect(named.args).toContain('-Dfornax.library.path=/libs')
+    // Fornax refuses a relative one
+    const relative = backendCommand({ env: { FORNAX_STUDIO_JAR: 'out/k.jar' }, roots: [], port: 1, parentPid: 1, exists: () => false })
+    expect(relative.args).toContain(`-Dfornax.library.path=${process.cwd()}/out/native`)
     expect(named.args.at(-1)).toBe('/k.jar')
+    // the child's own variable too, every entry of it: Fornax reads both, and refuses them all if one is relative
+    const relativeLibs = backendCommand({ env: { FORNAX_STUDIO_JAR: '/k.jar', FORNAX_LIBRARY_PATH: `libs${path.delimiter}/b` }, roots: [], port: 1, parentPid: 1, exists: () => false })
+    const full = `${process.cwd()}/libs${path.delimiter}/b`
+    expect(relativeLibs.args).toContain(`-Dfornax.library.path=${full}`)
+    expect(relativeLibs.env.FORNAX_LIBRARY_PATH).toBe(full)
   })
 
   it('runs java from the PATH when there is no Java of its own or JAVA_HOME', () => {

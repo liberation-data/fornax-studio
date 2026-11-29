@@ -8,4 +8,11 @@ jar="${FORNAX_STUDIO_JAR:-$here/server/fornax-studio-server.jar}"
 # As the app starts it: short Vulkan submissions, so an LTX decode stays under amdgpu's compute timeout.
 export GGML_VK_MAX_NODES_PER_SUBMIT="${GGML_VK_MAX_NODES_PER_SUBMIT:-8}"
 java="${FORNAX_STUDIO_JAVA:-${JAVA_HOME:+$JAVA_HOME/bin/}java}"
-exec "$java" --enable-native-access=ALL-UNNAMED "-Dfornax.library.path=${FORNAX_LIBRARY_PATH:-$(dirname "$jar")/native}" -jar "$jar"
+# a full path: Fornax (0.3.2 on) loads native libraries from nothing else
+libraries="${FORNAX_LIBRARY_PATH:-$(dirname "$jar")/native}"
+full=; IFS=:; set -f
+for p in $libraries; do case "$p" in /*) ;; *) p="$PWD/$p" ;; esac; full="${full:+$full:}$p"; done
+unset IFS; set +f
+libraries="$full"
+if [ -n "${FORNAX_LIBRARY_PATH:-}" ]; then export FORNAX_LIBRARY_PATH="$libraries"; fi
+exec "$java" --enable-native-access=ALL-UNNAMED "-Dfornax.library.path=$libraries" -jar "$jar"

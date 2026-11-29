@@ -1,7 +1,7 @@
 {
   "name": "fornax-studio",
   "productName": "Fornax Studio",
-  "version": "0.2.1",
+  "version": "0.3.2",
   "main": "main.cjs",
   "private": true,
   "description": "Try models with Fornax: chat, images, songs and video, on your GPU, in one JVM.",
@@ -24,7 +24,7 @@
     "test": "vitest run --exclude '**/node_modules/**' --exclude '.next/**'"
   },
   "dependencies": {
-    "@liberation-data/desk": "^0.39.2",
+    "@liberation-data/desk": "^0.40.1",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -77,7 +77,13 @@
         "mesa-vulkan-drivers | vulkan-icd"
       ],
       "afterInstall": "build/linux/after-install.tpl",
-      "afterRemove": "build/linux/after-remove.tpl"
+      "afterRemove": "build/linux/after-remove.tpl",
+      "fpm": [
+        "--replaces",
+        "kiln-studio",
+        "--conflicts",
+        "kiln-studio"
+      ]
     },
     "rpm": {
       "depends": [
@@ -94,7 +100,15 @@
         "(mesa-vulkan-drivers or xorg-x11-drv-nvidia-libs or nvidia-driver-libs)"
       ],
       "afterInstall": "build/linux/after-install.tpl",
-      "afterRemove": "build/linux/after-remove.tpl"
+      "afterRemove": "build/linux/after-remove.tpl",
+      "fpm": [
+        "--rpm-rpmbuild-define",
+        "_build_id_links none",
+        "--replaces",
+        "kiln-studio",
+        "--rpm-posttrans",
+        "build/linux/posttrans.sh"
+      ]
     },
     "mac": {
       "category": "public.app-category.developer-tools",
@@ -120,6 +134,7 @@
       "server-start.cjs",
       "hub-token.cjs",
       "fornax-command.cjs",
+      "app-menu.cjs",
       "package.json",
       "!node_modules/**/*"
     ],

@@ -35,7 +35,7 @@ export function parseEvents(buffer: string): { events: StreamEvent[]; rest: stri
 
 /**
  * POSTs the body as JSON and calls onEvent for each event of the reply as it comes. A reply that is not a stream (a
- * request refused before anything began) is thrown as an Error with the backend's own message.
+ * request refused before anything began) is thrown as an Error with the backend's own message and the reply's status.
  */
 export async function postStream(
   url: string,
@@ -57,7 +57,7 @@ export async function postStream(
     } catch {
       // The status, then.
     }
-    throw new Error(message)
+    throw Object.assign(new Error(message), { status: res.status })
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''

@@ -43,9 +43,10 @@ export const remembered = (storage: Pick<Storage, 'getItem'> = window.localStora
 
 /**
  * The model a kind starts with, when it is in the cache, rather than the smallest: Inspect's presets are made for
- * Qwen3-VL, and the smallest vision model, PaddleOCR-VL, only reads text.
+ * Qwen3-VL, and the smallest vision model, PaddleOCR-VL, only reads text; Whisper large-v3-turbo is the default
+ * transcription model (as fornax transcribe's), where the smallest, base.en, hears English alone.
  */
-const PREFERRED: Partial<Record<Kind, string>> = { vision: 'vision:qwen3-vl-4b' }
+const PREFERRED: Partial<Record<Kind, string>> = { vision: 'vision:qwen3-vl-4b', transcription: 'transcription:whisper-large-v3-turbo' }
 
 /**
  * The model a window uses when none has been chosen, or the one chosen has gone: one already loaded, else the kind's

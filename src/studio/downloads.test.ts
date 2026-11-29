@@ -52,8 +52,9 @@ describe('setState', () => {
 
 describe('offered', () => {
   it('keeps the kinds the studio has windows for, in its order', () => {
-    const sets = [set({ id: 'v', kind: 'video' }), set({ id: 's', kind: 'speech' }), set({ id: 'c', kind: 'chat' }), set({ id: 'i', kind: 'image' })]
-    expect(offered(sets).map(s => s.id)).toEqual(['c', 'i', 'v'])
+    const sets = [set({ id: 'v', kind: 'video' }), set({ id: 's', kind: 'speech' }), set({ id: 'c', kind: 'chat' }), set({ id: 'i', kind: 'image' }),
+      set({ id: 't', kind: 'transcription', aliases: ['transcription:t'] }), set({ id: 'old', kind: 'transcription' })]
+    expect(offered(sets).map(s => s.id)).toEqual(['c', 't', 'i', 'v'])
   })
 
   it('leaves out what is on disk, unless it is downloading or was just got', () => {
