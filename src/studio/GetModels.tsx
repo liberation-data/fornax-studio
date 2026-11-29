@@ -5,7 +5,7 @@ import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cancelPull, hubStatus, loadCatalogue, planPull } from './api'
 import type { CatalogueSet, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, setState } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, setState } from './downloads'
 import { bytes, partsWords } from './format'
 import { licenseName } from './parts'
 import { postStream } from './sse'
@@ -25,7 +25,7 @@ interface Asking {
  * Fornax's catalogue, to get from inside the studio: each set's state, a Get button, and while it downloads its progress
  * (MB/s, time left) and Cancel. The download belongs to the backend: closing the window doesn't stop it, and opening the
  * window again shows it. Before a download, a sheet says what it is: its licence, its size against the free disk, and for
- * a gated repo, the terms to accept and the token to give.
+ * a repo the Hub refuses, its reason, the terms to accept and the token to give.
  */
 export function GetModels({ onGot }: { onGot: () => void }) {
   const [sets, setSets] = useState<CatalogueSet[] | null>(null)
@@ -121,7 +121,7 @@ export function GetModels({ onGot }: { onGot: () => void }) {
             <span>
               {s.title}
               {s.license && <span className="studio-badge" title={s.license}>{licenseName(s.license)}</span>}
-              {s.gated && <span className="studio-badge" title="Accept the model's terms on Hugging Face, and give a token, to download it">gated</span>}
+              {s.gated && <span className="studio-badge" title="Hugging Face gives it only to those who have accepted its terms">gated</span>}
             </span>
             {p ? (
               <>
@@ -168,28 +168,34 @@ export function GetModels({ onGot }: { onGot: () => void }) {
       {asking && (
         <BeforeDownload
           asking={asking}
+          lastDownload={failures[asking.set.id]}
           onCancel={() => setAsking(null)}
           onGet={() => {
             watch(asking.set.id)
             setAsking(null)
           }}
-          onTokenChanged={() => ask(asking.set)}
+          onTokenChanged={() => {
+            // the last download was refused with the token before this one
+            setFailures(({ [asking.set.id]: _, ...rest }) => rest)
+            ask(asking.set)
+          }}
         />
       )}
     </Section>
   )
 }
 
-/** What a download is before it starts: licence, size against free disk, and for a gated repo its terms and the token. */
-function BeforeDownload({ asking, onCancel, onGet, onTokenChanged }: {
+/** What a download is before it starts: licence, size against free disk, and when the Hub has refused it, why, its terms and the token. */
+function BeforeDownload({ asking, lastDownload, onCancel, onGet, onTokenChanged }: {
   asking: Asking
+  lastDownload: PullFailure | undefined
   onCancel: () => void
   onGet: () => void
   onTokenChanged: () => void
 }) {
   const { set, plan, failure } = asking
   const tooBig = plan != null && plan.bytesToDownload > plan.freeBytes
-  const needsToken = failure?.reason === 'ACCESS_DENIED'
+  const refused = refusal(failure, lastDownload)
   return (
     <Sheet
       open
@@ -206,11 +212,8 @@ function BeforeDownload({ asking, onCancel, onGet, onTokenChanged }: {
           <p><strong>Licence:</strong> {set.license}. Check that it allows what you mean to do before you download it.</p>
         )}
         {tooBig && <p className="studio-failure">There isn&apos;t room: free some disk, or point HF_HUB_CACHE at a bigger one.</p>}
-        {set.gated && set.termsUrl && (
-          <p>Its repo is gated: <a href={set.termsUrl} target="_blank" rel="noreferrer">accept its terms on Hugging Face</a>, then give a token that can read it.</p>
-        )}
-        {failure && !needsToken && <p className="studio-failure">{failure.message}</p>}
-        {(set.gated || needsToken) && <HubToken denied={needsToken} termsUrl={failure?.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
+        {failure && !refused && <p className="studio-failure">{failure.message}</p>}
+        {refused && <HubToken message={refused.message} termsUrl={refused.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
       </div>
     </Sheet>
   )
@@ -220,7 +223,7 @@ function BeforeDownload({ asking, onCancel, onGet, onTokenChanged }: {
  * The Hugging Face token, kept in the system's keychain by the desktop app, which gives it to the backend. The page
  * never reads it back: it only learns whether one is kept. In a browser there is no keychain: set HF_TOKEN instead.
  */
-function HubToken({ denied, termsUrl, onChanged }: { denied: boolean; termsUrl: string | null; onChanged: () => void }) {
+function HubToken({ message, termsUrl, onChanged }: { message: string; termsUrl: string | null; onChanged: () => void }) {
   const native = typeof window !== 'undefined' ? window.studioNative : undefined
   const [kept, setKept] = useState<{ set: boolean; usable: boolean } | null>(null)
   const [token, setToken] = useState('')
@@ -243,12 +246,11 @@ function HubToken({ denied, termsUrl, onChanged }: { denied: boolean; termsUrl: 
 
   return (
     <div className="studio-get-token">
-      {denied && (
-        <p className="studio-failure">
-          Hugging Face refused the download{kept?.set ? ' with the token kept' : ': it needs a token'}.
-          {termsUrl && <> Check that you <a href={termsUrl} target="_blank" rel="noreferrer">accepted its terms</a>.</>}
-        </p>
-      )}
+      <p className="studio-failure">
+        {message}
+        {termsUrl && <> <a href={termsUrl} target="_blank" rel="noreferrer">Its terms, to accept</a></>}
+      </p>
+      {kept?.set && <p className="desk-text-small">Sent with the token kept in Fornax Studio. Forget it to use HF_TOKEN or your hf login instead.</p>}
       {!native ? (
         <p className="desk-text-small desk-text-muted">
           {kept?.set ? 'The backend has a token.' : 'Set HF_TOKEN for Fornax’s backend to a token that can read this repo, then try again.'}
