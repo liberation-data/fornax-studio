@@ -1,9 +1,9 @@
 # Fornax Studio
 
 Try models with Fornax: chat with a GGUF model and watch the tokens per second,
-watch it call tools, make an image, a song or a video clip, ask a vision model about a picture, and see what is loaded
-and how much memory it holds. Fornax
-runs the engines (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp) inside one JVM, through Java's FFM API; Fornax Studio is the
+watch it call tools, make an image, a song or a video clip, ask a vision model about a picture, transcribe a recording,
+and see what is loaded and how much memory it holds. Fornax
+runs the engines (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whisper.cpp) inside one JVM, through Java's FFM API; Fornax Studio is the
 desktop app around it, the sibling of [Drivine Studio](https://github.com/liberation-data/drivine-studio) and built the
 same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@liberation-data/desk).
 
@@ -16,8 +16,8 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 
 ## Windows
 
-- **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video and vision
-  presets whose files are all there), which are loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's
+- **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
+  and transcription presets whose files are all there), which are loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's
   own memory use. Load and unload from here. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
@@ -47,6 +47,15 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   text and Qwen3-VL fills the schema from it. The samples are in `public/samples` (see its `NOTICE.md`): the invoice and
   the tray are drawn by `scripts/DrawSamples.java`, with made-up data; the chest X-ray is CC0, from Wikimedia Commons.
   MedGemma's weights are under Google's Health AI Developer Foundations terms, which the window says when it is chosen.
+- **Transcribe**: a recording (dropped on, or chosen) in; its text out, to copy, with the time it took against the
+  audio's length. The models are `fornax transcribe`'s: Whisper large-v3-turbo (the default) and base.en, through
+  whisper.cpp, which can give each word's start and end and take the language spoken, or detect it (base.en hears English only); or Qwen3-ASR 0.6B
+  (marked fast: about twice large-v3-turbo's speed) and 1.7B, through llama.cpp's mtmd, which detect the language
+  themselves and give the text alone, so the window turns off the language and word times for them. Any audio the page
+  can decode (WAV, MP3, M4A, OGG, FLAC) is sent as a 16 kHz mono WAV, the models' own rate; no ffmpeg is needed.
+  It can be up to 52 minutes long (a request is at most 128 MB): split a longer one, unless it is a WAV that
+  fits as it is (a phone call's, at 8 kHz), which is sent so. **Stop** stops at the next token or
+  percent, once any audio being encoded is done. A transcript from Qwen3-ASR that may be cut short is marked.
 
 ## The fornax command
 
@@ -73,7 +82,7 @@ Electron (main.cjs)
  ├─ starts Fornax's backend:  java -jar server/fornax-studio-server.jar   (127.0.0.1:5191, FORNAX_STUDIO_PORT)
  ├─ starts the studio's Next.js server in Electron's own Node        (localhost:5190, PORT)
  └─ opens a window on it
-page ──/api/*──▶ Next.js (src/app/api/[...path]) ──▶ fornax-studio-server ──FFM──▶ llama.cpp · stable-diffusion.cpp · acestep.cpp · yue2.cpp
+page ──/api/*──▶ Next.js (src/app/api/[...path]) ──▶ fornax-studio-server ──FFM──▶ llama.cpp · stable-diffusion.cpp · acestep.cpp · yue2.cpp · whisper.cpp
 ```
 
 The backend is `fornax-studio-server`, a module of the Fornax repository: JDK-only HTTP (`com.sun.net.httpserver`), replies
@@ -114,7 +123,7 @@ Settings, from the environment:
 |---|---|
 | `HF_HUB_CACHE` / `HF_HOME` | where the models are (default `~/.cache/huggingface/hub`) |
 | `HF_TOKEN` | a Hugging Face token for gated repos, when the app can't keep one in the keychain (or in a browser) |
-| `FORNAX_STUDIO_STUB` | kinds of work answered by a stub that loads nothing, as `image,song,video` (or `chat`, `vision`): for trying the app without the GPU |
+| `FORNAX_STUDIO_STUB` | kinds of work answered by a stub that loads nothing, as `image,song,video` (or `chat`, `vision`, `transcription`): for trying the app without the GPU |
 | `FORNAX_STUDIO_FFMPEG` | the ffmpeg that makes a video's .mp4 (else the `PATH`'s) |
 | `GGML_VK_MAX_NODES_PER_SUBMIT` | Vulkan only: 8 unless set, so an LTX decode stays under amdgpu's compute timeout |
 | `FORNAX_STUDIO_BUDGET_GB` | the pool's memory budget (24) |
@@ -136,8 +145,8 @@ with only the modules the jar and the fornax command use (about 60 MB); the app 
 GitHub Actions builds what a release ships, from the Fornax commit in `fornax.ref` (bump it to take a newer Fornax):
 
 - `fornax-backend.yml`, called by the two below once per platform: checks out Fornax, builds the engines the studio runs
-  (`native/build.sh vulkan|metal llama sd acestep yue2`, cached), the backend jar and its jlink'd Java runtime, and
-  checks that all four libraries are there and that the backend starts on it.
+  (`native/build.sh vulkan|metal llama sd acestep yue2 whisper`, cached), the backend jar and its jlink'd Java runtime,
+  and checks that all five libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
   unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing.
 - `macos-signed.yml`: a `.dmg` and a `.zip` for Apple silicon (Intel Macs aren't supported), Metal, signed with a Developer ID and

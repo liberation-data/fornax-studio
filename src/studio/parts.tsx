@@ -6,6 +6,7 @@ import type { TextareaHTMLAttributes } from 'react'
 import type { Kind, Model } from './api'
 import { bytes, seconds } from './format'
 import { useStudio } from './state'
+import { transcriptionTraits } from './transcription'
 
 /** The model a window uses, chosen from those of its kind in the cache; one not downloaded in full is listed, dimmed. */
 export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean }) {
@@ -25,12 +26,18 @@ export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean
         value: m.id,
         label: m.name,
         description: m.available
-          ? `${bytes(m.sizeBytes)}${m.loaded ? ' · loaded' : ''}${m.stub ? ' · stub' : ''}${m.license ? ` · ${licenseName(m.license)}` : ''}`
+          ? pickerDetail(m)
           : 'Missing files: see Models',
         disabled: !m.available,
       }))}
     />
   )
+}
+
+/** What the model picker says under a model's name: its size, then whether it is loaded, a stub, licensed, fast or text only. */
+export function pickerDetail(m: Pick<Model, 'kind' | 'sizeBytes' | 'loaded' | 'stub' | 'license' | 'defaults'>): string {
+  const traits = transcriptionTraits(m)
+  return `${bytes(m.sizeBytes)}${m.loaded ? ' · loaded' : ''}${m.stub ? ' · stub' : ''}${m.license ? ` · ${licenseName(m.license)}` : ''}${traits ? ` · ${traits}` : ''}`
 }
 
 /** The license's name, before what it says of it: "CC BY-NC 4.0". */
@@ -80,7 +87,7 @@ export function StubNotice({ kind }: { kind: Kind }) {
   if (!status?.stubs.includes(kind)) return null
   return (
     <p className="studio-stub" role="note">
-      <strong>Stub backend.</strong> {kind === 'image' ? 'Images' : kind === 'song' ? 'Songs' : kind === 'video' ? 'Videos' : kind === 'vision' ? 'Answers' : 'Replies'} here are placeholders
+      <strong>Stub backend.</strong> {kind === 'image' ? 'Images' : kind === 'song' ? 'Songs' : kind === 'video' ? 'Videos' : kind === 'vision' ? 'Answers' : kind === 'transcription' ? 'Transcripts' : 'Replies'} here are placeholders
       made without loading the model (FORNAX_STUDIO_STUB={status.stubs.join(',')}). The request is the real one.
     </p>
   )
