@@ -4,6 +4,7 @@ name: Fornax backend
 # engines' native libraries it loads through FFM, and a Java runtime jlink'd for it, so the app needs no Java of its
 # own. Called by linux-build.yml and macos-signed.yml, once per platform; it leaves server/ as a tar (a tar, as an
 # artifact alone would drop the executable bits of jre/bin/java) for their packaging jobs to unpack.
+# main-backend.yml calls it too, for its caches only, with no artifact.
 #
 # NO SIGNING SECRETS. This job builds third-party C++ (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whisper.cpp, fetched by Fornax's
 # native/build.sh at the commits Fornax pins) and runs Gradle, so it is kept apart from the job that may see the Apple
@@ -24,9 +25,9 @@ on:
         type: string
         required: true
       artifact:
-        description: The name of the artifact to leave server.tar in
+        description: The name of the artifact to leave server.tar in, or nothing to leave none
         type: string
-        required: true
+        default: ''
     outputs:
       version:
         description: The version of the Fornax release that was built, or nothing when fornax.ref is no release
@@ -100,8 +101,7 @@ jobs:
       # missed on every Fornax bump (as in fornax#90). A run restores main's cache where there is one.
       - uses: gradle/actions/setup-gradle@v6
         with:
-          # Save from every run, not only main's: no workflow here runs on a push to main, so main's cache exists only
-          # after a build there is dispatched by hand. A pull request's or tag's cache serves its own re-runs.
+          # Save from every run, not only main's (main-backend.yml): a pull request's or tag's cache serves its own re-runs.
           cache-read-only: false
 
       - name: Install build tools (Linux)
@@ -224,9 +224,11 @@ jobs:
           HF_HUB_CACHE="$RUNNER_TEMP/hf" env -u JAVA_HOME sh server/fornax-cli/bin/fornax list
 
       - name: Pack server/
+        if: inputs.artifact != ''
         run: tar -C server -cf server.tar .
 
       - name: Upload
+        if: inputs.artifact != ''
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.artifact }}

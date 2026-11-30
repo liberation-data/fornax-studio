@@ -148,7 +148,7 @@ with only the modules the jar and the fornax command use (about 60 MB); the app 
 GitHub Actions builds what a release ships, from the Fornax commit in `fornax.ref` (bump it to take a newer Fornax). For a release,
 that must be the commit of the Fornax release of the same version, and `package.json` must say that version too, or the build fails:
 
-- `fornax-backend.yml`, called by the two below once per platform: checks out Fornax, builds the engines the studio runs
+- `fornax-backend.yml`, called by the three below: checks out Fornax, builds the engines the studio runs
   (`native/build.sh vulkan|metal llama sd acestep yue2 whisper`, cached), the backend jar and its jlink'd Java runtime,
   and checks that all five libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
@@ -156,8 +156,10 @@ that must be the commit of the Fornax release of the same version, and `package.
   upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`).
 - `macos-signed.yml`: a `.dmg` and a `.zip` for Apple silicon (Intel Macs aren't supported), Metal, signed with a Developer ID and
   notarized, in the `apple-signing` environment.
+- `main-backend.yml`: only the Linux backend, on a push to main that changes it, for the caches pull requests start from.
+  It keeps no artifacts.
 
-By hand (Actions, Run workflow) they keep what they built as the run's artifacts; on a published release (a `v*` tag)
+By hand (Actions, Run workflow) the two packaging workflows keep what they built as the run's artifacts; on a published release (a `v*` tag)
 they attach it to the release. Models are never bundled: the app finds them in the Hugging Face cache.
 
 The workflows read the Fornax repository with a deploy key: a read-only deploy key on `liberation-data/fornax4j`,
