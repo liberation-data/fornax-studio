@@ -18,7 +18,7 @@ interface Studio {
   choose: (kind: Kind, id: string) => void
   load: (id: string) => Promise<void>
   unload: (id: string) => Promise<void>
-  /** A load or unload asked for from the Models window, and not yet answered. */
+  /** A load or unload asked for from the Models or Memory window, and not yet answered. */
   pending: ReadonlySet<string>
 }
 
@@ -61,21 +61,43 @@ export function defaultModel(models: readonly Model[], kind: Kind, wanted?: stri
     ?? [...usable].sort((a, b) => a.sizeBytes - b.sizeBytes)[0] ?? null
 }
 
+/**
+ * Whether a status that couldn't be read means the backend is down. Once it has answered, one request that fails says
+ * nothing (a laptop waking drops them), so what is shown doesn't change and change back; two in a row do.
+ */
+export function outages() {
+  let failures = 0
+  let known = false
+  return {
+    answered() {
+      failures = 0
+      known = true
+    },
+    failed: (why: string): string | null => (++failures > 1 || !known ? why : null),
+  }
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [wanted, setWanted] = useState<Partial<Record<Kind, string>>>({})
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
 
+  const [outage] = useState(outages)
+
   const refresh = useCallback(() => {
     loadStatus().then(
       s => {
+        outage.answered()
         setStatus(s)
         setProblem(null)
       },
-      (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => {
+        const why = outage.failed(e instanceof Error ? e.message : String(e))
+        if (why !== null) setProblem(why)
+      },
     )
-  }, [])
+  }, [outage])
 
   useEffect(() => {
     setWanted(remembered())

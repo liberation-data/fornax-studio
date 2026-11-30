@@ -16,7 +16,19 @@ html, body { height: 100%; margin: 0; }
 
 .studio-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* The pool, at the end of the menu bar. */
+/* What Fornax holds, in the desk's top right corner, under the windows. */
+.studio-applet {
+  position: absolute; top: var(--desk-space-3); right: var(--desk-space-3); z-index: 0; display: flex; flex-direction: column; gap: 2px;
+  padding: var(--desk-space-2) var(--desk-space-3); border: 1px solid var(--desk-rule); border-radius: var(--desk-control-radius);
+  background: color-mix(in srgb, var(--desk-surface) 82%, transparent); color: var(--desk-ink); font: inherit;
+  font-size: var(--desk-text-small); text-align: left; cursor: default;
+}
+.studio-applet:hover { background: var(--desk-surface); }
+/* The keyboard can reach it under a window: it comes to the front while it has the focus. */
+.studio-applet:focus-visible { z-index: 1000; }
+/* On touch the desk's one window has no layer of its own to be over it. */
+.desk-stage[data-layout="fullscreen"]:has(> .desk-window:not([data-hidden])) > .studio-applet { display: none; }
+
 .studio-pool { display: inline-flex; align-items: center; gap: 6px; }
 .studio-pool-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--desk-muted); }
 .studio-pool-dot[data-state='loaded'] { background: var(--studio-ember); box-shadow: 0 0 6px var(--studio-ember); }
@@ -50,7 +62,7 @@ html, body { height: 100%; margin: 0; }
 .studio-meter { display: flex; flex-direction: column; gap: var(--desk-space-1); font-size: var(--desk-text-small); }
 .studio-meter-head { display: flex; justify-content: space-between; gap: var(--desk-space-2); }
 .studio-meter-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--desk-ink) 10%, transparent); overflow: hidden; }
-.studio-meter-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #e2a33b, var(--studio-ember)); transition: width 300ms var(--desk-ease); }
+.studio-meter-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--studio-ember-soft), var(--studio-ember)); transition: width 300ms var(--desk-ease); }
 .studio-meter-fill[data-high] { background: var(--desk-bad); }
 .studio-state { display: inline-flex; align-items: center; gap: var(--desk-space-2); }
 .studio-model-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
@@ -132,7 +144,7 @@ html, body { height: 100%; margin: 0; }
 }
 .studio-inspect-box span {
   position: absolute; left: -3px; bottom: 100%; margin-bottom: 4px; padding: 1px 6px; border-radius: 4px; white-space: nowrap;
-  background: var(--studio-ember); color: #1b0f08; font-size: var(--desk-text-caption); font-weight: 600;
+  background: var(--studio-ember); color: var(--studio-on-ember); font-size: var(--desk-text-caption); font-weight: 600;
 }
 @keyframes studio-box-in { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: none; } }
 .studio-inspect-answer {
@@ -171,3 +183,51 @@ html, body { height: 100%; margin: 0; }
 .studio-get-sheet { display: flex; flex-direction: column; gap: var(--desk-space-3); max-width: 36rem; }
 .studio-get-token { display: flex; flex-direction: column; gap: var(--desk-space-2); }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
+
+/*
+ * What can't be used now, still readable: the desk fades it (opacity .45), which takes its text under 3:1. Its words are
+ * muted instead, on a flat ground.
+ */
+.desk-button:disabled, .desk-segment:disabled, .desk-popup-button:disabled, .desk-popup-option[aria-disabled] { opacity: 1; color: var(--desk-muted); }
+.desk-button:disabled:not([data-intent="quiet"]) { border-color: var(--desk-rule); background: color-mix(in srgb, var(--desk-ink) 5%, var(--desk-surface)); box-shadow: none; }
+
+/* Settings */
+.studio-settings { display: flex; flex-direction: column; gap: var(--desk-space-5); padding: var(--desk-space-5); overflow: auto; }
+
+/* About: a name and its value to a line, all of it selectable. */
+.studio-about { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: 0; color: var(--desk-ink); font-size: var(--desk-text-body); }
+p.studio-about { padding: var(--desk-space-5); box-sizing: border-box; }
+.studio-about-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--desk-space-5); user-select: text; }
+.studio-about-scroll > * { max-width: 560px; margin-inline: auto; }
+.studio-about-brand { display: flex; flex-direction: column; align-items: center; gap: var(--desk-space-2); padding-bottom: var(--desk-space-4); text-align: center; }
+.studio-about-brand h2 { margin: 0; font-size: var(--desk-text-title); font-weight: 600; }
+.studio-about-brand h2 span { font-weight: 400; color: var(--desk-muted); }
+.studio-about-brand p, .studio-about-none { margin: 0; color: var(--desk-muted); text-align: center; text-wrap: balance; }
+.studio-about h3 { margin: var(--desk-space-4) 0 var(--desk-space-1); font-size: var(--desk-text-small); font-weight: 600; color: var(--desk-muted); }
+.studio-about dl { margin: 0; padding: var(--desk-space-2) 0; border-block: 1px solid var(--desk-rule); }
+.studio-about dl div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--desk-space-3); align-items: baseline; padding: 3px 0; }
+.studio-about dt { color: var(--desk-muted); font-size: var(--desk-text-small); }
+.studio-about dd { margin: 0; overflow-wrap: anywhere; }
+.studio-about dd[data-unknown] { color: var(--desk-muted); }
+.studio-about-note { display: block; margin-top: 2px; color: var(--desk-muted); font-size: var(--desk-text-small); }
+.studio-about-copy { margin-block: var(--desk-space-4) 0; color: var(--desk-muted); font-size: var(--desk-text-small); text-align: center; }
+.studio-about-foot { display: flex; align-items: center; gap: var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-5); border-top: 1px solid var(--desk-rule); }
+
+/* Logs */
+.studio-logs { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.studio-logs-failed { margin: 0; padding: var(--desk-space-3) var(--desk-space-4); border-bottom: 1px solid var(--desk-bad); background: color-mix(in srgb, var(--desk-bad) 12%, var(--desk-surface)); color: var(--desk-ink); font-size: var(--desk-text-body); overflow-wrap: anywhere; }
+.studio-logs-failed strong { display: block; font-size: var(--desk-text-lead); }
+.studio-logs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); padding: var(--desk-space-2) var(--desk-space-4); border-bottom: 1px solid var(--desk-rule); }
+.studio-logs-bar .desk-field { flex: 1 1 12rem; min-width: 10rem; }
+.studio-logs-lines { flex: 1; min-height: 0; overflow: auto; padding: var(--desk-space-2) 0; background: var(--desk-page); color: var(--desk-ink); font: var(--desk-text-small)/18px var(--desk-font-mono); user-select: text; overflow-anchor: none; }
+.studio-logs-lines:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: -2px; }
+.studio-logs-block { content-visibility: auto; contain-intrinsic-size: auto 1800px; }
+.studio-logs-line { padding: 0 var(--desk-space-4); min-height: 18px; white-space: pre; border-inline-start: 3px solid transparent; }
+.studio-logs[data-wrap] .studio-logs-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.studio-logs-line[data-level='warn'] { border-inline-start-color: var(--desk-warn); }
+.studio-logs-line[data-level='error'] { border-inline-start-color: var(--desk-bad); }
+.studio-logs-line[data-level='error'] .studio-logs-text { color: color-mix(in srgb, var(--desk-bad) 80%, var(--desk-ink)); }
+.studio-logs-line span { margin-inline-end: 1ch; color: var(--desk-muted); }
+.studio-logs-line .studio-logs-text { margin: 0; color: inherit; }
+.studio-logs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); padding: var(--desk-space-2) var(--desk-space-4); border-top: 1px solid var(--desk-rule); font-size: var(--desk-text-small); color: var(--desk-muted); }
+.studio-logs-foot > :first-child { margin-inline-end: auto; }

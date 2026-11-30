@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { remembered } from './state'
+import { outages, remembered } from './state'
 
 const storage = (items: Record<string, string>) => ({ getItem: (key: string) => items[key] ?? null })
 
@@ -14,5 +14,22 @@ describe('remembered', () => {
   it('is empty with nothing chosen, or what is kept is not JSON', () => {
     expect(remembered(storage({}))).toEqual({})
     expect(remembered(storage({ 'fornax-studio.chosen': '{' }))).toEqual({})
+  })
+})
+
+describe('the backend not answering', () => {
+  it('is said at once when it has never answered', () => {
+    expect(outages().failed('HTTP 502')).toBe('HTTP 502')
+  })
+  it('is not said for one request that fails between answers, as when a laptop wakes', () => {
+    const o = outages()
+    o.answered()
+    expect(o.failed('Failed to fetch')).toBeNull()
+    o.answered()
+    expect(o.failed('Failed to fetch')).toBeNull()
+    expect(o.failed('HTTP 502')).toBe('HTTP 502')
+    expect(o.failed('HTTP 502')).toBe('HTTP 502')
+    o.answered()
+    expect(o.failed('HTTP 502')).toBeNull()
   })
 })

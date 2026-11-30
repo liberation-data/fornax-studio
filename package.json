@@ -135,6 +135,9 @@
       "hub-token.cjs",
       "fornax-command.cjs",
       "app-menu.cjs",
+      "app-theme.cjs",
+      "about.cjs",
+      "log.cjs",
       "package.json",
       "!node_modules/**/*"
     ],

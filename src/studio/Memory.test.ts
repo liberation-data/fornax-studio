@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Model, Status } from './api'
+import { AppletText, Memory } from './Memory'
+import { unloadable } from './pool'
+
+const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
+vi.mock('./state', () => ({ useStudio: () => studio.current }))
+
+const model = (id: string, extra: Partial<Model> = {}) => ({ id, name: id, loaded: true, inUse: false, loading: false, stub: false, sizeBytes: 1024, ...extra }) as Model
+const gpu = [{ card: 'card0', vramUsed: 1024, vramTotal: 2048, gttUsed: null, gttTotal: null }]
+const status = (...models: Model[]) => ({ models, loadedBytes: 1024, budgetBytes: 4096, gpu }) as unknown as Status
+const given = (extra: Record<string, unknown>) => {
+  studio.current = { status: null, problem: null, unload: () => {}, pending: new Set(), ...extra }
+}
+const draw = () => renderToStaticMarkup(createElement(Memory))
+const button = (html: string, label: string) => [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(m => m[0]).find(b => b.includes(`>${label}<`)) ?? ''
+
+beforeEach(() => given({}))
+
+describe('the Memory window', () => {
+  it('shows what is loaded, and no stub nor model that only is loading', () => {
+    given({ status: status(model('one'), model('two', { inUse: true }), model('coming', { loaded: false, loading: true }), model('pretend', { stub: true })) })
+    const html = draw()
+    for (const shown of ['one', 'two', 'Idle', 'Working', '1.00 KB of 4.00 KB', 'VRAM, card0']) expect(html).toContain(shown)
+    expect(html).not.toMatch(/coming|pretend/)
+    expect(button(html, 'Unload All')).not.toContain('disabled')
+  })
+  it('says the backend is down', () => {
+    given({ problem: 'HTTP 502' })
+    expect(draw()).toContain('not answering: HTTP 502')
+  })
+  it('has nothing to unload when all is in use, loading or already being unloaded', () => {
+    const models = [model('two', { inUse: true }), model('coming', { loaded: false, loading: true }), model('going')]
+    expect(unloadable(status(...models), new Set(['going']))).toEqual([])
+    given({ status: status(...models), pending: new Set(['going']) })
+    expect(button(draw(), 'Unload All')).toContain('disabled')
+    expect(unloadable(status(...models, model('one')), new Set(['going'])).map(m => m.id)).toEqual(['one'])
+  })
+})
+
+describe('the applet', () => {
+  const applet = (engine: string | null) => renderToStaticMarkup(createElement(AppletText, { engine }))
+  it('says what is loaded, the GPU\'s memory and the engine', () => {
+    given({ status: status(model('one')) })
+    for (const said of ['1 loaded', 'GPU memory', 'Vulkan', 'data-state="loaded"']) expect(applet('Vulkan')).toContain(said)
+  })
+  it('says that the backend is down, and nothing it knew before', () => {
+    given({ status: status(model('one')), problem: 'HTTP 502' })
+    expect(applet('Vulkan')).toContain('Fornax backend not answering')
+    expect(applet('Vulkan')).not.toMatch(/loaded|GPU memory|Vulkan/)
+  })
+  it('is not over the one window the desk shows on touch, which has no layer of its own', () => {
+    const css = readFileSync(path.join(import.meta.dirname, 'studio.css'), 'utf8')
+    expect(css).toContain('.desk-stage[data-layout="fullscreen"]:has(> .desk-window:not([data-hidden])) > .studio-applet { display: none; }')
+  })
+})

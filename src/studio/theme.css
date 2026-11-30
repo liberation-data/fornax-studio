@@ -1,11 +1,20 @@
 /*
- * Fornax's colours: fired clay, ember and soot, in place of the desk's own. Light and dark follow the system, as the
- * desk's do, or the page's `data-theme` when it is set. The selectors are the desk's, so this sheet, loaded after it,
- * wins without raising anything's specificity.
+ * Fornax's colours: fired clay, ember and soot, in place of the desk's own; and, when the page's `data-palette` says so,
+ * a neutral set of greys. Light and dark follow the system, as the desk's do, or the page's `data-theme` when it is set
+ * (theme.ts sets both). The selectors are the desk's, so this sheet, loaded after it, wins without raising anything's
+ * specificity; the neutral ones add their attribute to them. theme.test.ts holds every set to its contrast.
  */
 :root {
+  color-scheme: light;
   --studio-soot: #160e0b;
   --studio-ember: #f26b1d;
+  --studio-ember-soft: #e2a33b;
+  --studio-on-ember: #1b0f08;
+  /* What is behind the windows, and text straight on it. */
+  --studio-wall: linear-gradient(180deg, #120b08, #2a140a 70%, #3b1a0a);
+  --studio-on-wall: rgb(255 255 255 / 82%);
+  --studio-on-wall-title: #ffffff;
+  --studio-on-wall-shadow: 0 1px 12px rgb(0 0 0 / 60%);
 
   --desk-ground: #e7d8cd;
   --desk-surface: #fffdfb;
@@ -14,7 +23,7 @@
   --desk-ink: #2b1a13;
   --desk-muted: #6e5247;
   --desk-rule: #e8d9cf;
-  --desk-accent: #b9470f;
+  --desk-accent: #bd4910;
   --desk-on-accent: #ffffff;
   --desk-field-bg: #ffffff;
   --desk-badge: var(--studio-ember);
@@ -74,9 +83,96 @@
   --studio-frost: rgb(255 255 255 / 12%);
 }
 
+/* The neutral set: greys and a blue, on a plain wall. */
+:root[data-palette="neutral"] {
+  --studio-ember: #2b5fd9;
+  --studio-ember-soft: #7fa2f0;
+  --studio-on-ember: #ffffff;
+  --studio-wall: linear-gradient(180deg, #eceef1, #d9dde3);
+  --studio-on-wall: #4a5261;
+  --studio-on-wall-title: #1b1f27;
+  --studio-on-wall-shadow: none;
+  --desk-ground: #e4e6ea;
+  --desk-surface: #ffffff;
+  --desk-titlebar: #f3f4f6;
+  --desk-page: #f4f5f7;
+  --desk-ink: #1b1f27;
+  --desk-muted: #5a6372;
+  --desk-rule: #d9dde4;
+  --desk-accent: #2b5fd9;
+  --desk-on-accent: #ffffff;
+  --desk-badge-ink: #ffffff;
+  --desk-dock-glass: rgb(250 251 252 / 78%);
+  --desk-dock-icon: linear-gradient(160deg, #ffffff, #eceff5);
+  --desk-shadow: 0 1px 2px rgb(16 24 40 / 8%), 0 12px 32px rgb(16 24 40 / 14%);
+  --desk-shadow-floating: 0 2px 4px rgb(16 24 40 / 10%), 0 24px 60px rgb(16 24 40 / 24%);
+  --studio-glow: transparent;
+  --studio-brick: transparent;
+  --studio-frost: rgb(250 251 252 / 72%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="neutral"]:not([data-theme="light"]) {
+    --studio-ember: #7db0ff;
+    --studio-ember-soft: #4f7fc9;
+    --studio-on-ember: #0b1526;
+    --studio-wall: linear-gradient(180deg, #17181b, #0f1012);
+    --studio-on-wall: #a9b0bb;
+    --studio-on-wall-title: #eceef1;
+    --studio-on-wall-shadow: none;
+    --desk-ground: #17181b;
+    --desk-surface: #202226;
+    --desk-titlebar: #1a1c1f;
+    --desk-page: #26282c;
+    --desk-ink: #eceef1;
+    --desk-muted: #a9b0bb;
+    --desk-rule: #383b42;
+    --desk-accent: #7db0ff;
+    --desk-on-accent: #0b1526;
+    --desk-badge-ink: #0b1526;
+    --desk-field-bg: rgb(0 0 0 / 28%);
+    --desk-dock-glass: rgb(23 24 27 / 66%);
+    --desk-dock-icon: linear-gradient(160deg, #34373d, #1c1e22);
+    --desk-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+    --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 65%);
+    --studio-glow: transparent;
+    --studio-brick: transparent;
+    --studio-frost: rgb(255 255 255 / 10%);
+  }
+}
+
+:root[data-palette="neutral"][data-theme="dark"] {
+  --studio-ember: #7db0ff;
+  --studio-ember-soft: #4f7fc9;
+  --studio-on-ember: #0b1526;
+  --studio-wall: linear-gradient(180deg, #17181b, #0f1012);
+  --studio-on-wall: #a9b0bb;
+  --studio-on-wall-title: #eceef1;
+  --studio-on-wall-shadow: none;
+  --desk-ground: #17181b;
+  --desk-surface: #202226;
+  --desk-titlebar: #1a1c1f;
+  --desk-page: #26282c;
+  --desk-ink: #eceef1;
+  --desk-muted: #a9b0bb;
+  --desk-rule: #383b42;
+  --desk-accent: #7db0ff;
+  --desk-on-accent: #0b1526;
+  --desk-badge-ink: #0b1526;
+  --desk-field-bg: rgb(0 0 0 / 28%);
+  --desk-dock-glass: rgb(23 24 27 / 66%);
+  --desk-dock-icon: linear-gradient(160deg, #34373d, #1c1e22);
+  --desk-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+  --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 65%);
+  --studio-glow: transparent;
+  --studio-brick: transparent;
+  --studio-frost: rgb(255 255 255 / 10%);
+}
+
 /*
  * The fornax: soot-dark brickwork (courses of mortar every 28px, joints staggered a half-brick each course), lit from
- * below by the glow of its mouth. Drawn the same in both schemes, as Drivine's water is: it is the place, not a colour.
+ * below by the glow of its mouth. Drawn the same in Fornax's light and dark, as Drivine's water is: it is the place,
+ * not a colour. The neutral set has a plain wall.
  */
 .studio-screen .desk-stage { background: none; }
 .studio {
@@ -85,11 +181,11 @@
     repeating-linear-gradient(0deg, var(--studio-brick) 0 1px, transparent 1px 28px),
     repeating-linear-gradient(90deg, var(--studio-brick) 0 1px, transparent 1px 84px) 0 0 / 84px 56px,
     repeating-linear-gradient(90deg, var(--studio-brick) 0 1px, transparent 1px 84px) 42px 28px / 84px 56px,
-    linear-gradient(180deg, #120b08, #2a140a 70%, #3b1a0a);
+    var(--studio-wall);
 }
 
-.studio-screen .desk-stage > .studio-hint { color: rgb(255 255 255 / 82%); text-shadow: 0 1px 12px rgb(0 0 0 / 60%); }
-.studio-screen .desk-stage > .studio-hint h2 { color: #ffffff; }
+.studio-screen .desk-stage > .studio-hint { color: var(--studio-on-wall); text-shadow: var(--studio-on-wall-shadow); }
+.studio-screen .desk-stage > .studio-hint h2 { color: var(--studio-on-wall-title); }
 
 /* The menu bar: frosted glass over the brick, lit at its top edge. */
 .studio > .desk-menubar {

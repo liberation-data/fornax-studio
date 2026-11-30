@@ -15,7 +15,6 @@ function cleanMenus(menus) {
     id: text(menu.id),
     label: text(menu.label),
     primary: menu.primary === true,
-    status: menu.status === true,
     items: (Array.isArray(menu.items) ? menu.items : []).slice(0, MAX_ITEMS).flatMap(item => {
       if (item?.type === 'separator') return [{ type: 'separator' }];
       const label = text(item?.label);
@@ -76,20 +75,19 @@ const grouped = groups => groups.filter(group => group.length).flatMap((group, i
 
 /**
  * The menu bar as an Electron template. `menus` are the page's (cleanMenus): its own (`primary`) and Window join the app's,
- * its status menus go last. With none, as while the page loads, the app's own commands are all still there.
+ * the rest go between them. With none, as while the page loads, the app's own commands are all still there.
  */
 function menuTemplate({ platform, name, menus, choose, commands, showLog, openLink }) {
   const isMac = platform === 'darwin';
   const items = menu => (menu?.items ?? []).map(item => pageItem(item, choose));
   const primary = menus.find(menu => menu.primary);
-  const windows = menus.find(menu => !menu.primary && !menu.status && menu.id === 'window');
-  const rest = menus.filter(menu => menu !== primary && menu !== windows && !menu.status);
+  const windows = menus.find(menu => !menu.primary && menu.id === 'window');
+  const rest = menus.filter(menu => menu !== primary && menu !== windows);
   const submenu = menu => ({ label: plain(menu.label), submenu: items(menu) });
   return [
     {
       label: name,
       submenu: grouped([
-        isMac ? [{ role: 'about' }] : [],
         items(primary),
         commands,
         [{ label: isMac ? 'Show Log File in Finder' : 'Show Log File', click: showLog }],
@@ -123,7 +121,6 @@ function menuTemplate({ platform, name, menus, choose, commands, showLog, openLi
         { label: 'Report an Issue…', click: () => openLink('https://github.com/liberation-data/fornax-studio/issues/new') },
       ],
     },
-    ...menus.filter(menu => menu.status).map(submenu),
   ];
 }
 

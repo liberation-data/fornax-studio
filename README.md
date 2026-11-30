@@ -17,8 +17,7 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
-  and transcription presets whose files are all there), which are loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's
-  own memory use. Load and unload from here. **Get models** lists the models Fornax knows by name that aren't all on
+  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
@@ -58,6 +57,16 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   It can be up to 52 minutes long (a request is at most 128 MB): split a longer one, unless it is a WAV that
   fits as it is (a phone call's, at 8 kHz), which is sent so. **Stop** stops at the next token or
   percent, once any audio being encoded is done. A transcript from Qwen3-ASR that may be cut short is marked.
+- **Memory**: the models loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's own memory
+  use. Unload one, or all that aren't in use. A small panel in the desk's top right corner, under the windows, says the same
+  in brief, with the GPU engine, and opens this window. The window's title says so too when the backend isn't answering.
+- **Settings** (Fornax Studio menu, Ctrl+, or ⌘,): the theme. Light, dark or the system's, in Fornax's colours or neutral
+  ones; it applies at once and is kept.
+- **About** (Fornax Studio menu, and the dock): what is running (the app, the engine, the GPU, Java, the model folder, the logs), and a
+  button that copies it as text for a bug report, the home folder shortened. What can't be read says unknown.
+- **Logs** (Window menu): what the app, its backend and its server say, live: follow or pause, search, filter by level and
+  source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
+  backend fails to start, this window opens with the reason.
 
 ## The fornax command
 
