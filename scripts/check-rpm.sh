@@ -2,7 +2,8 @@
 # check-rpm.sh <new.rpm> [<old.rpm>...]: run as root in a throwaway Fedora container. Installs the package for real, so
 # its scripts run, then upgrades to it from each old one, and checks what is left each time: the app's and the fornax
 # command's links, and after removing it, neither. A dnf or scriptlet failure fails. FORNAX_VERSION: what `fornax
-# --version` must say, when it is known. An old package of the new one's version is skipped: it would be no upgrade.
+# --version` must say, when it is known. An old package that isn't older is skipped: dnf would install the
+# new one over it, as a downgrade.
 set -euo pipefail
 new=$1; shift
 # no tsflags here: dnf ignores an unknown one with a warning, and tsflags=test would run no script
@@ -28,7 +29,7 @@ dnf install "$new"; present "new install"
 dnf remove "$pkg"; absent "removed"
 for old in "$@"; do
   v=$(rpm -qp --qf '%{VERSION}' "$old")
-  if [ "$v" = "$version" ]; then echo "from $v: the same version, skipped"; continue; fi
+  if [ "$(printf '%s\n' "$v" "$version" | sort -V | tail -n 1)" = "$v" ]; then echo "from $v: not older than $version, skipped"; continue; fi
   dnf install "$old"; dnf install "$new"; present "upgraded from $v"
   dnf remove "$pkg"; absent "removed after $v"
 done

@@ -9,7 +9,7 @@ name: Fornax backend
 # native/build.sh at the commits Fornax pins) and runs Gradle, so it is kept apart from the job that may see the Apple
 # certificate: it runs in no environment, and is handed only the read-only deploy key for the Fornax repository.
 #
-# WHICH FORNAX. Fornax is private, at liberation-data/fornax4j. The commit built is the one in fornax.ref, so a release builds
+# WHICH FORNAX. Fornax is at liberation-data/fornax4j. The commit built is the one in fornax.ref, so a release builds
 # the same backend however much later it is re-run; bump fornax.ref to take a newer Fornax.
 
 on:
