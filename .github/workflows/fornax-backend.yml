@@ -4,6 +4,7 @@ name: Fornax backend
 # engines' native libraries it loads through FFM, and a Java runtime jlink'd for it, so the app needs no Java of its
 # own. Called by linux-build.yml and macos-signed.yml, once per platform; it leaves server/ as a tar (a tar, as an
 # artifact alone would drop the executable bits of jre/bin/java) for their packaging jobs to unpack.
+# main-backend.yml calls it too, for its caches only, with no artifact.
 #
 # NO SIGNING SECRETS. This job builds third-party C++ (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whisper.cpp, fetched by Fornax's
 # native/build.sh at the commits Fornax pins) and runs Gradle, so it is kept apart from the job that may see the Apple
