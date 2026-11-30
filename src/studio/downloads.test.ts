@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogueSet, PullProgress } from './api'
-import { byteRate, catalogueEmpty, latest, offered, progressWords, setState, timeLeft } from './downloads'
+import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setState, timeLeft, withoutRefusals } from './downloads'
 
 const progress = (p: Partial<PullProgress>): PullProgress => ({
   id: 'flux2-klein', role: 'diffusion_model', file: 'flux.safetensors', index: 0, count: 3, phase: 'DOWNLOADING',
@@ -103,5 +103,28 @@ describe('latest', () => {
     await Promise.allSettled([early.promise, late.promise])
     await Promise.resolve()
     expect(seen).toEqual(['ACCESS_DENIED'])
+  })
+})
+
+describe('refusal', () => {
+  const denied = { id: 'ltx', reason: 'ACCESS_DENIED', message: 'the Hub said no', termsUrl: 'https://huggingface.co/x' }
+  it('is none before the Hub refuses, gated or not', () => {
+    expect(refusal(null, null)).toBeNull()
+    expect(refusal(null, undefined)).toBeNull()
+  })
+  it('is the size’s, with the Hub’s own message', () => expect(refusal(denied, null)).toBe(denied))
+  it('is the last download’s when anyone may ask the size', () => expect(refusal(null, denied)).toBe(denied))
+  it('gives way to the size’s own failure, which is later', () =>
+    expect(refusal({ id: 'ltx', reason: 'IO', message: 'no network' }, denied)).toBeNull())
+  it('is no other failure', () => expect(refusal({ ...denied, reason: 'IO' }, { ...denied, reason: 'DISK_SPACE' })).toBeNull())
+})
+
+describe('withoutRefusals', () => {
+  const failure = (id: string, reason: string) => ({ id, reason, message: reason })
+  it('drops every set’s refusal, whichever set’s sheet the token was given in, and keeps other failures', () => {
+    const failures = { ltx: failure('ltx', 'ACCESS_DENIED'), gemma: failure('gemma', 'ACCESS_DENIED'), flux: failure('flux', 'DISK_SPACE') }
+    const left = withoutRefusals(failures)
+    expect(refusal(null, left.gemma)).toBeNull()
+    expect(left).toEqual({ flux: failures.flux })
   })
 })

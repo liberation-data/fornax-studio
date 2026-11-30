@@ -21,8 +21,10 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   own memory use. Load and unload from here. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
-  its terms accepted on Hugging Face and a read token: the app keeps the token in the system's keychain and gives it to
-  the backend, never to the page (with no keychain, or in a browser, set `HF_TOKEN` instead).
+  its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
+  refuses, the sheet says which token was sent, links the terms and asks for a token. The app keeps that one in the
+  system's keychain and gives it to the backend, never to the page (with no keychain, or in a browser, set `HF_TOKEN`
+  instead). A kept token is sent before the others, until you forget it in a gated model's sheet.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   **Thinking** shows the model's reasoning (off asks it to answer without, where its chat template can). **Tools**
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
@@ -122,7 +124,7 @@ Settings, from the environment:
 | Variable | |
 |---|---|
 | `HF_HUB_CACHE` / `HF_HOME` | where the models are (default `~/.cache/huggingface/hub`) |
-| `HF_TOKEN` | a Hugging Face token for gated repos, when the app can't keep one in the keychain (or in a browser) |
+| `HF_TOKEN` | a Hugging Face token for gated repos (one kept in the app is sent before it) |
 | `FORNAX_STUDIO_STUB` | kinds of work answered by a stub that loads nothing, as `image,song,video` (or `chat`, `vision`, `transcription`): for trying the app without the GPU |
 | `FORNAX_STUDIO_FFMPEG` | the ffmpeg that makes a video's .mp4 (else the `PATH`'s) |
 | `GGML_VK_MAX_NODES_PER_SUBMIT` | Vulkan only: 8 unless set, so an LTX decode stays under amdgpu's compute timeout |

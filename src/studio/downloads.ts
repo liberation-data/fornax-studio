@@ -1,4 +1,4 @@
-import type { CatalogueSet, PullProgress } from './api'
+import type { CatalogueSet, PullFailure, PullProgress } from './api'
 import { bytes } from './format'
 
 /** A rate in words: "38 MB/s". */
@@ -67,3 +67,15 @@ export function latest() {
     answer.then(v => { if (mine === asked) take(v) }, (e: unknown) => { if (mine === asked) fail(e) })
   }
 }
+
+/**
+ * The Hub's refusal to show in the sheet, with the terms and the token: the size's, or the last download's, as a gated
+ * repo's size may be given to anyone. Null until it refuses: a gated set needs neither from someone who has accepted its
+ * terms and is logged in with hf.
+ */
+export const refusal = (planned: PullFailure | null, lastDownload: PullFailure | null | undefined): PullFailure | null =>
+  [planned ?? lastDownload].find(f => f?.reason === 'ACCESS_DENIED') ?? null
+
+/** The failures left once the token has changed: the Hub's refusals, of any set, were of the token before. */
+export const withoutRefusals = (failures: Record<string, PullFailure>): Record<string, PullFailure> =>
+  Object.fromEntries(Object.entries(failures).filter(([, f]) => f.reason !== 'ACCESS_DENIED'))
