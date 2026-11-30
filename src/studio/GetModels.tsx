@@ -253,7 +253,7 @@ function HubToken({ message, termsUrl, onChanged }: { message: string; termsUrl:
       {native && kept?.set && <p className="desk-text-small">Fornax Studio keeps a token, and sends it before HF_TOKEN or your hf login. Forget it to use those instead.</p>}
       {!native ? (
         <p className="desk-text-small desk-text-muted">
-          {kept?.set ? 'The backend has a token.' : 'Set HF_TOKEN for Fornax’s backend to a token that can read this repo, then try again.'}
+          {kept?.set ? 'The desktop app gave the backend a token: replace or forget it there, then try again.' : 'Set HF_TOKEN for Fornax’s backend to a token that can read this repo, then try again.'}
         </p>
       ) : kept && !kept.usable ? (
         <p className="desk-text-small desk-text-muted">This system has no keychain to keep a token in. Set HF_TOKEN before starting Fornax Studio.</p>
