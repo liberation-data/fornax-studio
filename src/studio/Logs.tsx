@@ -92,9 +92,13 @@ function LogView({ native }: { native: NonNullable<NonNullable<Window['studioNat
     pause(true)
     void native.older(before).then(page => {
       if (!page) return
-      const el = box.current
-      keep.current = el ? el.scrollHeight - el.scrollTop : null
-      setHeld(h => earlier(h, page, before))
+      setHeld(h => {
+        // Following again by now, a page would push the newest lines out. One not added leaves the view alone.
+        const next = pausedNow.current ? earlier(h, page, before) : h
+        const el = box.current
+        if (next !== h) keep.current = el ? el.scrollHeight - el.scrollTop : null
+        return next
+      })
     })
   }
 

@@ -215,10 +215,38 @@ describe('readPage', () => {
     expect(JSON.stringify(seen)).not.toContain('AbCdEf')
   })
 
+  it('shows no half of a line longer than a page, wherever its pages end, and all of the lines around it', () => {
+    const form = '[2026-11-29T00:00:00.000Z] [fornax] '
+    fs.writeFileSync(file, `${form}first\n${form}${'y'.repeat(1000)}\n${form}last\n`)
+    for (let bytes = 60; bytes < 1300; bytes++) {
+      const seen = []
+      let before = null
+      for (let i = 0; i < 50 && before !== 0; i++) {
+        const page = readPage(file, before, t => t, bytes)
+        seen.unshift(...page.entries.map(e => e.text))
+        before = page.start
+      }
+      expect(before).toBe(0)
+      expect(seen.filter(text => text !== 'y'.repeat(1000)), `${bytes}`).toEqual(['first', 'last'])
+    }
+  })
+
+  it('has no earlier lines in a file cut short since, rather than the newest again', () => {
+    const l = createLog({ file, redact: t => t })
+    l.add('info', 'backend', 'x'.repeat(500))
+    l.add('info', 'backend', 'y')
+    const at = l.follow(() => {}).lines[1].at
+    fs.truncateSync(file, 0)
+    l.add('info', 'backend', 'z')
+    l.flush()
+    expect(l.page(at)).toEqual({ entries: [], start: 0 })
+    l.close()
+  })
+
   it('has no lines for a file that is gone, or an offset outside it', () => {
     expect(readPage(path.join(dir, 'none'), null, t => t)).toEqual({ entries: [], start: 0 })
     write(2)
-    expect(readPage(file, 1e9, t => t).entries.length).toBe(2)
+    expect(readPage(file, 1e9, t => t)).toEqual({ entries: [], start: 0 })
     expect(readPage(file, 0, t => t)).toEqual({ entries: [], start: 0 })
   })
 })
@@ -229,6 +257,7 @@ describe('parseLine', () => {
     // All of stderr was ERROR once, and llama.cpp's ordinary lines are on it.
     expect(parseLine('[2026-11-29T00:00:00.000Z] ERROR: [fornax] llama_model_loader: loaded meta data')).toMatchObject({ level: 'info', source: 'backend' })
     expect(parseLine('[2026-11-29T00:00:00.000Z] ==== Starting ====')).toMatchObject({ level: 'info', source: 'studio', text: '==== Starting ====' })
+    expect(parseLine('[2026-11-29T00:00:00.000Z] [fornax] a\u2028b')).toMatchObject({ source: 'backend', text: 'a\u2028b' })
     expect(parseLine('  at x', { time: 't', level: 'error', source: 'backend' })).toEqual({ time: 't', level: 'error', source: 'backend', text: '  at x' })
   })
 })

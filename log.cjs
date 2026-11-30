@@ -76,7 +76,7 @@ function lineSplitter(onLine) {
 }
 
 const TAGS = { studio: '[Electron]', backend: '[fornax]', server: '[Next.js]' };
-const LINE = /^\[(\d{4}-\d\d-\d\dT[\d:.]+Z)\] (?:(ERROR|WARN): )?(?:\[(fornax|Next\.js|Next\.js Error|Electron)\] ?)?(.*)$/;
+const LINE = /^\[(\d{4}-\d\d-\d\dT[\d:.]+Z)\] (?:(ERROR|WARN): )?(?:\[(fornax|Next\.js|Next\.js Error|Electron)\] ?)?(.*)$/s;
 
 /** A line of the file as an entry; one that isn't in the log's own form goes on from the line before. */
 function parseLine(line, before) {
@@ -95,7 +95,9 @@ function readPage(file, before, redact, pageBytes = PAGE_BYTES) {
   try {
     fd = fs.openSync(file, 'r');
     const size = fs.fstatSync(fd).size;
-    const end = before === null ? size : Math.max(0, Math.min(before, size));
+    // Cut short since: what is there now isn't what was before.
+    if (before > size) return { entries: [], start: 0 };
+    const end = before === null ? size : Math.max(0, before);
     const start = Math.max(0, end - pageBytes);
     const buffer = Buffer.alloc(end - start);
     let got = 0;
@@ -107,10 +109,12 @@ function readPage(file, before, redact, pageBytes = PAGE_BYTES) {
     // Whole lines only: half of one could be half of a token. A page that is all one line has none, and the next goes on before it.
     const first = start === 0 ? 0 : buffer.indexOf(10) + 1;
     const from = start > 0 && first === 0 ? buffer.length : first;
+    // A page that ends inside a line leaves that out, too.
+    const to = end < size ? Math.min(got, buffer.lastIndexOf(10) + 1) : got;
     const entries = [];
-    for (let at = from; at < got;) {
+    for (let at = from; at < to;) {
       const next = buffer.indexOf(10, at);
-      const stop = next < 0 || next > got ? got : next;
+      const stop = next < 0 || next > to ? to : next;
       const line = buffer.toString('utf8', at, stop);
       if (line.trim()) entries.push({ ...parseLine(redact(plain(line.slice(0, MAX_PENDING))), entries.at(-1)), at: start + at });
       at = stop + 1;
