@@ -9,7 +9,7 @@ new=$1; shift
 # no tsflags here: dnf ignores an unknown one with a warning, and tsflags=test would run no script
 dnf() { command dnf -y -q --setopt=install_weak_deps=False "$@" > /tmp/dnf.log 2>&1 || { cat /tmp/dnf.log; return 1; }
         # a scriptlet that fails doesn't fail dnf
-        if grep -iE 'scriptlet failed|(scriptlet|script).*(error|exit status [1-9])' /tmp/dnf.log; then cat /tmp/dnf.log; return 1; fi; }
+        if grep -iE 'scriptlet failed|error in .*scriptlet|(scriptlet|script).*(error|exit status [1-9])' /tmp/dnf.log; then cat /tmp/dnf.log; return 1; fi; }
 present() {
   local out
   test -x /usr/bin/fornax-studio || { echo "$1: no /usr/bin/fornax-studio"; return 1; }
