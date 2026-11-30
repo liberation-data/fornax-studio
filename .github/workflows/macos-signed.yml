@@ -173,13 +173,17 @@ jobs:
       # The fornax command the app installs, on the signed java under the hardened runtime. Skipped when this Fornax has no
       # fornax-cli.
       - name: Check the fornax command runs on the signed runtime
+        env:
+          FORNAX_VERSION: ${{ needs.backend.outputs.version }}
         run: |
           set -euo pipefail
           APP="$(ls -d dist/mac*/*.app | head -n 1)"
           server="$APP/Contents/Resources/server"
           if [ ! -d "$server/fornax-cli" ]; then echo "No fornax command in this build"; exit 0; fi
           export FORNAX_JAVA="$server/jre/bin/java" FORNAX_CLI_LIB="$server/fornax-cli/lib" FORNAX_LIBRARY_PATH="$server/native"
-          env -u JAVA_HOME sh "$server/fornax-cli/bin/fornax" --version
+          said="$(env -u JAVA_HOME sh "$server/fornax-cli/bin/fornax" --version)"
+          echo "$said"
+          if [ -n "$FORNAX_VERSION" ] && [ "${said##* }" != "$FORNAX_VERSION" ]; then echo "::error::fornax --version says '$said', not $FORNAX_VERSION"; exit 1; fi
           HF_HUB_CACHE="$RUNNER_TEMP/hf" env -u JAVA_HOME sh "$server/fornax-cli/bin/fornax" list
 
       - name: Upload signed artifacts

@@ -132,6 +132,7 @@ Settings, from the environment:
 | `FORNAX_STUDIO_IDLE_MINUTES` | unload a model idle this long (15) |
 | `FORNAX_STUDIO_HOME` | where images, songs and videos are kept (`~/.fornax-studio`, in `outputs/`) |
 | `FORNAX_HOME`, `FORNAX_NATIVE`, `FORNAX_BACKEND` | for `npm run server:build`: the Fornax checkout, and which native libraries to ship |
+| `FORNAX_VERSION` | for `npm run server:build`: the version to build Fornax as (default its own, a `-SNAPSHOT`) |
 | `FORNAX_CLI_HOME` | for `npm run server:build`: the Fornax checkout to build the fornax command from (default `FORNAX_HOME`) |
 | `FORNAX_STUDIO_JAR`, `FORNAX_LIBRARY_PATH`, `FORNAX_STUDIO_JAVA` | to run another backend jar, libraries or Java |
 | `PORT`, `FORNAX_STUDIO_PORT` | the page's and the backend's ports (5190, 5191) |
@@ -144,26 +145,28 @@ with only the modules the jar and the fornax command use (about 60 MB); the app 
 
 ## Releases
 
-GitHub Actions builds what a release ships, from the Fornax commit in `fornax.ref` (bump it to take a newer Fornax):
+GitHub Actions builds what a release ships, from the Fornax commit in `fornax.ref` (bump it to take a newer Fornax). For a release,
+that must be the commit of the Fornax release of the same version, and `package.json` must say that version too, or the build fails:
 
 - `fornax-backend.yml`, called by the two below once per platform: checks out Fornax, builds the engines the studio runs
   (`native/build.sh vulkan|metal llama sd acestep yue2 whisper`, cached), the backend jar and its jlink'd Java runtime,
   and checks that all five libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
-  unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing.
+  unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
+  upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`).
 - `macos-signed.yml`: a `.dmg` and a `.zip` for Apple silicon (Intel Macs aren't supported), Metal, signed with a Developer ID and
   notarized, in the `apple-signing` environment.
 
 By hand (Actions, Run workflow) they keep what they built as the run's artifacts; on a published release (a `v*` tag)
 they attach it to the release. Models are never bundled: the app finds them in the Hugging Face cache.
 
-The workflows read the private Fornax repository with a deploy key: a read-only deploy key on `liberation-data/fornax`,
+The workflows read the Fornax repository with a deploy key: a read-only deploy key on `liberation-data/fornax4j`,
 its private half in this repository's `KILN_DEPLOY_KEY` secret.
 
 ## Tests
 
 ```sh
-npm test                                   # the page's helpers, the proxy, how the app starts the backend, the fornax command's launcher, file names
+npm test                                   # the page's helpers, the proxy, how the app starts the backend, the fornax command's launcher, the packaging scripts, file names
 ./gradlew :fornax-studio-server:test         # in the Fornax checkout: every route, over HTTP, with the engines stubbed
 ```
 

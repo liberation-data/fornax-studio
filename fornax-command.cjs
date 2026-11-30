@@ -3,7 +3,7 @@
 // fornax command's jars and the app's natives, and writes it as an executable `fornax` into a folder on PATH. Apart from
 // main.cjs, which needs Electron and shows the dialogs, so a test can drive it.
 //
-// The launcher's contract is Fornax's (fornax-cli's bin/fornax, liberation-data/fornax#38): three placeholders, each inside
+// The launcher's contract is Fornax's (fornax-cli's bin/fornax, liberation-data/fornax4j#38): three placeholders, each inside
 // single quotes, that an installer replaces with absolute paths, or leaves as they are for the launcher's default.
 //
 // build/linux/fornax-launcher.sh renders it the same way for the .deb and .rpm (/usr/bin/fornax), so the marker below is

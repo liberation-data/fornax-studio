@@ -29,6 +29,8 @@ on:
       - preload.cjs
       - server-start.cjs
       - fornax-command.cjs
+      - app-menu.cjs
+      - hub-token.cjs
       - build/**
       - scripts/**
 
@@ -120,20 +122,42 @@ jobs:
           rpm=$(ls dist/*.rpm)
           rpm -qp --requires "$rpm" | grep -Fx '(mesa-vulkan-drivers or xorg-x11-drv-nvidia-libs or nvidia-driver-libs)'
           docker run --rm -v "$PWD/dist:/dist:ro" fedora:latest \
-            dnf install -y --setopt=tsflags=test --setopt=install_weak_deps=False "/dist/$(basename "$rpm")" \
+            dnf install -y --downloadonly --setopt=install_weak_deps=False "/dist/$(basename "$rpm")" \
             > "$RUNNER_TEMP/dnf.log" 2>&1 || { cat "$RUNNER_TEMP/dnf.log"; exit 1; }
           grep -E '^ *mesa-vulkan-drivers ' "$RUNNER_TEMP/dnf.log" || { cat "$RUNNER_TEMP/dnf.log"; exit 1; }
+
+      # For real, scripts and all, in a container: new, upgraded from 0.2.1 (whose own after-remove takes the app's link) and
+      # from the latest release, and removed (scripts/check-rpm.sh).
+      - name: Check the .rpm installs, upgrades and is removed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORNAX_VERSION: ${{ needs.backend.outputs.version }}
+        run: |
+          set -euo pipefail
+          # each to a folder of its own: the files have the same name
+          gh release download v0.2.1 --repo "$GITHUB_REPOSITORY" --pattern '*.rpm' --dir "$RUNNER_TEMP/old/v0.2.1"
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          # a release being published may be the latest already, with no packages yet
+          rpms="$(gh release view "$latest" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name | select(endswith(".rpm"))] | length')"
+          if [ "$rpms" = 0 ]; then echo "$latest has no rpm yet"
+          elif [ "$latest" != v0.2.1 ]; then gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern '*.rpm' --dir "$RUNNER_TEMP/old/$latest"; fi
+          docker run --rm -e FORNAX_VERSION -v "$PWD/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" -v "$RUNNER_TEMP/old:/old:ro" fedora:latest \
+            bash -c 'bash /scripts/check-rpm.sh /dist/*.rpm /old/*/*.rpm'
 
       # The .deb writes /usr/bin/fornax, the fornax command on the app's own Java, and removing it takes that away. Installed
       # for real here, then removed. Skipped when this Fornax has no fornax-cli.
       - name: Check the .deb installs and removes the fornax command
+        env:
+          FORNAX_VERSION: ${{ needs.backend.outputs.version }}
         run: |
           set -euo pipefail
           if [ ! -d dist/linux-unpacked/resources/server/fornax-cli ]; then echo "No fornax command in this build"; exit 0; fi
           sudo apt-get install -y -qq --no-install-recommends ./dist/*.deb > /dev/null
           head -n 2 /usr/bin/fornax
           head -n 5 /usr/bin/fornax | grep -q '^# fornax-studio-launcher'
-          env -u JAVA_HOME PATH=/usr/bin:/bin fornax --version
+          said="$(env -u JAVA_HOME PATH=/usr/bin:/bin fornax --version)"
+          echo "$said"
+          if [ -n "$FORNAX_VERSION" ] && [ "${said##* }" != "$FORNAX_VERSION" ]; then echo "::error::fornax --version says '$said', not $FORNAX_VERSION"; exit 1; fi
           env -u JAVA_HOME PATH=/usr/bin:/bin HF_HUB_CACHE="$RUNNER_TEMP/hf" fornax list
           sudo apt-get remove -y -qq fornax-studio > /dev/null
           if [ -e /usr/bin/fornax ]; then echo "::error::/usr/bin/fornax is still there after removing the package"; exit 1; fi
