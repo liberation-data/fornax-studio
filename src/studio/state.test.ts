@@ -32,4 +32,8 @@ describe('the backend not answering', () => {
     o.answered()
     expect(o.failed('HTTP 502')).toBeNull()
   })
+  it('goes on being said while it is still starting', () => {
+    const o = outages()
+    for (let i = 0; i < 3; i++) expect(o.failed('HTTP 502')).toBe('HTTP 502')
+  })
 })

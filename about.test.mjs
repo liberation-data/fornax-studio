@@ -77,6 +77,38 @@ describe('aboutFacts', () => {
     }
   })
 
+  it('measures a folder that could not be read again at once, and another folder for itself', async () => {
+    const at = async name => (await aboutFacts(given({ ...HEALTH, cacheRoot: path.join(dir, name) }))).modelsBytes
+    const put = (name, size) => {
+      fs.mkdirSync(path.join(dir, name))
+      fs.writeFileSync(path.join(dir, name, 'f'), 'x'.repeat(size))
+    }
+    expect(await at('new')).toBeNull()
+    put('new', 10)
+    put('other', 20)
+    expect(await at('new')).toBe(10)
+    expect(await at('other')).toBe(20)
+    expect(await at('new')).toBe(10)
+  })
+
+  it('does not walk again a folder that took too long', async () => {
+    const readdir = fs.promises.readdir
+    let now = 1e12
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const walk = vi.spyOn(fs.promises, 'readdir').mockImplementation(async (...args) => {
+      now += 6000
+      return readdir(...args)
+    })
+    try {
+      fs.writeFileSync(path.join(dir, 'f'), 'x')
+      for (let i = 0; i < 2; i++) expect((await aboutFacts(given({ ...HEALTH, cacheRoot: dir }))).modelsBytes).toBeNull()
+      expect(walk).toHaveBeenCalledTimes(1)
+    } finally {
+      walk.mockRestore()
+      clock.mockRestore()
+    }
+  })
+
   it('measures the model folder', async () => {
     fs.writeFileSync(path.join(dir, 'a'), 'x'.repeat(1000))
     expect((await aboutFacts(given({ ...HEALTH, cacheRoot: dir }))).modelsBytes).toBe(1000)

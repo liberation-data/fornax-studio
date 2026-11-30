@@ -48,7 +48,13 @@ async function folderBytes(dir, { maxEntries = 200000, timeoutMs = 5000 } = {}) 
 // minute isn't walked again.
 let measured = null;
 function recentBytes(dir) {
-  if (measured?.dir !== dir || Date.now() - measured.at > 60000) measured = { dir, at: Date.now(), bytes: folderBytes(dir) };
+  if (measured?.dir !== dir || Date.now() - measured.at > 60000) {
+    const mine = measured = { dir, at: Date.now(), bytes: folderBytes(dir) };
+    // One that failed quickly (not there yet, or changed as it was read) is worth another try; one too large isn't.
+    mine.bytes.then(bytes => {
+      if (bytes === null && Date.now() - mine.at < 1000 && measured === mine) measured = null;
+    });
+  }
   return measured.bytes;
 }
 
