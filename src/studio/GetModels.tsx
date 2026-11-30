@@ -250,7 +250,7 @@ function HubToken({ message, termsUrl, onChanged }: { message: string; termsUrl:
         {message}
         {termsUrl && <> <a href={termsUrl} target="_blank" rel="noreferrer">Its terms, to accept</a></>}
       </p>
-      {kept?.set && <p className="desk-text-small">Fornax Studio keeps a token, and sends it before HF_TOKEN or your hf login. Forget it to use those instead.</p>}
+      {native && kept?.set && <p className="desk-text-small">Fornax Studio keeps a token, and sends it before HF_TOKEN or your hf login. Forget it to use those instead.</p>}
       {!native ? (
         <p className="desk-text-small desk-text-muted">
           {kept?.set ? 'The backend has a token.' : 'Set HF_TOKEN for Fornax’s backend to a token that can read this repo, then try again.'}

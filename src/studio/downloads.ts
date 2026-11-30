@@ -74,4 +74,4 @@ export function latest() {
  * terms and is logged in with hf.
  */
 export const refusal = (planned: PullFailure | null, lastDownload: PullFailure | null | undefined): PullFailure | null =>
-  [planned, lastDownload].find(f => f?.reason === 'ACCESS_DENIED') ?? null
+  [planned ?? lastDownload].find(f => f?.reason === 'ACCESS_DENIED') ?? null

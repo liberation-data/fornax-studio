@@ -114,5 +114,7 @@ describe('refusal', () => {
   })
   it('is the size’s, with the Hub’s own message', () => expect(refusal(denied, null)).toBe(denied))
   it('is the last download’s when anyone may ask the size', () => expect(refusal(null, denied)).toBe(denied))
+  it('gives way to the size’s own failure, which is later', () =>
+    expect(refusal({ id: 'ltx', reason: 'IO', message: 'no network' }, denied)).toBeNull())
   it('is no other failure', () => expect(refusal({ ...denied, reason: 'IO' }, { ...denied, reason: 'DISK_SPACE' })).toBeNull())
 })

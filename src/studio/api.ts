@@ -207,7 +207,7 @@ export interface CatalogueSet {
   engine: string
   /** Where the weights' licence limits their use, in words; null when it doesn't. */
   license: string | null
-  /** The repo is gated: its terms must be accepted on Hugging Face, and a token given, before it downloads. */
+  /** The repo is gated: its terms must be accepted on Hugging Face, and a token sent, before it downloads. */
   gated: boolean
   termsUrl: string | null
   state: SetState
@@ -255,7 +255,7 @@ export interface PullFailure {
 export const loadCatalogue = (): Promise<{ models: CatalogueSet[] }> =>
   fetch('/api/catalogue', { cache: 'no-store' }).then(r => json<{ models: CatalogueSet[] }>(r))
 
-/** What getting the set would download, and the free disk; a gated set without a token fails with its termsUrl. */
+/** What getting the set would download, and the free disk; a gated set the Hub refuses fails with its termsUrl. */
 export async function planPull(id: string): Promise<PullPlan> {
   const res = await fetch('/api/models/plan', { method: 'POST', body: JSON.stringify({ id }), cache: 'no-store' })
   const body = (await res.json().catch(() => ({}))) as PullPlan & Partial<PullFailure> & { error?: string }
