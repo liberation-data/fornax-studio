@@ -1,0 +1,33 @@
+name: Backend on main
+
+# Builds the Linux backend on a push to main that changes it, and keeps nothing but its caches (Gradle's and the native
+# libraries'). A pull request restores main's caches but never another pull request's, so without this each new branch
+# fetches everything from Maven Central, which refuses GitHub's runners now and then (HTTP 429).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/main-backend.yml
+      - .github/workflows/fornax-backend.yml
+      - fornax.ref
+      - scripts/build-server.sh
+      - scripts/build-jre.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-backend
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Fornax backend (x64)
+    uses: ./.github/workflows/fornax-backend.yml
+    with:
+      runner: ubuntu-24.04
+      backend: vulkan
+    secrets:
+      KILN_DEPLOY_KEY: ${{ secrets.KILN_DEPLOY_KEY }}
