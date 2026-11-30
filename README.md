@@ -124,7 +124,7 @@ Settings, from the environment:
 | Variable | |
 |---|---|
 | `HF_HUB_CACHE` / `HF_HOME` | where the models are (default `~/.cache/huggingface/hub`) |
-| `HF_TOKEN` | a Hugging Face token for gated repos, when the app can't keep one in the keychain (or in a browser) |
+| `HF_TOKEN` | a Hugging Face token for gated repos (one kept in the app is sent before it) |
 | `FORNAX_STUDIO_STUB` | kinds of work answered by a stub that loads nothing, as `image,song,video` (or `chat`, `vision`, `transcription`): for trying the app without the GPU |
 | `FORNAX_STUDIO_FFMPEG` | the ffmpeg that makes a video's .mp4 (else the `PATH`'s) |
 | `GGML_VK_MAX_NODES_PER_SUBMIT` | Vulkan only: 8 unless set, so an LTX decode stays under amdgpu's compute timeout |

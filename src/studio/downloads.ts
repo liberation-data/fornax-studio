@@ -75,3 +75,7 @@ export function latest() {
  */
 export const refusal = (planned: PullFailure | null, lastDownload: PullFailure | null | undefined): PullFailure | null =>
   [planned ?? lastDownload].find(f => f?.reason === 'ACCESS_DENIED') ?? null
+
+/** The failures left once the token has changed: the Hub's refusals, of any set, were of the token before. */
+export const withoutRefusals = (failures: Record<string, PullFailure>): Record<string, PullFailure> =>
+  Object.fromEntries(Object.entries(failures).filter(([, f]) => f.reason !== 'ACCESS_DENIED'))

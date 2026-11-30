@@ -5,7 +5,7 @@ import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cancelPull, hubStatus, loadCatalogue, planPull } from './api'
 import type { CatalogueSet, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, setState } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, setState, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { licenseName } from './parts'
 import { postStream } from './sse'
@@ -175,8 +175,8 @@ export function GetModels({ onGot }: { onGot: () => void }) {
             setAsking(null)
           }}
           onTokenChanged={() => {
-            // the last download was refused with the token before this one
-            setFailures(({ [asking.set.id]: _, ...rest }) => rest)
+            // every refusal so far, this set's or another's, was of the token before this one
+            setFailures(withoutRefusals)
             ask(asking.set)
           }}
         />

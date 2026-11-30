@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogueSet, PullProgress } from './api'
-import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setState, timeLeft } from './downloads'
+import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setState, timeLeft, withoutRefusals } from './downloads'
 
 const progress = (p: Partial<PullProgress>): PullProgress => ({
   id: 'flux2-klein', role: 'diffusion_model', file: 'flux.safetensors', index: 0, count: 3, phase: 'DOWNLOADING',
@@ -117,4 +117,14 @@ describe('refusal', () => {
   it('gives way to the size’s own failure, which is later', () =>
     expect(refusal({ id: 'ltx', reason: 'IO', message: 'no network' }, denied)).toBeNull())
   it('is no other failure', () => expect(refusal({ ...denied, reason: 'IO' }, { ...denied, reason: 'DISK_SPACE' })).toBeNull())
+})
+
+describe('withoutRefusals', () => {
+  const failure = (id: string, reason: string) => ({ id, reason, message: reason })
+  it('drops every set’s refusal, whichever set’s sheet the token was given in, and keeps other failures', () => {
+    const failures = { ltx: failure('ltx', 'ACCESS_DENIED'), gemma: failure('gemma', 'ACCESS_DENIED'), flux: failure('flux', 'DISK_SPACE') }
+    const left = withoutRefusals(failures)
+    expect(refusal(null, left.gemma)).toBeNull()
+    expect(left).toEqual({ flux: failures.flux })
+  })
 })
