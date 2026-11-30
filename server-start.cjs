@@ -50,7 +50,8 @@ function backendCommand({ env = process.env, roots, port, parentPid, secret, exi
   if (!jar) {
     throw new Error('Fornax Studio\'s server is not built. Run `npm run server:build` (it builds fornax-studio-server in the Fornax checkout at FORNAX_HOME), or set FORNAX_STUDIO_JAR.');
   }
-  const libraries = env.FORNAX_LIBRARY_PATH || path.join(path.dirname(jar), 'native');
+  // a full path: Fornax (0.3.2 on) loads native libraries from nothing else
+  const libraries = (env.FORNAX_LIBRARY_PATH || path.join(path.dirname(jar), 'native')).split(path.delimiter).filter(Boolean).map(p => path.resolve(p)).join(path.delimiter);
   const bundled = roots.map(root => path.join(root, 'server', 'jre', 'bin', 'java')).find(p => exists(p));
   const java = env.FORNAX_STUDIO_JAVA || bundled || (env.JAVA_HOME ? path.join(env.JAVA_HOME, 'bin', 'java') : 'java');
   return {
@@ -59,7 +60,9 @@ function backendCommand({ env = process.env, roots, port, parentPid, secret, exi
     // in the Dock as an app of its own.
     args: ['--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true', `-Dfornax.library.path=${libraries}`, '-jar', jar],
     // The launch's secret goes in the environment, not on the command line, where ps would show it to any user.
-    env: { GGML_VK_MAX_NODES_PER_SUBMIT: '8', ...env, FORNAX_STUDIO_PORT: String(port), FORNAX_STUDIO_PARENT_PID: String(parentPid),
+    env: { GGML_VK_MAX_NODES_PER_SUBMIT: '8', ...env,
+      ...(env.FORNAX_LIBRARY_PATH ? { FORNAX_LIBRARY_PATH: libraries } : {}),
+      FORNAX_STUDIO_PORT: String(port), FORNAX_STUDIO_PARENT_PID: String(parentPid),
       ...(secret ? { FORNAX_STUDIO_SECRET: secret } : {}) },
   };
 }

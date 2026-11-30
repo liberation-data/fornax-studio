@@ -33,8 +33,9 @@ if [ -d "$cli_home/fornax-cli" ]; then
 else
   echo "No fornax-cli in $cli_home: the app is built without the fornax command" >&2
 fi
-# Every engine the studio runs (native/build.sh vulkan llama sd acestep yue2 builds just these).
-libs=(libfornax_llama libstable-diffusion libfornax_acestep libfornax_yue2)
+# Every engine the studio runs (native/build.sh vulkan llama sd acestep yue2 whisper builds just these). Qwen3-ASR runs on
+# llama's; Whisper needs its own.
+libs=(libfornax_llama libstable-diffusion libfornax_acestep libfornax_yue2 libfornax_whisper)
 missing=()
 for lib in "${libs[@]}"; do
   found=("$native/$lib".so "$native/$lib".dylib)

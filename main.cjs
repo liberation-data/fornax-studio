@@ -9,6 +9,7 @@ const os = require('os');
 const { answers, waitForServer, backendCommand, keptFromKiln } = require('./server-start.cjs');
 const { tokenStore, sendToken } = require('./hub-token.cjs');
 const fornaxCommand = require('./fornax-command.cjs');
+const { appMenu } = require('./app-menu.cjs');
 
 const PORT = process.env.PORT ?? '5190';
 const URL = `http://localhost:${PORT}`;
@@ -138,7 +139,6 @@ function createWindow() {
     show: false,
     icon: ICON,
     backgroundColor: '#1a1210',
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' } : {}),
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
 
@@ -156,6 +156,8 @@ function createWindow() {
     ].join('; ');
     callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } });
   });
+
+  menuBar.watch(win.webContents);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
@@ -304,54 +306,6 @@ async function uninstallFornax() {
   });
 }
 
-function setMenu() {
-  const isMac = process.platform === 'darwin';
-  const template = [
-    ...(isMac ? [{
-      label: app.getName(),
-      submenu: [
-        { role: 'about' },
-        { type: 'separator' },
-        ...cliItems(),
-        { type: 'separator' },
-        { label: 'Open Log File', click: () => shell.showItemInFolder(logPath) },
-        { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
-        { type: 'separator' },
-        { role: 'quit' },
-      ],
-    }] : [{ label: 'File', submenu: [...cliItems(), { type: 'separator' }, { role: 'quit' }] }]),
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
-        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
-      ],
-    },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' },
-        { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' },
-        { role: 'togglefullscreen' },
-      ],
-    },
-    { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, ...(isMac ? [{ role: 'front' }] : [{ role: 'close' }])] },
-    {
-      // Stars all go to the library's repo, so the one count people see on GitHub and fornax4j.org grows.
-      role: 'help',
-      submenu: [
-        { label: 'Fornax Website', click: () => shell.openExternal('https://fornax4j.org') },
-        { label: 'Star Fornax on GitHub', click: () => shell.openExternal('https://github.com/liberation-data/fornax') },
-        { label: 'Report an Issue…', click: () => shell.openExternal('https://github.com/liberation-data/fornax-studio/issues/new') },
-      ],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
 // Shows an image or song the studio made in the file manager: only a file in the studio's outputs, only from its page.
 ipcMain.on('studio:show-file', (event, file) => {
   if (!event.senderFrame?.url.startsWith(URL) || typeof file !== 'string') return;
@@ -365,6 +319,13 @@ ipcMain.on('studio:show-file', (event, file) => {
 let hubTokens = null;
 // With the slash, so http://localhost:51900 (another server) doesn't pass for the studio's own page.
 const fromStudio = event => event.senderFrame?.url.startsWith(`${URL}/`);
+
+// The one menu bar: the app's commands, with the page's menus among them (app-menu.cjs).
+const menuBar = appMenu({
+  Menu, ipcMain, fromStudio, platform: process.platform, name: app.getName(), commands: cliItems,
+  showLog: () => shell.showItemInFolder(logPath), openLink: url => shell.openExternal(url),
+});
+
 ipcMain.handle('studio:hub-token', event => {
   if (!fromStudio(event) || !hubTokens) return null;
   return { set: hubTokens.read() != null, usable: hubTokens.usable() };
@@ -392,7 +353,7 @@ app.whenReady().then(async () => {
   }
   serverReady = true;
   if (process.platform === 'darwin' && !app.isPackaged && fs.existsSync(ICON)) app.dock.setIcon(ICON);
-  setMenu();
+  menuBar.set();
   createWindow();
 });
 

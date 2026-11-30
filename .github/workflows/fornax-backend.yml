@@ -5,7 +5,7 @@ name: Fornax backend
 # own. Called by linux-build.yml and macos-signed.yml, once per platform; it leaves server/ as a tar (a tar, as an
 # artifact alone would drop the executable bits of jre/bin/java) for their packaging jobs to unpack.
 #
-# NO SIGNING SECRETS. This job builds third-party C++ (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, fetched by Fornax's
+# NO SIGNING SECRETS. This job builds third-party C++ (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whisper.cpp, fetched by Fornax's
 # native/build.sh at the commits Fornax pins) and runs Gradle, so it is kept apart from the job that may see the Apple
 # certificate: it runs in no environment, and is handed only the read-only deploy key for the Fornax repository.
 #
@@ -39,7 +39,7 @@ jobs:
   backend:
     name: Backend (${{ inputs.backend }}, ${{ inputs.runner }})
     runs-on: ${{ inputs.runner }}
-    # The engines take a while from cold: four copies of ggml, and on Vulkan its shaders four times over. The cache
+    # The engines take a while from cold: five copies of ggml, and on Vulkan its shaders five times over. The cache
     # below keeps them between runs while native/ and the engines' commits stay the same.
     timeout-minutes: 150
     env:
@@ -110,9 +110,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: fornax/build/native
-          key: natives-${{ runner.os }}-${{ runner.arch }}-${{ inputs.backend }}-${{ env.VULKAN_SDK_VERSION }}-${{ hashFiles('fornax/native/**', 'fornax/fornax-llama/native/**', 'fornax/fornax-acestep/native/**', 'fornax/fornax-yue2/native/**') }}
+          key: natives-${{ runner.os }}-${{ runner.arch }}-${{ inputs.backend }}-${{ env.VULKAN_SDK_VERSION }}-${{ hashFiles('fornax/native/**', 'fornax/fornax-llama/native/**', 'fornax/fornax-acestep/native/**', 'fornax/fornax-yue2/native/**', 'fornax/fornax-whisper/native/**') }}
 
-      # Every engine the studio runs: chat, images and video, ACE-Step and YuE2 songs.
+      # Every engine the studio runs: chat, vision and Qwen3-ASR (llama), images and video (sd), ACE-Step and YuE2 songs,
+      # and Whisper transcription.
       - name: Build the native libraries
         if: steps.natives.outputs.cache-hit != 'true'
         working-directory: fornax
@@ -127,7 +128,7 @@ jobs:
             # 1.4.x the loader is in lib/VulkanLoader/lib, not lib.
             export LIBRARY_PATH="$VULKAN_SDK/lib/VulkanLoader/lib:$VULKAN_SDK/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
           fi
-          native/build.sh ${{ inputs.backend }} llama sd acestep yue2
+          native/build.sh ${{ inputs.backend }} llama sd acestep yue2 whisper
 
       - name: Build the backend and its Java runtime
         env:
@@ -145,11 +146,11 @@ jobs:
         run: |
           set -euo pipefail
           ls -l server/native
-          for lib in libfornax_llama libstable-diffusion libfornax_acestep libfornax_yue2; do
+          for lib in libfornax_llama libstable-diffusion libfornax_acestep libfornax_yue2 libfornax_whisper; do
             [ -f server/native/"$lib".so ] || [ -f server/native/"$lib".dylib ] || { echo "::error::no $lib in server/native"; exit 1; }
           done
           count=$(ls server/native | grep -cE '\.(so|dylib)$')
-          [ "$count" = 4 ] || { echo "::error::expected 4 native libraries in server/native, found $count"; exit 1; }
+          [ "$count" = 5 ] || { echo "::error::expected 5 native libraries in server/native, found $count"; exit 1; }
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get install -y -qq libvulkan1 > /dev/null
             for lib in server/native/*.so; do
@@ -175,7 +176,7 @@ jobs:
           set -euo pipefail
           FORNAX_ALLOW_CPU=true FORNAX_STUDIO_PORT=5191 FORNAX_STUDIO_STUB=chat,image,song,video FORNAX_STUDIO_HOME="$RUNNER_TEMP/fornax-studio" \
             server/jre/bin/java --enable-native-access=ALL-UNNAMED -Djava.awt.headless=true \
-            -Dfornax.library.path=server/native -jar server/fornax-studio-server.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+            "-Dfornax.library.path=$PWD/server/native" -jar server/fornax-studio-server.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5191/api/health; then echo; kill "$pid"; exit 0; fi

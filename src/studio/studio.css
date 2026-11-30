@@ -150,6 +150,12 @@ html, body { height: 100%; margin: 0; }
 .studio-inspect-table h3 { margin: 0 0 var(--desk-space-2); font-size: var(--desk-text-body); font-weight: 600; }
 .studio-inspect-value { font-variant-numeric: tabular-nums; font-weight: 500; }
 
+/* Transcribe */
+.studio-transcribe-audio { width: 100%; margin-top: var(--desk-space-2); }
+.studio-transcript { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--desk-space-3); padding: var(--desk-space-4); }
+.studio-transcript-head { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-2); }
+.studio-transcript-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--desk-text-body); line-height: 1.55; user-select: text; }
+
 /*
  * The (i) sits on the far side from the window controls: the end of the bar on a Mac (desk already
  * does that), the start on GNOME and Windows. desk's base rule gives it margin-left: auto for the Mac

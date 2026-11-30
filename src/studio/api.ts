@@ -1,6 +1,6 @@
 /** What the studio's page asks of Fornax's backend, through the studio's own server (/api/* is passed on as it is). */
 
-export type Kind = 'chat' | 'image' | 'song' | 'video' | 'vision'
+export type Kind = 'chat' | 'image' | 'song' | 'video' | 'vision' | 'transcription'
 
 export interface Part {
   role: string
@@ -166,6 +166,30 @@ export interface InspectDone extends ChatDone {
   read: string | null
   readSeconds: number | null
   filledBy: string | null
+  stub: boolean
+}
+
+/** A word Whisper heard, and when: its start and end in the audio, in seconds. */
+export interface TranscriptWord {
+  start: number
+  end: number
+  text: string
+  probability: number
+}
+
+export interface TranscribeDone {
+  text: string
+  /** The language heard, or given; null from a model that doesn't say (Qwen3-ASR). */
+  language: string | null
+  /** Each word's times, when they were asked for (Whisper alone gives them); else null. */
+  words: TranscriptWord[] | null
+  /** Transcribing, not loading. */
+  seconds: number
+  audioSeconds: number
+  /** Audio seconds heard a second; null when nothing was transcribed (audio too short to hear anything in). */
+  realtime: number | null
+  /** The text may be cut short (a piece of Qwen3-ASR's); absent from an older backend. */
+  cutShort?: boolean
   stub: boolean
 }
 
