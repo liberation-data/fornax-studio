@@ -110,7 +110,7 @@ describe('the log', () => {
     expect(batches[1].lines.length).toBeLessThanOrEqual(100)
     expect(batches[1].lines.length + batches[1].dropped).toBe(5000)
     expect(batches[1].lines.at(-1).text).toBe('b4999')
-    expect(Object.keys(batches[1].lines[0]).sort()).toEqual(['level', 'n', 'source', 'text', 'time'])
+    expect(Object.keys(batches[1].lines[0]).sort()).toEqual(['at', 'level', 'n', 'source', 'text', 'time'])
   })
 
   it('sends nothing once the window has gone', () => {
@@ -134,6 +134,18 @@ describe('the log', () => {
     expect(page.start).toBe(0)
     const all = [...page.entries, ...lines].map(e => e.text)
     expect(all).toEqual(['an earlier run é', ...Array.from({ length: 1000 }, (_, i) => `line é ${i}`)])
+  })
+
+  it('says where in the file each line starts, in memory, live or read back, so earlier lines go on from any of them', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })  // a batch due before the file's next write
+    const l = log({ liveEveryMs: 200 })
+    for (let i = 0; i < 3; i++) l.add('info', 'backend', `é ${i}`)
+    const { lines } = l.follow(b => lines.push(...b.lines))
+    l.add('info', 'backend', 'é 3')
+    vi.advanceTimersByTime(200)
+    const read = l.page(null).entries
+    expect(read.map(e => e.at)).toEqual(lines.map(e => e.at))
+    for (let i = 0; i < 4; i++) expect(l.page(lines[i].at).entries.map(e => e.text)).toEqual(['é 0', 'é 1', 'é 2', 'é 3'].slice(0, i))
   })
 
   it('goes on in memory when there is no file to write', () => {

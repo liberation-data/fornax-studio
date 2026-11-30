@@ -70,7 +70,7 @@ function LogView({ native }: { native: NonNullable<NonNullable<Window['studioNat
     setPaused(on)
     if (on) return
     // Reading back may have let the newest lines go: then the app's own copy of them is read again.
-    if (behind(resumed(held), newest.current)) void start()
+    if (behind(held, newest.current)) void start()
     else setHeld(resumed)
   }
 
@@ -87,13 +87,14 @@ function LogView({ native }: { native: NonNullable<NonNullable<Window['studioNat
   }, [runs, wrap, paused])
 
   const readEarlier = () => {
-    if (!held.older) return
+    const before = held.older
+    if (!before) return
     pause(true)
-    void native.older(held.older).then(page => {
+    void native.older(before).then(page => {
       if (!page) return
       const el = box.current
       keep.current = el ? el.scrollHeight - el.scrollTop : null
-      setHeld(h => earlier(h, page))
+      setHeld(h => earlier(h, page, before))
     })
   }
 

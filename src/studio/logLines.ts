@@ -7,6 +7,8 @@ export interface Entry {
   readonly level: Level
   readonly source: Source
   readonly text: string
+  /** Where it starts in the file, when it is there. */
+  readonly at?: number
 }
 export interface Line extends Entry {
   /** Its own number: what the app gave it, or, for one from the file, a number below all of those. */
@@ -54,21 +56,26 @@ export function added(held: Held, batch: Batch, paused: boolean): Held {
   const fresh = batch.lines.filter(l => l.n > newest)
   const dropped = held.dropped + batch.dropped
   if (paused) return { ...held, dropped, waiting: last([...held.waiting, ...fresh], MOST_WAITING) }
-  return { ...held, dropped, lines: last([...held.lines, ...held.waiting, ...fresh], MOST), waiting: [] }
+  const all = [...held.lines, ...held.waiting, ...fresh]
+  const lines = last(all, MOST)
+  // Lines that have gone are read back from the file: what is earlier is now before the first one left.
+  return { ...held, dropped, lines, waiting: [], older: lines === all ? held.older : lines[0]?.at ?? held.older }
 }
 
 /** On again: what waited is shown. */
 export const resumed = (held: Held): Held => added(held, { lines: [], dropped: 0 }, false)
 
-/** An earlier page of the file, before the lines held. Reading back drops the newest to keep the bound. */
-export function earlier(held: Held, page: { entries: readonly Entry[]; start: number }): Held {
+/** An earlier page of the file, before the lines held. Reading back drops the newest to keep the bound. Once
+ * only: a page asked for from where the lines no longer start is left. */
+export function earlier(held: Held, page: { entries: readonly Entry[]; start: number }, before = held.older): Held {
+  if (before !== held.older) return held
   const first = Math.min(0, held.lines[0]?.n ?? 0)
   const lines = page.entries.map((e, i): Line => ({ ...e, n: first - page.entries.length + i }))
   return { ...held, lines: [...lines, ...held.lines].slice(0, Math.max(MOST, lines.length)), older: page.start }
 }
 
-/** Whether reading back has dropped the newest lines, so going on live needs them read again. */
-export const behind = (held: Held, newest: number): boolean => (held.lines.at(-1)?.n ?? -Infinity) < newest
+/** Whether reading back has dropped the newest lines, so going on live needs them read again: what waits, if any does, isn't next. */
+export const behind = (held: Held, newest: number): boolean => (held.lines.at(-1)?.n ?? -Infinity) < (held.waiting[0] ? held.waiting[0].n - 1 : newest)
 
 export interface Filter {
   readonly search: string

@@ -108,8 +108,12 @@ function readPage(file, before, redact, pageBytes = PAGE_BYTES) {
     const first = start === 0 ? 0 : buffer.indexOf(10) + 1;
     const from = start > 0 && first === 0 ? buffer.length : first;
     const entries = [];
-    for (const line of buffer.subarray(from, got).toString('utf8').split('\n')) {
-      if (line.trim()) entries.push(parseLine(redact(plain(line.slice(0, MAX_PENDING))), entries.at(-1)));
+    for (let at = from; at < got;) {
+      const next = buffer.indexOf(10, at);
+      const stop = next < 0 || next > got ? got : next;
+      const line = buffer.toString('utf8', at, stop);
+      if (line.trim()) entries.push({ ...parseLine(redact(plain(line.slice(0, MAX_PENDING))), entries.at(-1)), at: start + at });
+      at = stop + 1;
     }
     return { entries, start: start + (from === buffer.length ? 0 : from) };
   } catch {
@@ -159,6 +163,7 @@ function createLog({ file, redact, echo = () => {}, now = () => new Date(), maxL
   const sendLive = () => {
     timer = null;
     if (!listener || (!live.length && !dropped)) return;
+    flush();  // so each line says where it is
     const lines = live;
     const missed = dropped;
     live = [];
@@ -190,7 +195,7 @@ function createLog({ file, redact, echo = () => {}, now = () => new Date(), maxL
     return entry;
   };
 
-  const shown = ({ n, time, level, source, text }) => ({ n, time, level, source, text });
+  const shown = ({ n, time, level, source, text, at }) => ({ n, time, level, source, text, ...(at === undefined ? {} : { at }) });
   return {
     add, flush, file,
     stream(source) {

@@ -44,6 +44,26 @@ describe('earlier lines', () => {
     expect(behind(h, MOST)).toBe(true)
     expect(behind({ ...EMPTY, lines: many(1, 3) }, 3)).toBe(false)
   })
+  it('have the newest read again though more came since: what waits does not follow on from what is held', () => {
+    let h = earlier({ ...EMPTY, lines: many(1, MOST), older: 500 }, { entries: Array.from({ length: 100 }, () => entry('x')), start: 1 })
+    h = added(h, live(many(MOST + 1, 1)), true)
+    expect(behind(h, MOST + 1)).toBe(true)
+    expect(behind(added({ ...EMPTY, lines: many(1, 3) }, live(many(4, 2)), true), 5)).toBe(false)
+  })
+  it('go on from the first line held, when lines before it have gone', () => {
+    const at = (from: number, count: number) => many(from, count).map(l => ({ ...l, at: l.n * 10 }))
+    const h = added({ ...EMPTY, lines: at(1, MOST), older: 10 }, live(at(MOST + 1, 1000)), false)
+    expect(h.lines[0]?.n).toBe(1001)
+    expect(h.older).toBe(10010)
+    expect(added({ ...EMPTY, lines: at(1, 2), older: 0 }, live(at(3, 1)), false).older).toBe(0)
+  })
+  it('are added once, when a page is asked for twice before it comes', () => {
+    const h: Held = { ...EMPTY, lines: many(10, 1), older: 500 }
+    const page = { entries: [entry('a')], start: 200 }
+    const once = earlier(h, page, 500)
+    expect(once.lines.length).toBe(2)
+    expect(earlier(once, page, 500)).toBe(once)
+  })
 })
 
 describe('the filter', () => {
