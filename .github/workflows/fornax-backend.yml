@@ -9,7 +9,7 @@ name: Fornax backend
 # native/build.sh at the commits Fornax pins) and runs Gradle, so it is kept apart from the job that may see the Apple
 # certificate: it runs in no environment, and is handed only the read-only deploy key for the Fornax repository.
 #
-# WHICH FORNAX. Fornax is private, at liberation-data/fornax. The commit built is the one in fornax.ref, so a release builds
+# WHICH FORNAX. Fornax is private, at liberation-data/fornax4j. The commit built is the one in fornax.ref, so a release builds
 # the same backend however much later it is re-run; bump fornax.ref to take a newer Fornax.
 
 on:
@@ -33,7 +33,7 @@ on:
         value: ${{ jobs.backend.outputs.version }}
     secrets:
       KILN_DEPLOY_KEY:
-        description: A read-only deploy key of liberation-data/fornax (its private half)
+        description: A read-only deploy key of liberation-data/fornax4j (its private half)
         required: true
 
 permissions:
@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           ref="$(tr -d '[:space:]' < fornax.ref)"
-          git ls-remote https://github.com/liberation-data/fornax 'refs/tags/v*' > "$RUNNER_TEMP/tags"
+          git ls-remote https://github.com/liberation-data/fornax4j 'refs/tags/v*' > "$RUNNER_TEMP/tags"
           version="$(scripts/fornax-version.sh "$ref" < "$RUNNER_TEMP/tags")"
           if [ -n "$RELEASE_TAG" ] && [ "v$(node -p "require('./package.json').version")" != "$RELEASE_TAG" ]; then
             echo "::error::package.json's version isn't $RELEASE_TAG's"; exit 1
@@ -82,7 +82,7 @@ jobs:
       - name: Checkout Fornax
         uses: actions/checkout@v4
         with:
-          repository: liberation-data/fornax
+          repository: liberation-data/fornax4j
           ref: ${{ steps.fornax.outputs.ref }}
           path: fornax
           ssh-key: ${{ secrets.KILN_DEPLOY_KEY }}

@@ -155,7 +155,7 @@ GitHub Actions builds what a release ships, from the Fornax commit in `fornax.re
 By hand (Actions, Run workflow) they keep what they built as the run's artifacts; on a published release (a `v*` tag)
 they attach it to the release. Models are never bundled: the app finds them in the Hugging Face cache.
 
-The workflows read the private Fornax repository with a deploy key: a read-only deploy key on `liberation-data/fornax`,
+The workflows read the private Fornax repository with a deploy key: a read-only deploy key on `liberation-data/fornax4j`,
 its private half in this repository's `KILN_DEPLOY_KEY` secret.
 
 ## Tests

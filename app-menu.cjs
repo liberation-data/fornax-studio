@@ -119,7 +119,7 @@ function menuTemplate({ platform, name, menus, choose, commands, showLog, openLi
       role: 'help',
       submenu: [
         { label: 'Fornax Website', click: () => openLink('https://fornax4j.org') },
-        { label: 'Star Fornax on GitHub', click: () => openLink('https://github.com/liberation-data/fornax') },
+        { label: 'Star Fornax on GitHub', click: () => openLink('https://github.com/liberation-data/fornax4j') },
         { label: 'Report an Issue…', click: () => openLink('https://github.com/liberation-data/fornax-studio/issues/new') },
       ],
     },
