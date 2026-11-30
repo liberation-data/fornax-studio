@@ -27,6 +27,10 @@ on:
         description: The name of the artifact to leave server.tar in
         type: string
         required: true
+    outputs:
+      version:
+        description: The version of the Fornax release that was built, or nothing when fornax.ref is no release
+        value: ${{ jobs.backend.outputs.version }}
     secrets:
       KILN_DEPLOY_KEY:
         description: A read-only deploy key of liberation-data/fornax (its private half)
@@ -37,6 +41,8 @@ permissions:
 
 jobs:
   backend:
+    outputs:
+      version: ${{ steps.fornax.outputs.version }}
     name: Backend (${{ inputs.backend }}, ${{ inputs.runner }})
     runs-on: ${{ inputs.runner }}
     # The engines take a while from cold: five copies of ggml, and on Vulkan its shaders five times over. The cache
@@ -55,7 +61,21 @@ jobs:
 
       - name: Which Fornax
         id: fornax
-        run: echo "ref=$(tr -d '[:space:]' < fornax.ref)" >> "$GITHUB_OUTPUT"
+        # A release of Studio must be on the Fornax release of its version; elsewhere fornax.ref may be any commit, and
+        # is built as its release's version when it has one (scripts/fornax-version.sh).
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+        run: |
+          set -euo pipefail
+          ref="$(tr -d '[:space:]' < fornax.ref)"
+          git ls-remote https://github.com/liberation-data/fornax 'refs/tags/v*' > "$RUNNER_TEMP/tags"
+          version="$(scripts/fornax-version.sh "$ref" < "$RUNNER_TEMP/tags")"
+          if [ -n "$RELEASE_TAG" ] && [ "v$(node -p "require('./package.json').version")" != "$RELEASE_TAG" ]; then
+            echo "::error::package.json's version isn't $RELEASE_TAG's"; exit 1
+          fi
+          echo "Fornax $ref: ${version:-no release}"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The deploy key is used here only, and not kept in the checkout's git config (persist-credentials: false), so
       # nothing after this step, Gradle or the engines' builds, can use it.
@@ -135,6 +155,7 @@ jobs:
           FORNAX_HOME: fornax
           FORNAX_BACKEND: ${{ inputs.backend }}
           FORNAX_STUDIO_REQUIRE_NATIVE: '1'
+          FORNAX_VERSION: ${{ steps.fornax.outputs.version }}
         run: |
           set -euo pipefail
           scripts/build-server.sh
@@ -190,12 +211,16 @@ jobs:
       # The fornax command, when this Fornax has fornax-cli: its launcher, on the runtime built for the app (a module jlink left
       # out fails here), with the app's natives.
       - name: Check the fornax command runs on the runtime
+        env:
+          VERSION: ${{ steps.fornax.outputs.version }}
         run: |
           set -euo pipefail
           if [ ! -d server/fornax-cli ]; then echo "No fornax-cli in this Fornax: the app is built without the fornax command"; exit 0; fi
           ls -l server/fornax-cli/lib
           export FORNAX_JAVA="$PWD/server/jre/bin/java" FORNAX_CLI_LIB="$PWD/server/fornax-cli/lib" FORNAX_LIBRARY_PATH="$PWD/server/native"
-          env -u JAVA_HOME sh server/fornax-cli/bin/fornax --version
+          said="$(env -u JAVA_HOME sh server/fornax-cli/bin/fornax --version)"
+          echo "$said"
+          if [ -n "$VERSION" ] && [ "${said##* }" != "$VERSION" ]; then echo "::error::fornax --version says '$said', not $VERSION"; exit 1; fi
           HF_HUB_CACHE="$RUNNER_TEMP/hf" env -u JAVA_HOME sh server/fornax-cli/bin/fornax list
 
       - name: Pack server/
