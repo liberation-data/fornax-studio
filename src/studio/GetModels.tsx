@@ -213,7 +213,7 @@ function BeforeDownload({ asking, lastDownload, onCancel, onGet, onTokenChanged 
         )}
         {tooBig && <p className="studio-failure">There isn&apos;t room: free some disk, or point HF_HUB_CACHE at a bigger one.</p>}
         {failure && !refused && <p className="studio-failure">{failure.message}</p>}
-        {refused && <HubToken message={refused.message} termsUrl={refused.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
+        {(refused || set.gated) && <HubToken message={refused?.message ?? null} termsUrl={refused?.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
       </div>
     </Sheet>
   )
@@ -222,8 +222,9 @@ function BeforeDownload({ asking, lastDownload, onCancel, onGet, onTokenChanged 
 /**
  * The Hugging Face token, kept in the system's keychain by the desktop app, which gives it to the backend. The page
  * never reads it back: it only learns whether one is kept. In a browser there is no keychain: set HF_TOKEN instead.
+ * With no refusal (a null message) it asks for nothing, and is there only to replace or forget the token kept.
  */
-function HubToken({ message, termsUrl, onChanged }: { message: string; termsUrl: string | null; onChanged: () => void }) {
+function HubToken({ message, termsUrl, onChanged }: { message: string | null; termsUrl: string | null; onChanged: () => void }) {
   const native = typeof window !== 'undefined' ? window.studioNative : undefined
   const [kept, setKept] = useState<{ set: boolean; usable: boolean } | null>(null)
   const [token, setToken] = useState('')
@@ -244,12 +245,15 @@ function HubToken({ message, termsUrl, onChanged }: { message: string; termsUrl:
     }, (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)))
   }
 
+  if (message == null && !(native && kept?.set)) return null
   return (
     <div className="studio-get-token">
-      <p className="studio-failure">
-        {message}
-        {termsUrl && <> <a href={termsUrl} target="_blank" rel="noreferrer">Its terms, to accept</a></>}
-      </p>
+      {message != null && (
+        <p className="studio-failure">
+          {message}
+          {termsUrl && <> <a href={termsUrl} target="_blank" rel="noreferrer">Its terms, to accept</a></>}
+        </p>
+      )}
       {native && kept?.set && <p className="desk-text-small">Fornax Studio keeps a token, and sends it before HF_TOKEN or your hf login. Forget it to use those instead.</p>}
       {!native ? (
         <p className="desk-text-small desk-text-muted">

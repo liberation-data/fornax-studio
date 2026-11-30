@@ -24,7 +24,7 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
   refuses, the sheet says which token was sent, links the terms and asks for a token. The app keeps that one in the
   system's keychain and gives it to the backend, never to the page (with no keychain, or in a browser, set `HF_TOKEN`
-  instead). A kept token is sent before the others, until you forget it.
+  instead). A kept token is sent before the others, until you forget it in a gated model's sheet.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   **Thinking** shows the model's reasoning (off asks it to answer without, where its chat template can). **Tools**
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
