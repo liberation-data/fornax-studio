@@ -204,6 +204,7 @@ export function VideoWindow() {
     if (!typedSize.current && !image) {
       if (typeof d.width === 'number') setWidth(d.width)
       if (typeof d.height === 'number') setHeight(d.height)
+      setUnsized(null)   // what a removed picture replaced
     }
     if (typeof d.frames === 'number') setFrames(d.frames)
     if (typeof d.fps === 'number') setFps(d.fps)
@@ -307,7 +308,7 @@ export function VideoWindow() {
         <span className="desk-label">First frame</span>
         <div className="studio-actions">
           <Button size="small" disabled={busy} onClick={() => picker.current?.click()}>{image ? 'Change…' : 'Choose…'}</Button>
-          {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => { picked.current = null; setImage(null); setUnsized(null) }}>Remove</Button>}
+          {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => { picked.current = null; setImage(null) }}>Remove</Button>}
         </div>
         <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
         {image

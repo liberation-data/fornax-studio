@@ -3,7 +3,20 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, sizeFor, videoPhase, videoRequest } from './Video'
 
-const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
+const { studio, hooks } = vi.hoisted(() => ({
+  studio: { current: {} as Record<string, unknown> },
+  // React's hooks as the window's own, when it is driven: there is no DOM here for React to do it.
+  hooks: { current: null as null | Record<'useState' | 'useRef' | 'useEffect' | 'useCallback', (...args: never[]) => unknown> },
+}))
+vi.mock('react', async original => {
+  const react = await original<Record<string, (...args: never[]) => unknown>>()
+  const own = (name: 'useState' | 'useRef' | 'useEffect' | 'useCallback') => (...args: never[]) => (hooks.current ?? react)[name]!(...args)
+  return { ...react, useState: own('useState'), useRef: own('useRef'), useEffect: own('useEffect'), useCallback: own('useCallback') }
+})
+vi.mock('@liberation-data/desk/react', async original => {
+  const desk = await original<{ useWindowProgress: (p: never) => void }>()
+  return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
+})
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
 
@@ -169,5 +182,161 @@ describe('the Video window', () => {
   it('has one pass only, with its steps and guidance, for a model with no two-stage', () => {
     const html = draw({ twoStage: false, cfgFixed: false })
     for (const shown of ['Guidance', 'Steps', 'Not for this model']) expect(html).toContain(shown)
+  })
+})
+
+describe('the size, as pictures are chosen, sizes typed and models changed', () => {
+  type Node = { type: unknown; props: Record<string, never> & { children?: unknown } }
+  let cells: unknown[]
+  let tree: unknown
+  let pictures: (() => void)[]
+  const render = () => {
+    const effects: (() => void)[] = []
+    let at = 0
+    const cell = <T,>(first: () => T) => {
+      const i = at++
+      if (!(i in cells)) cells[i] = first()
+      return i
+    }
+    hooks.current = {
+      useState: (first: unknown) => {
+        const i = cell(() => first)
+        return [cells[i], (next: unknown) => { cells[i] = typeof next === 'function' ? next(cells[i]) : next }]
+      },
+      useRef: (first: unknown) => cells[cell(() => ({ current: first }))],
+      useCallback: (f: unknown) => f,
+      useEffect: (f: () => unknown, deps: unknown[]) => {
+        const i = cell(() => null)
+        const before = cells[i] as unknown[] | null
+        if (before && deps.every((d, n) => d === before[n])) return
+        cells[i] = deps
+        effects.push(() => void f())
+      },
+    } as never
+    tree = VideoWindow()
+    effects.forEach(f => f())
+    hooks.current = null
+    if (effects.length) render()
+  }
+  const all = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(all)
+    : node && typeof node === 'object' && 'props' in node
+      ? [node as Node, ...Object.values((node as Node).props).flatMap(p => p && typeof p === 'object' ? all(p) : [])] : []
+  const act = (find: (n: Node) => boolean, handler: string, arg?: unknown) => {
+    const node = all(tree).find(find) as { props: Record<string, (arg: unknown) => void> } | undefined
+    expect(node).toBeDefined()
+    node!.props[handler]!(arg)
+    render()
+  }
+  const field = (label: string) => (n: Node) => (n.props as { label?: string }).label === label
+  const size = () => ['Width', 'Height'].map(l => (all(tree).find(field(l))!.props as { value?: number }).value)
+  const type = (width: number) => act(field('Width'), 'onChange', { target: { value: String(width) } })
+  const isNote = (n: Node) => n.type === FirstFrameNote
+  const fit = () => act(isNote, 'onFit')
+  const undo = () => act(isNote, 'onUndo')
+  const sized = () => (all(tree).find(isNote)!.props as { sized?: boolean }).sized
+  const remove = () => act(n => n.props.children as unknown === 'Remove', 'onClick')
+  /** Chosen, but still being read: pictures.shift() reads it. */
+  const pick = (width: number, height: number) => act(n => n.type === 'input', 'onChange', { target: { files: [{ name: `${width}x${height}.png` }], value: '' } })
+  const read = () => { pictures.shift()!(); render() }
+  const choose = (width: number, height: number) => { pick(width, height); read() }
+  const model = (id: string, width = 672, height = 448) => {
+    const m = { id, name: id, defaults: { width, height }, sizeBytes: 1, loaded: false }
+    studio.current = { chosen: () => m, refresh: () => {} }
+    render()
+  }
+
+  beforeEach(() => {
+    cells = []
+    pictures = []
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload = () => {}
+      readAsDataURL(file: { name: string }) { this.result = file.name; this.onload() }
+    })
+    vi.stubGlobal('Image', class {
+      naturalWidth = 0
+      naturalHeight = 0
+      onload = () => {}
+      set src(url: string) {
+        [this.naturalWidth, this.naturalHeight] = url.match(/\d+/g)!.map(Number) as [number, number]
+        pictures.push(() => this.onload())
+      }
+    })
+    model('a')
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is the picture’s, and undone to the one before, which the next picture leaves', () => {
+    choose(1024, 1024)
+    expect(size()).toEqual([544, 544])
+    undo()
+    expect(size()).toEqual([672, 448])
+    expect(sized()).toBe(false)
+    choose(448, 672)
+    expect(size()).toEqual([672, 448])
+  })
+  it('is undone to the one before the first of several pictures', () => {
+    choose(1024, 1024)
+    choose(448, 672)
+    undo()
+    expect(size()).toEqual([672, 448])
+  })
+  it('is undone to the one before the first, when that was removed', () => {
+    type(640)
+    choose(1024, 1024)
+    fit()
+    remove()
+    choose(448, 672)
+    expect(size()).toEqual([448, 672])
+    undo()
+    expect(size()).toEqual([640, 448])
+  })
+  it('is left as typed, even while a picture is being read, until its shape is asked for', () => {
+    pick(1024, 1024)
+    type(640)
+    read()
+    expect(size()).toEqual([640, 448])
+    fit()
+    expect(size()).toEqual([544, 544])
+    undo()
+    expect(size()).toEqual([640, 448])
+    fit()
+    type(704)
+    expect(sized()).toBe(false)
+    model('b', 512, 320)
+    expect(size()).toEqual([704, 544])
+    remove()
+    model('c')
+    expect(size()).toEqual([704, 544])
+  })
+  it('is the last picture’s, whichever is read first, and no removed one’s', () => {
+    choose(1024, 1024)
+    pick(1344, 896)
+    pick(448, 672)
+    pictures.pop()!()
+    render()
+    read()
+    expect(size()).toEqual([448, 672])
+    pick(1024, 1024)
+    remove()
+    read()
+    expect(size()).toEqual([448, 672])
+  })
+  it('is a picture’s through a change of model, and the model’s once there is none', () => {
+    choose(1024, 1024)
+    model('b', 512, 320)
+    expect(size()).toEqual([544, 544])
+    remove()
+    model('c', 704, 448)
+    expect(size()).toEqual([704, 448])
+    choose(1024, 1024)
+    undo()
+    expect(size()).toEqual([704, 448])
+  })
+  it('isn’t taken from a picture that can’t be used', () => {
+    choose(500, 60)
+    expect(size()).toEqual([672, 448])
+    expect((all(tree).find(n => n.props.children as unknown === 'Generate')!.props as { disabled?: boolean }).disabled).toBe(true)
   })
 })
