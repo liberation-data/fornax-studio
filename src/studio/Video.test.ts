@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { clipSize, cropped, firstFrameProblem, framesAllowed, longClip, recipe, sizeFor, videoPhase, videoRequest } from './Video'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, sizeFor, videoPhase, videoRequest } from './Video'
+
+const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
+vi.mock('./state', () => ({ useStudio: () => studio.current }))
+vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
 
 const form = {
   prompt: ' a fornax at dusk ', image: null, width: 672, height: 448, frames: 49, fps: 24, steps: 8, cfg: 1, seed: '', twoStage: true, audio: true,
@@ -101,5 +107,67 @@ describe('a clip’s size from its first frame', () => {
     expect(firstFrameProblem(500, 60)).toContain('at least 64')
     expect(firstFrameProblem(241, 100)).toContain('too long')
     expect(firstFrameProblem(100, 241)).toContain('too long')
+  })
+})
+
+describe('what the window says of a first frame', () => {
+  const note = (picture: [number, number], width: number, height: number, extra: object = {}) =>
+    renderToStaticMarkup(createElement(FirstFrameNote, {
+      picture: { width: picture[0], height: picture[1] }, width, height, twoStage: false, sized: false, busy: false, onFit: () => {}, onUndo: () => {}, ...extra,
+    }))
+  it('is why it can’t be used, and nothing else', () => {
+    const html = note([500, 60], 672, 448, { sized: true })
+    expect(html).toContain('at least 64')
+    expect(html).not.toMatch(/Undo|Use its shape|cut off|soft/)
+  })
+  it('is how much is cut off, with the way out, and nothing when it fits', () => {
+    expect(note([1024, 1024], 672, 448)).toMatch(/33% of the picture is cut off to fit 672×448.*Use its shape/)
+    expect(note([1344, 896], 672, 448)).not.toMatch(/cut off|Use its shape|soft|Undo/)
+    expect(note([1024, 1024], 144, 160)).not.toContain('cut off')   // the engine makes 160×160 of it
+    expect(note([1024, 1024], 144, 128)).toContain('20% of the picture')   // and 160×128 of this
+  })
+  it('says nothing of a size half typed, and still offers the picture’s', () => {
+    for (const width of [0, 6, 67]) {
+      const html = note([64, 64], width, 448)
+      expect(html).not.toMatch(/cut off|soft/)
+      expect(html).toContain('Use its shape')
+    }
+  })
+  it('offers to undo the picture’s size only when it was taken, and not while rendering', () => {
+    expect(note([1024, 1024], 544, 544, { sized: true })).toMatch(/Sized to your picture.*Undo/)
+    expect(note([1024, 1024], 544, 544, { sized: true, busy: true })).toMatch(/<button[^>]* disabled[^>]*>.*Undo/)
+    expect(note([1024, 1024], 544, 544)).not.toContain('Undo')
+  })
+  it('is that it is small, against the size two-stage refines to', () => {
+    expect(note([400, 400], 544, 544)).not.toContain('soft')
+    expect(note([400, 400], 544, 544, { twoStage: true })).toContain('soft')
+  })
+})
+
+it('marks low frame rates', () => {
+  expect(fpsHelp(LOW_FPS - 1)).toContain('Use 24')
+  expect(fpsHelp(LOW_FPS)).toBeUndefined()
+})
+
+it('takes the sizes the backend takes', () => {
+  for (const [w, h] of [[128, 1536], [688, 448]] as const) expect(sizeAllowed(w, h)).toBe(true)
+  for (const [w, h] of [[0, 448], [112, 448], [448, 1552], [680, 448]] as const) expect(sizeAllowed(w, h)).toBe(false)
+})
+
+describe('the Video window', () => {
+  beforeEach(() => vi.stubGlobal('window', {}))
+  afterEach(() => vi.unstubAllGlobals())
+  const draw = (defaults: object) => {
+    studio.current = { chosen: () => ({ id: 'video:x', name: 'X', defaults, sizeBytes: 1, loaded: false }), refresh: () => {} }
+    return renderToStaticMarkup(createElement(VideoWindow))
+  }
+  it('has no guidance for a model whose own is fixed', () => {
+    const html = draw({ twoStage: true, cfgFixed: true })
+    expect(html).not.toMatch(/Guidance|Steps|Not for this model/)
+    expect(html).toContain('the clip is 1344×896')
+  })
+  it('has one pass only, with its steps and guidance, for a model with no two-stage', () => {
+    const html = draw({ twoStage: false, cfgFixed: false })
+    for (const shown of ['Guidance', 'Steps', 'Not for this model']) expect(html).toContain(shown)
   })
 })

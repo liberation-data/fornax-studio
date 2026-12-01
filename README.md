@@ -36,7 +36,7 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 - **Video**: LTX-2.5 through stable-diffusion.cpp: a prompt, an optional first frame, size, frames, fps, and sound on or
   off in; an .mp4 out, played in the window. Two-stage (the default) is Fornax's VideoClip recipe: a draft, the x2 latent
   upscaler, a refine at twice the size. It's for the recommended model only; the experimental one renders in one pass. A
-  clip takes its first frame's shape, unless you typed a size, and says how much of the picture a typed size cuts off. Low
+  clip takes its first frame's shape, unless you typed a size (Undo puts the size back), and says how much of the picture a typed size cuts off. Low
   frame rates are marked: faces and textures break up. Progress shows each stage's steps. A clip takes minutes; Stop cancels it at the
   next step. Needs `ffmpeg` (on the `PATH`, in `/opt/homebrew/bin` or `/usr/local/bin`, or `FORNAX_STUDIO_FFMPEG`) to make
   the .mp4.

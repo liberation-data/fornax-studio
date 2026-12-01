@@ -54,6 +54,12 @@ export const recipe = (defaults: Record<string, unknown> | undefined) =>
 
 /** Below this, the model has to leap between frames: faces and textures break up. 24 is what it was made for. */
 export const LOW_FPS = 16
+export const fpsHelp = (fps: number) =>
+  fps < LOW_FPS ? 'Faces and textures break up at low rates. Use 24, and more frames for a longer clip.' : undefined
+
+/** A size the backend takes: multiples of 16, from 128 to 1536. */
+export const sizeAllowed = (width: number, height: number) =>
+  width % 16 === 0 && height % 16 === 0 && width >= 128 && height >= 128 && width <= 1536 && height <= 1536
 
 /** The longest shape the backend takes a first frame in, and the shortest side. */
 const MAX_RATIO = 2.4
@@ -86,6 +92,40 @@ export function cropped(picture: { width: number; height: number }, clip: { widt
   const a = picture.width / picture.height
   const b = clip.width / clip.height
   return 1 - Math.min(a, b) / Math.max(a, b)
+}
+
+/**
+ * What the window says of a first frame: why it can't be used, or how the clip's size (the draft's, in two-stage) suits it.
+ * The backend crops to the size the engine rounds to, a multiple of 32, so what is cut off is counted at that one.
+ */
+export function FirstFrameNote({ picture, width, height, twoStage, sized, busy, onFit, onUndo }: {
+  picture: { width: number; height: number }
+  width: number
+  height: number
+  twoStage: boolean
+  /** Whether the size was set to the picture's shape, and can be undone. */
+  sized: boolean
+  busy: boolean
+  onFit: () => void
+  onUndo: () => void
+}) {
+  const problem = firstFrameProblem(picture.width, picture.height)
+  if (problem) return <span className="desk-help" role="status">{problem}</span>
+  const round32 = (n: number) => Math.floor((n + 16) / 32) * 32
+  const draft = { width: round32(width), height: round32(height) }
+  const size = clipSize({ ...draft, twoStage })
+  // A size half typed says nothing of the picture.
+  const allowed = sizeAllowed(width, height)
+  const cutOff = allowed ? Math.round(100 * cropped(picture, draft)) : 0
+  return (
+    <span className="desk-help" role="status">
+      {sized && 'Sized to your picture. '}
+      {sized && <Button size="small" intent="quiet" disabled={busy} onClick={onUndo}>Undo</Button>}
+      {cutOff > 3 && `${cutOff}% of the picture is cut off to fit ${width}×${height}. `}
+      {(cutOff > 3 || !allowed) && <Button size="small" intent="quiet" disabled={busy} onClick={onFit}>Use its shape</Button>}
+      {allowed && Math.min(picture.width / size.width, picture.height / size.height) < 0.5 && 'It is small for this clip, and will look soft.'}
+    </span>
+  )
 }
 
 /**
@@ -128,7 +168,12 @@ export function VideoWindow() {
   const [seed, setSeed] = useState('')
   const [wantsTwoStage, setWantsTwoStage] = useState(true)
   // A size the user typed is theirs: a picture doesn't change it, until they ask for the picture's.
-  const [typedSize, setTypedSize] = useState(false)
+  // A ref, so that a picture still being read when the size is typed finds it typed.
+  const typedSize = useRef(false)
+  // The size before a picture's shape replaced it, for Undo.
+  const [unsized, setUnsized] = useState<{ width: number; height: number } | null>(null)
+  // The picture chosen last: one still being read is dropped when another is chosen, or it is removed.
+  const picked = useRef<File | null>(null)
   const { canTwoStage, cfgFixed } = recipe(model?.defaults)
   const twoStage = wantsTwoStage && canTwoStage
   const [audio, setAudio] = useState(true)
@@ -156,7 +201,7 @@ export function VideoWindow() {
     if (!model || defaultsFor.current === model.id) return
     defaultsFor.current = model.id
     const d = model.defaults
-    if (!typedSize && !image) {
+    if (!typedSize.current && !image) {
       if (typeof d.width === 'number') setWidth(d.width)
       if (typeof d.height === 'number') setHeight(d.height)
     }
@@ -164,24 +209,28 @@ export function VideoWindow() {
     if (typeof d.fps === 'number') setFps(d.fps)
     if (typeof d.steps === 'number') setSteps(d.steps)
     if (typeof d.cfg === 'number') setCfg(d.cfg)
-  }, [model, typedSize, image])
+  }, [model, image])
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null) } : null)
 
   const choose = (file: File | undefined) => {
     if (!file) return
+    picked.current = file
+    const unreadable = () => { if (picked.current === file) setProblem(`${file.name} could not be read as a picture.`) }
     const reader = new FileReader()
+    reader.onerror = unreadable
     reader.onload = () => {
       const url = String(reader.result)
       const picture = new Image()   // which says its size the right way up, as a phone's picture is to be seen
       picture.onload = () => {
+        if (picked.current !== file) return
         const w = picture.naturalWidth
         const h = picture.naturalHeight
         setImage({ name: file.name, url, width: w, height: h })
         setProblem(null)
-        if (!typedSize && !firstFrameProblem(w, h)) fitTo(w, h)
+        if (!typedSize.current && !firstFrameProblem(w, h)) fitTo(w, h)
       }
-      picture.onerror = () => setProblem(`${file.name} could not be read as a picture.`)
+      picture.onerror = unreadable
       picture.src = url
     }
     reader.readAsDataURL(file)
@@ -190,9 +239,22 @@ export function VideoWindow() {
   const fitTo = (w: number, h: number) => {
     const d = model?.defaults
     const size = sizeFor(w, h, (typeof d?.width === 'number' ? d.width : 672) * (typeof d?.height === 'number' ? d.height : 448))
+    // A second picture's undo is still to the size before the first; a size half typed isn't one to go back to.
+    if (sizeAllowed(width, height) && (size.width !== width || size.height !== height)) setUnsized(before => before ?? { width, height })
     setWidth(size.width)
     setHeight(size.height)
-    setTypedSize(false)
+    typedSize.current = false
+  }
+  /** Back to the size before the picture's, which is then the user's own: the next picture doesn't change it. */
+  const undoFit = () => {
+    if (!unsized) return
+    setWidth(unsized.width)
+    setHeight(unsized.height)
+    typed()
+  }
+  const typed = () => {
+    typedSize.current = true
+    setUnsized(null)
   }
 
   const generate = useCallback(async () => {
@@ -234,9 +296,8 @@ export function VideoWindow() {
   }, [model, busy, prompt, image, width, height, frames, fps, steps, cfg, seed, twoStage, audio, refresh])
 
   const size = clipSize({ width, height, twoStage })
-  const sizeOk = width % 16 === 0 && height % 16 === 0 && width >= 128 && height >= 128 && width <= 1536 && height <= 1536
+  const sizeOk = sizeAllowed(width, height)
   const pictureProblem = image ? firstFrameProblem(image.width, image.height) : null
-  const cutOff = image && !pictureProblem ? Math.round(100 * cropped(image, { width, height })) : 0
   const current = made[shown]
   const form = (
     <Pane label="Video settings" padded>
@@ -246,7 +307,7 @@ export function VideoWindow() {
         <span className="desk-label">First frame</span>
         <div className="studio-actions">
           <Button size="small" disabled={busy} onClick={() => picker.current?.click()}>{image ? 'Change…' : 'Choose…'}</Button>
-          {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => setImage(null)}>Remove</Button>}
+          {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => { picked.current = null; setImage(null); setUnsized(null) }}>Remove</Button>}
         </div>
         <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
         {image
@@ -254,16 +315,13 @@ export function VideoWindow() {
           ? <img className="studio-keyframe" src={image.url} alt={`First frame: ${image.name}`} />
           : <span className="desk-help">Optional: a PNG or JPEG the clip starts from. The clip takes its shape.</span>}
         {image && (
-          <span className="desk-help" role="status">
-            {pictureProblem ?? (cutOff > 3 ? `${cutOff}% of the picture is cut off to fit ${width}×${height}. ` : '')}
-            {!pictureProblem && cutOff > 3 && <Button size="small" intent="quiet" disabled={busy} onClick={() => fitTo(image.width, image.height)}>Use its shape</Button>}
-            {!pictureProblem && Math.min(image.width / size.width, image.height / size.height) < 0.5 && 'It is small for this clip, and will look soft.'}
-          </span>
+          <FirstFrameNote picture={image} width={width} height={height} twoStage={twoStage} sized={unsized !== null} busy={busy}
+            onFit={() => fitTo(image.width, image.height)} onUndo={undoFit} />
         )}
       </div>
       <div className="studio-pair">
-        <TextField label="Width" type="number" step={16} min={128} max={1536} value={width} onChange={e => { setWidth(Number(e.target.value)); setTypedSize(true) }} disabled={busy} />
-        <TextField label="Height" type="number" step={16} min={128} max={1536} value={height} onChange={e => { setHeight(Number(e.target.value)); setTypedSize(true) }} disabled={busy} />
+        <TextField label="Width" type="number" step={16} min={128} max={1536} value={width} onChange={e => { setWidth(Number(e.target.value)); typed() }} disabled={busy} />
+        <TextField label="Height" type="number" step={16} min={128} max={1536} value={height} onChange={e => { setHeight(Number(e.target.value)); typed() }} disabled={busy} />
       </div>
       <div className="studio-pair">
         <TextField label="Frames" type="number" step={8} min={9} value={frames} onChange={e => setFrames(Number(e.target.value))} disabled={busy}
@@ -272,7 +330,7 @@ export function VideoWindow() {
               ? '. A clip this long at this size comes out as haze on a Vulkan build; on AMD, a ROCm build handles it, and faster.'
               : '')} />
         <TextField label="FPS" type="number" min={1} max={60} value={fps} onChange={e => setFps(Number(e.target.value))} disabled={busy}
-          help={fps < LOW_FPS ? 'Faces and textures break up at low rates. Use 24, and more frames for a longer clip.' : undefined} />
+          help={fpsHelp(fps)} />
       </div>
       <Checkbox checked={twoStage} onChange={setWantsTwoStage} disabled={busy || !canTwoStage} label="Two-stage"
         description={canTwoStage ? `A draft at ${width}×${height}, then the x2 upscaler and a refine: the clip is ${size.width}×${size.height}.`
