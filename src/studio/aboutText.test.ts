@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { aboutSections, aboutText, shortAbout } from './aboutText'
+import type { AboutFacts } from './aboutText'
+
+const NONE: AboutFacts = {
+  studio: null, packaged: true, electron: null, chromium: null, node: null, system: null, displayGpu: null, displayGpuDriver: null, answering: true,
+  java: null, libraries: null, stubs: [], models: null, modelsBytes: null, fornax: null, fornaxCommit: null, engines: [], backend: null, gpu: null,
+  gpuDriver: null, logs: null, outputs: null, rocm: false,
+}
+const SOME: AboutFacts = {
+  ...NONE, studio: '0.2.1', fornax: '0.4.0', fornaxCommit: 'd955e5a', engines: [{ name: 'llama.cpp', version: 'b9000' }], backend: 'Vulkan',
+  gpu: 'Radeon', gpuDriver: 'RADV 26', java: '25', models: '~/hub', modelsBytes: 2 * 1024 ** 3, logs: '/tmp/log',
+}
+const aboutRows = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts.map(x => [x.name, x.value] as const))
+const note = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts).find(x => x.name === 'GPU engine')?.note
+const row = (f: AboutFacts, name: string) => aboutRows(f).find(([n]) => n === name)?.[1]
+
+describe('about', () => {
+  it('says unknown for everything it wasn\'t told, and leaves no line out', () => {
+    for (const [name, value] of aboutRows(NONE)) expect(value, name).toContain('unknown')
+    expect(aboutRows(NONE).map(([n]) => n)).toEqual(['GPU engine', 'GPU', 'Native libraries', 'Fornax Studio', 'Fornax engine', 'llama.cpp',
+      'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp', 'Java', 'Electron', 'System', 'Display GPU', 'Models', 'Outputs', 'Logs'])
+  })
+  it('says what it was told', () => {
+    expect(row(SOME, 'Fornax Studio')).toBe('0.2.1')
+    expect(row(SOME, 'Fornax engine')).toBe('0.4.0 (d955e5a)')
+    expect(row(SOME, 'llama.cpp')).toBe('b9000')
+    expect(row(SOME, 'stable-diffusion.cpp')).toBeUndefined()
+    expect(row(SOME, 'GPU engine')).toBe('Vulkan')
+    expect(row(SOME, 'GPU')).toBe('Radeon, driver RADV 26')
+    expect(row(SOME, 'Models')).toMatch(/^~\/hub \(2(\.\d+)? GB\)$/)
+    expect(row({ ...SOME, packaged: false }, 'Fornax Studio')).toBe('0.2.1 (not packaged)')
+    expect(row({ ...SOME, stubs: ['chat', 'song'] }, 'GPU engine')).toBe('Vulkan, stubs: chat, song')
+    expect(row({ ...NONE, answering: false }, 'GPU engine')).toBe('not answering')
+  })
+  it('is all of it, a line each, as text', () => {
+    expect(aboutText(SOME).split('\n')).toEqual(aboutRows(SOME).map(([n, v]) => `${n}: ${v}`))
+  })
+  it('says ROCm is there only on Vulkan, and not in the copied text', () => {
+    expect(note(SOME)).toBeUndefined()
+    expect(note({ ...SOME, rocm: true })).toContain('ROCm is installed too')
+    expect(note({ ...SOME, rocm: true, backend: 'HIP (ROCm)' })).toBeUndefined()
+    expect(note({ ...SOME, rocm: true, answering: false })).toBeUndefined()
+    expect(aboutText({ ...SOME, rocm: true })).not.toContain('ROCm')
+  })
+  it('has a short form for the title', () => {
+    expect(shortAbout(null)).toBe('Fornax Studio')
+    expect(shortAbout({ ...NONE, studio: '0.2.1' })).toBe('Fornax Studio 0.2.1')
+    expect(shortAbout(SOME)).toBe('Fornax Studio 0.2.1 · Fornax 0.4.0')
+    expect(shortAbout(SOME, 'HTTP 502')).toBe('Fornax Studio 0.2.1 · Fornax 0.4.0 · Fornax backend not answering')
+  })
+})

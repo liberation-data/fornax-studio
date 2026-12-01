@@ -3,36 +3,13 @@
 import { Button, Led, Pane, PaneHeader, Section, Table } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useMemo } from 'react'
-import type { GpuMemory, Model } from './api'
+import type { Model } from './api'
 import { bytes, partsWords, seconds } from './format'
 import { GetModels } from './GetModels'
 import { licenseName } from './parts'
 import { useStudio } from './state'
 
 const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription' } as const
-
-/** A share of a whole, as a bar and in words. */
-function Meter({ label, used, total }: { label: string; used: number | null; total: number | null }) {
-  const share = used != null && total ? Math.min(1, used / total) : 0
-  return (
-    <div className="studio-meter">
-      <div className="studio-meter-head">
-        <span>{label}</span>
-        <span className="desk-text-muted">{bytes(used)} of {bytes(total)}</span>
-      </div>
-      <div className="studio-meter-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={total ?? 0} aria-valuenow={used ?? 0}>
-        <div className="studio-meter-fill" style={{ width: `${share * 100}%` }} data-high={share > 0.85 || undefined} />
-      </div>
-    </div>
-  )
-}
-
-function gpuMeters(gpu: readonly GpuMemory[]) {
-  return gpu.flatMap(g => [
-    ...(g.vramTotal ? [<Meter key={`${g.card}-vram`} label={`GPU memory (VRAM, ${g.card}, all processes)`} used={g.vramUsed} total={g.vramTotal} />] : []),
-    ...(g.gttTotal ? [<Meter key={`${g.card}-gtt`} label={`GPU-mapped system memory (GTT, all processes)`} used={g.gttUsed} total={g.gttTotal} />] : []),
-  ])
-}
 
 function state(m: Model, pending: boolean): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
   if (!m.available) return { color: 'red', words: 'Missing files' }
@@ -42,7 +19,7 @@ function state(m: Model, pending: boolean): { color: 'green' | 'amber' | 'off' |
   return { color: 'off', words: 'In the cache' }
 }
 
-/** The models Fornax can run from the Hugging Face cache, which are loaded, the memory they hold, and the ones to get. */
+/** The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own. */
 export function Models() {
   const { status, problem, refresh, load, unload, pending } = useStudio()
 
@@ -86,9 +63,6 @@ export function Models() {
     },
   ], [load, unload, pending])
 
-  // A stub holds nothing, so only the real ones count as loaded.
-  const loaded = status?.models.filter(m => m.loaded && !m.stub) ?? []
-
   return (
     <Pane
       label="Models"
@@ -97,17 +71,6 @@ export function Models() {
     >
       <div className="studio-models">
         {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
-        {status && (
-          <Section title="Memory">
-            <div className="studio-meters">
-              <Meter label={`Loaded by Fornax (${loaded.length} model${loaded.length === 1 ? '' : 's'}, estimated from the weights)`} used={status.loadedBytes} total={status.budgetBytes} />
-              {gpuMeters(status.gpu)}
-            </div>
-            <p className="desk-text-small desk-text-muted">
-              Fornax&apos;s pool keeps models loaded between uses within its budget, unloading the least recently used to make room, and any idle for a while.
-            </p>
-          </Section>
-        )}
         <GetModels onGot={refresh} />
         <Section title="In the cache">
           <Table

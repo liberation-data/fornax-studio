@@ -12,7 +12,7 @@ const { cleanMenus, accelerator, menuTemplate, appMenu } = require('./app-menu.c
 const PAGE = hostMenuModel([
   { id: 'studio', label: 'Fornax Studio', emphasis: true, items: [menuAction('Models…', () => {}), menuSeparator(), menuAction('Unload Every Model', () => {})] },
   { id: 'window', label: 'Window', items: [menuAction('Chat', () => {}), menuCommand('Arrange', 'desk.window.arrange', { shortcut: 'mod+alt+a' }), menuAction('Image', () => {}, { checked: true, detail: 'Minimized' })] },
-], [{ id: 'pool', label: '○ Nothing loaded', items: [menuAction('Models…', () => {})] }], () => true).model
+], [], () => true).model
 
 const commands = [{ label: 'Install fornax command…' }, { label: 'Uninstall fornax command' }]
 const template = (platform, extra = {}) => menuTemplate({
@@ -22,8 +22,8 @@ const titles = t => t.map(menu => menu.label ?? menu.role)
 const rows = (t, title) => t.find(menu => (menu.label ?? menu.role) === title).submenu.map(i => i.label ?? i.role ?? i.type)
 
 describe('menuTemplate', () => {
-  it.each(['linux', 'darwin'])('is one bar on %s: the app\'s and the page\'s menus together, the status last', platform => {
-    expect(titles(template(platform))).toEqual(['Fornax Studio', 'Edit', 'View', 'Window', 'help', '○ Nothing loaded'])
+  it.each(['linux', 'darwin'])('is one bar on %s: the app\'s and the page\'s menus together', platform => {
+    expect(titles(template(platform))).toEqual(['Fornax Studio', 'Edit', 'View', 'Window', 'help'])
   })
 
   it('has every command on Linux', () => {
@@ -40,7 +40,7 @@ describe('menuTemplate', () => {
   it('has every command on macOS, with the system\'s own', () => {
     const t = template('darwin')
     expect(rows(t, 'Fornax Studio')).toEqual([
-      'about', 'separator', 'Models…', 'separator', 'Unload Every Model', 'separator', 'Install fornax command…', 'Uninstall fornax command', 'separator',
+      'Models…', 'separator', 'Unload Every Model', 'separator', 'Install fornax command…', 'Uninstall fornax command', 'separator',
       'Show Log File in Finder', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'])
     expect(rows(t, 'Window').slice(-3)).toEqual(['minimize', 'zoom', 'front'])
   })
@@ -132,7 +132,7 @@ describe('appMenu', () => {
     publish(PAGE)
     publish(structuredClone(PAGE))
     expect(bars.length).toBe(2)
-    expect(titles(bars[1])).toContain('○ Nothing loaded')
+    expect(rows(bars[1], 'Fornax Studio')).toContain('Models…')
     bars[1][0].submenu[0].click()
     expect(page.sent).toEqual([['studio:menu-chosen', 'studio:0:Models…']])
     page.isDestroyed = () => true
@@ -163,9 +163,9 @@ describe('appMenu', () => {
     const { bars, page, publish } = start()
     publish(PAGE)
     go(page)
-    expect(titles(bars.at(-1))).toEqual(['Fornax Studio', 'Edit', 'View', 'Window', 'help'])
+    expect(rows(bars.at(-1), 'Fornax Studio')).not.toContain('Models…')
     publish(PAGE)
-    expect(titles(bars.at(-1))).toContain('○ Nothing loaded')
+    expect(rows(bars.at(-1), 'Fornax Studio')).toContain('Models…')
   })
 
   it('keeps them through a frame\'s or an in-page navigation', () => {
@@ -203,5 +203,10 @@ describe('the packaged app', () => {
       const needed = [...fs.readFileSync(path.join(import.meta.dirname, file), 'utf8').matchAll(/require\('\.\/([^']+)'\)/g)].map(m => m[1])
       for (const f of [file, ...needed]) expect(build.files, f).toContain(f)
     }
+  })
+  it('has the icon About shows, the app\'s own, among the files the page\'s server serves', () => {
+    const at = file => fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')
+    expect(at('src/studio/About.tsx')).toContain('src="/icon.svg"')
+    expect(at('public/icon.svg')).toBe(at('build/icon.svg'))
   })
 })

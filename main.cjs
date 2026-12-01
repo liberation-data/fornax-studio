@@ -1,7 +1,7 @@
 // main.cjs: the desktop app. It starts Fornax's backend (fornax-studio-server, a JVM holding the models), then runs the
 // studio's standalone Next.js server in Electron's own Node and opens a window on it. The page talks only to the Next.js
 // server, which passes /api/* on to the backend, so the browser app works the same from npm start.
-const { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, shell, utilityProcess } = require('electron');
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -10,6 +10,9 @@ const { answers, waitForServer, backendCommand, keptFromKiln } = require('./serv
 const { tokenStore, sendToken } = require('./hub-token.cjs');
 const fornaxCommand = require('./fornax-command.cjs');
 const { appMenu } = require('./app-menu.cjs');
+const { aboutFacts } = require('./about.cjs');
+const { createLog, logWindow, redactor } = require('./log.cjs');
+const { appTheme } = require('./app-theme.cjs');
 
 const PORT = process.env.PORT ?? '5190';
 const URL = `http://localhost:${PORT}`;
@@ -22,19 +25,18 @@ const isDev = process.env.ELECTRON_DEV === '1';
 const SECRET = isDev ? null : require('crypto').randomBytes(32).toString('hex');
 const HOME = process.env.FORNAX_STUDIO_HOME ?? keptFromKiln(path.join(os.homedir(), '.fornax-studio'), path.join(os.homedir(), '.kiln-studio'));
 
-// A log file, since a packaged app has no terminal to write to.
+// A log file, since a packaged app has no terminal to write to, and what the Logs window shows (log.cjs).
 const logPath = path.join(os.tmpdir(), 'fornax-studio-electron.log');
-const logStream = fs.createWriteStream(logPath, { flags: 'a' });
+const tokens = redactor([SECRET, process.env.FORNAX_STUDIO_SECRET, process.env.HF_TOKEN, process.env.HUGGING_FACE_HUB_TOKEN]);
+const logs = createLog({
+  file: logPath, redact: tokens.redact,
+  echo: ({ level, source, text }) => (level === 'error' ? console.error : console.log)(`[${source}] ${text}`),
+});
 
-function log(...args) {
-  if (logStream.writable) logStream.write(`[${new Date().toISOString()}] ${args.join(' ')}\n`);
-  console.log(...args);
-}
-
-function logError(...args) {
-  if (logStream.writable) logStream.write(`[${new Date().toISOString()}] ERROR: ${args.join(' ')}\n`);
-  console.error(...args);
-}
+const words = args => args.map(a => (a instanceof Error ? a.stack ?? a.message : String(a))).join(' ').replace(/^\[Electron\] /, '');
+const say = (level, args) => words(args).split(/\r?\n/).filter(line => line.trim()).forEach(line => logs.add(level, 'studio', line));
+const log = (...args) => say('info', args);
+const logError = (...args) => say('error', args);
 
 log('==================== Electron Starting ====================');
 log('App path:', app.getAppPath());
@@ -64,9 +66,30 @@ app.on('second-instance', () => {
 let backendProcess = null;
 let serverProcess = null;
 let serverReady = false;
+let logView = null;
 
 process.on('uncaughtException', error => logError('Uncaught exception:', error));
 process.on('unhandledRejection', error => logError('Unhandled rejection:', error));
+
+/** What the process writes, a line at a time, in the log. */
+function listen(child, source) {
+  for (const stream of [child.stdout, child.stderr]) {
+    const lines = logs.stream(source);
+    stream.on('data', lines.write);
+    stream.on('end', lines.end);
+  }
+}
+
+// How the backend is, for the Logs window to say before anything else: a failure's reason may have scrolled away.
+let backend = { state: 'starting', reason: null };
+let quitting = false;
+function setBackend(state, reason = null) {
+  backend = { state, reason: reason && tokens.redact(reason) };
+  logView?.backendChanged();
+}
+// Where the app's requests for the backend go: nowhere once it has failed or stopped.
+const NOWHERE = 'http://127.0.0.1:1';
+const backendUrl = () => (['failed', 'stopped'].includes(backend.state) ? NOWHERE : BACKEND);
 
 /*
  * Fornax's backend: a JVM that loads the models onto the GPU. It is told this app's pid and exits with it, so a model
@@ -86,16 +109,16 @@ async function startBackend() {
   const { command, args, env } = backendCommand({ roots, port: BACKEND_PORT, parentPid: process.pid, secret: SECRET });
   log('[Electron] Starting the Fornax backend:', command, args.join(' '));
   backendProcess = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  backendProcess.stdout.on('data', data => log('[fornax]', data.toString().trim()));
-  backendProcess.stderr.on('data', data => logError('[fornax]', data.toString().trim()));
+  listen(backendProcess, 'backend');
   let exited = null;
   backendProcess.on('error', error => {
     exited = `The Fornax backend could not start (${command}): ${error.message}. Fornax needs Java 25: set JAVA_HOME or FORNAX_STUDIO_JAVA.`;
   });
   backendProcess.on('exit', code => {
     exited = exited ?? `The Fornax backend exited with code ${code} before it answered at ${BACKEND}`;
-    log(`[fornax] Process exited with code ${code}`);
+    logs.add(quitting ? 'info' : 'error', 'backend', `Process exited with code ${code}`);
     backendProcess = null;
+    if (backend.state === 'running') setBackend('stopped', `The Fornax backend stopped (exit code ${code}) while the app was running.`);
   });
   return waitForServer(health, { stopped: () => exited });
 }
@@ -118,15 +141,14 @@ async function startServer() {
   // Electron's utilityProcess runs it in Electron's own Node, so no separate Node is needed.
   serverProcess = utilityProcess.fork(serverPath, [], {
     cwd: serverCwd,
-    env: { ...process.env, PORT, HOSTNAME: 'localhost', FORNAX_STUDIO_SERVER: BACKEND, ...(SECRET ? { FORNAX_STUDIO_SECRET: SECRET } : {}) },
+    env: { ...process.env, PORT, HOSTNAME: 'localhost', FORNAX_STUDIO_SERVER: backendUrl(), ...(SECRET ? { FORNAX_STUDIO_SECRET: SECRET } : {}) },
     stdio: 'pipe',
   });
-  serverProcess.stdout.on('data', data => log('[Next.js]', data.toString().trim()));
-  serverProcess.stderr.on('data', data => logError('[Next.js Error]', data.toString().trim()));
+  listen(serverProcess, 'server');
   let exited = null;
   serverProcess.on('exit', code => {
     exited = `The studio server exited with code ${code} before it answered at ${URL}`;
-    log(`[Next.js] Process exited with code ${code}`);
+    logs.add(quitting ? 'info' : 'error', 'server', `Process exited with code ${code}`);
   });
 
   return waitForServer(URL, { stopped: () => exited });
@@ -138,7 +160,7 @@ function createWindow() {
   const win = new BrowserWindow({
     show: false,
     icon: ICON,
-    backgroundColor: '#1a1210',
+    backgroundColor: theme.background(),
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
 
@@ -166,8 +188,10 @@ function createWindow() {
 
   win.maximize();
   win.show();
+  logView.watch(win.webContents);
   // FORNAX_STUDIO_OPEN=chat,models opens those windows at start (the page reads ?open=).
-  const start = process.env.FORNAX_STUDIO_OPEN ? `${URL}/?open=${encodeURIComponent(process.env.FORNAX_STUDIO_OPEN)}` : URL;
+  const open = backend.state === 'failed' ? 'logs' : process.env.FORNAX_STUDIO_OPEN;
+  const start = open ? `${URL}/?open=${encodeURIComponent(open)}` : URL;
   log('[Electron] Loading URL:', start);
   win.loadURL(start);
 
@@ -326,24 +350,47 @@ const menuBar = appMenu({
   showLog: () => shell.showItemInFolder(logPath), openLink: url => shell.openExternal(url),
 });
 
+// The Logs window.
+logView = logWindow({ ipcMain, fromStudio, log: logs, backend: () => backend, openPath: file => shell.openPath(file) });
+
+// The theme the page chose: the window's own colours (title bar, menus), and the next start's background before the page is there.
+const theme = appTheme({ dir: app.getPath('userData'), nativeTheme, ipcMain, fromStudio, windows: () => BrowserWindow.getAllWindows() });
+
+ipcMain.handle('studio:about', event => (fromStudio(event) ? aboutFacts({
+  app: { version: app.getVersion(), packaged: app.isPackaged }, versions: process.versions,
+  system: `${process.platform === 'darwin' ? `macOS ${process.getSystemVersion()}` : `${os.type()} ${os.release()}`} ${os.arch()}`,
+  gpuInfo: () => app.getGPUInfo('complete'),
+  backend: backendUrl(), secret: SECRET,
+  // HOME can name another folder than the account's: a path in either is shortened.
+  homes: [os.homedir(), os.userInfo().homedir], logPath, outputs: path.join(HOME, 'outputs'),
+}) : null));
+
 ipcMain.handle('studio:hub-token', event => {
   if (!fromStudio(event) || !hubTokens) return null;
   return { set: hubTokens.read() != null, usable: hubTokens.usable() };
 });
 ipcMain.handle('studio:hub-token-save', async (event, token) => {
   if (!fromStudio(event) || !hubTokens || (token != null && typeof token !== 'string')) return null;
+  tokens.add(token);
   const set = hubTokens.save(token);
-  await sendToken(BACKEND, set ? hubTokens.read() : null, SECRET);
+  await sendToken(backendUrl(), set ? hubTokens.read() : null, SECRET);
   return { set, usable: hubTokens.usable() };
 });
 
 app.whenReady().then(async () => {
   log('[Electron] App ready');
   try {
-    await startBackend();
-    hubTokens = tokenStore({ dir: app.getPath('userData'), safeStorage });
-    const token = hubTokens.read();
-    if (token) await sendToken(BACKEND, token, SECRET).catch(error => logError('[Electron] Could not give the backend the Hugging Face token:', error.message));
+    // Without its backend the app can do nothing, but can say why: the Logs window opens, with the reason.
+    await startBackend().then(() => setBackend('running'), error => {
+      logError('[Electron] The backend failed to start:', error.message);
+      setBackend('failed', error.message);
+      backendProcess?.kill('SIGTERM');
+    });
+    const store = tokenStore({ dir: app.getPath('userData'), safeStorage });
+    const token = store.read();
+    tokens.add(token);
+    if (backend.state !== 'failed') hubTokens = store;
+    if (token && hubTokens) await sendToken(BACKEND, token, SECRET).catch(error => logError('[Electron] Could not give the backend the Hugging Face token:', error.message));
     await startServer();
   } catch (error) {
     logError('[Electron] Failed to start:', error);
@@ -357,6 +404,9 @@ app.whenReady().then(async () => {
   createWindow();
 });
 
+app.on('will-quit', () => logs.flush());
+process.on('exit', () => logs.flush());
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
@@ -366,6 +416,7 @@ app.on('activate', () => {
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   if (serverProcess) {
     log('[Electron] Stopping the studio server');
     serverProcess.kill();
@@ -376,5 +427,5 @@ app.on('before-quit', () => {
     backendProcess.kill('SIGTERM');
   }
   log('[Electron] App quitting');
-  logStream.end();
+  logs.flush();
 });

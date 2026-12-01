@@ -1,6 +1,14 @@
 // preload.cjs: what the desktop app lends the studio's page: which system it is on, a way to show a file the studio made
-// (an image, a song) in the system's file manager, the app's menu bar, and setting the Hugging Face token. Nothing else crosses.
+// (an image, a song) in the system's file manager, the app's menu bar, the theme, what is running, the log, and setting the Hugging
+// Face token. Nothing else crosses.
 const { contextBridge, ipcRenderer } = require('electron');
+
+// What the app sends, alone: the event that carries it carries ipcRenderer.
+function hear(channel, listener) {
+  const heard = (_event, what) => listener(what);
+  ipcRenderer.on(channel, heard);
+  return () => ipcRenderer.removeListener(channel, heard);
+}
 
 contextBridge.exposeInMainWorld('studioNative', {
   platform: process.platform,
@@ -8,11 +16,20 @@ contextBridge.exposeInMainWorld('studioNative', {
   // The app's menu bar (desk's MenuHost): the page publishes its menus as data, and is told the id of the item chosen.
   menus: {
     publish: menus => ipcRenderer.send('studio:menus', menus),
-    onSelect: listener => {
-      const chosen = (_event, id) => listener(id);  // the id alone: the event carries ipcRenderer
-      ipcRenderer.on('studio:menu-chosen', chosen);
-      return () => ipcRenderer.removeListener('studio:menu-chosen', chosen);
-    },
+    onSelect: listener => hear('studio:menu-chosen', listener),
+  },
+  // The theme the page has, so the app's own chrome is in it too, and the next window starts in it.
+  setTheme: theme => ipcRenderer.send('studio:theme', theme),
+  // What is running, for the About window.
+  about: () => ipcRenderer.invoke('studio:about'),
+  // The log, for the Logs window: what is kept, what is added, older pages of its file, and opening that file. It names no file.
+  logs: {
+    start: () => ipcRenderer.invoke('studio:logs'),
+    stop: () => ipcRenderer.send('studio:logs-stop'),
+    older: before => ipcRenderer.invoke('studio:logs-older', before),
+    open: () => ipcRenderer.invoke('studio:logs-open'),
+    onLines: listener => hear('studio:logs-lines', listener),
+    onBackend: listener => hear('studio:logs-backend', listener),
   },
   // The Hugging Face token for gated models: the page can set or clear it, and learn whether one is kept, never read it.
   hubToken: () => ipcRenderer.invoke('studio:hub-token'),
