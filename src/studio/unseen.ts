@@ -4,8 +4,8 @@ import type { DockEntry } from '@liberation-data/desk/react'
 
 /*
  * Results the person hasn't looked at yet, counted on their window's dock item. A result is seen when its window is
- * focused (frontmost, not minimised) while the page itself is showing: each window shows its newest result as it
- * finishes. One that finishes while its window is like that is seen as it arrives, and never counted.
+ * focused (frontmost, not minimised) while the page itself is looked at (pageAttended): each window shows its newest
+ * result as it finishes. One that finishes while its window is like that is seen as it arrives, and never counted.
  *
  * Kept for this visit only. A window keeps its results in its own state, so closing it lets them go, and so does a
  * restart: a count kept past either would point at nothing. When Studio has a gallery to open them from, keep this.
@@ -15,6 +15,12 @@ import type { DockEntry } from '@liberation-data/desk/react'
 export type Unseen = Readonly<Record<string, readonly string[]>>
 
 export const NONE: Unseen = {}
+
+/**
+ * Whether the page is being looked at, by Desk's rule (`attended`, in its core/attention): the tab showing and the app
+ * focused. Showing alone isn't enough: an Electron window behind another app's still reports itself visible.
+ */
+export const pageAttended = (page: Pick<Document, 'hidden' | 'hasFocus'>): boolean => !page.hidden && page.hasFocus()
 
 /** Whether a window's results are in front of the person now. */
 export const inView = (desk: DeskState, window: WindowId, pageShown: boolean): boolean => pageShown && focusedId(desk) === window

@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import type { ReactNode } from 'react'
 import { loadModel, loadStatus, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
-import { finished as noteFinished, inView, NONE, settle } from './unseen'
+import { finished as noteFinished, inView, NONE, pageAttended, settle } from './unseen'
 import type { Unseen } from './unseen'
 
 /**
@@ -86,12 +86,19 @@ export function outages() {
   }
 }
 
-const pageShowing = () => document.visibilityState === 'visible'
+const pageShowing = () => pageAttended(document)
+// The three ways back that Desk’s watchAttention listens for, and blur too: leaving for another app keeps counts that come next.
 const watchPage = (changed: () => void) => {
   document.addEventListener('visibilitychange', changed)
-  return () => document.removeEventListener('visibilitychange', changed)
+  window.addEventListener('focus', changed)
+  window.addEventListener('blur', changed)
+  return () => {
+    document.removeEventListener('visibilitychange', changed)
+    window.removeEventListener('focus', changed)
+    window.removeEventListener('blur', changed)
+  }
 }
-/** Whether the page is on screen: not in a hidden tab, nor a minimised app. */
+/** Whether the page is being looked at: not in a hidden tab, nor a minimised app, nor one behind another app. */
 const usePageShown = (): boolean => useSyncExternalStore(watchPage, pageShowing, () => true)
 
 /** How a window says it has a result, by an id of its own (its file's URL), to be counted until it is seen. */

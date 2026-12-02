@@ -2,7 +2,7 @@ import { createDesk } from '@liberation-data/desk'
 import type { DeskState } from '@liberation-data/desk'
 import { dockItem, dockSeparator } from '@liberation-data/desk/react'
 import { describe, expect, it } from 'vitest'
-import { badged, finished, inView, NONE, settle, unseenWords } from './unseen'
+import { badged, finished, inView, NONE, pageAttended, settle, unseenWords } from './unseen'
 import type { Unseen } from './unseen'
 
 /** A desk with these windows opened in order, the last in front. */
@@ -35,6 +35,11 @@ describe('results not yet seen', () => {
     expect(inView(desk, 'image', true)).toBe(false)
     expect(inView(minimised(deskWith('image'), 'image'), 'image', true)).toBe(false)
     expect(inView(deskWith('image'), 'image', false)).toBe(false)
+  })
+  it('take one when the page shows but the app is behind another', () => {
+    expect(pageAttended({ hidden: false, hasFocus: () => true })).toBe(true)
+    expect(pageAttended({ hidden: false, hasFocus: () => false })).toBe(false)
+    expect(pageAttended({ hidden: true, hasFocus: () => true })).toBe(false)
   })
 })
 
