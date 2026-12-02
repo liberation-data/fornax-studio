@@ -7,7 +7,7 @@ import type { InspectDone, LoadStatus } from './api'
 import { bytes, rate, seconds } from './format'
 import { PRESETS, SAMPLES, cell, contain, fieldsOf, findBoxes, humanize, inspectPhase, inspectRequest, ownPrompt, parseSchema, readOf } from './inspectPresets'
 import type { Box, Preset, PresetId, Read } from './inspectPresets'
-import { Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
+import { DropZone, Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
 import { readAsDataUrl } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
@@ -114,7 +114,6 @@ export function InspectWindow() {
   const [schemaText, setSchemaText] = useState(first.schema)
   const [schemaOpen, setSchemaOpen] = useState(false)
   const [picture, setPicture] = useState<Picture | null>(null)
-  const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
   const [state, setState] = useState<LoadStatus | null>(null)
   const [text, setText] = useState('')
@@ -126,7 +125,6 @@ export function InspectWindow() {
   const [view, setView] = useState<'fields' | 'json'>('fields')
   const [live, setLive] = useState<{ tokens: number; first: number | null; now: number }>({ tokens: 0, first: null, now: 0 })
   const abort = useRef<AbortController | null>(null)
-  const picker = useRef<HTMLInputElement | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
   const ocr = model?.defaults.ocr === true
@@ -250,26 +248,13 @@ export function InspectWindow() {
       </div>
       <div className="desk-field">
         <span className="desk-label">Image</span>
-        <div
-          className="studio-inspect-drop"
-          data-dragging={dragging || undefined}
-          role="button"
-          tabIndex={0}
-          aria-label={picture ? `Image: ${picture.name}. Drop another here, or choose one` : 'Drop an image here, or choose one'}
-          aria-disabled={busy || undefined}
-          onClick={() => !busy && picker.current?.click()}
-          onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !busy) { e.preventDefault(); picker.current?.click() } }}
-          onDragEnter={e => { e.preventDefault(); setDragging(true) }}
-          onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={e => { e.preventDefault(); setDragging(false); if (!busy) void takeFile(e.dataTransfer.files[0]) }}
-        >
+        <DropZone busy={busy} onFiles={files => void takeFile(files[0])}
+          label={picture ? `Image: ${picture.name}. Drop another here, or choose one` : 'Drop an image here, or choose one'}>
           {picture
             // eslint-disable-next-line @next/next/no-img-element -- the user's own image, read in the page
             ? <><img src={picture.url} alt="" /><span>{picture.name}</span></>
             : <span>Drop a PNG or JPEG here, or click to choose one</span>}
-        </div>
-        <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { void takeFile(e.target.files?.[0]); e.target.value = '' }} />
+        </DropZone>
         <div className="studio-inspect-samples">
           <span className="desk-help">Samples:</span>
           {SAMPLES.map(s => <Button key={s.url} size="small" intent="quiet" disabled={busy} onClick={() => void takeSample(s.url)}>{s.label}</Button>)}

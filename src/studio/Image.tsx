@@ -4,8 +4,8 @@ import { Button, Pane, Slider, Split, TextField, useWindowProgress } from '@libe
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds } from './format'
-import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
-import { IMAGE_SIZES, MAX_REF_IMAGES, readAsDataUrl, refHelp, refProblem, refsTaken, sizeFor } from './pictures'
+import { DropZone, Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { IMAGE_SIZES, MAX_REF_IMAGES, readAsDataUrl, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
 import type { RefImage, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
@@ -39,8 +39,17 @@ export function ImageWindow() {
   const [cfg, setCfg] = useState(4)
   const [seed, setSeed] = useState('')
   const [refs, setRefs] = useState<RefImage[]>([])
+  // The references as they are now, for drops read one after another (each waits for the one before) and the model's
+  // defaults; changed only through putRefs.
+  const refsNow = useRef<RefImage[]>([])
+  const reading = useRef<Promise<void>>(Promise.resolve())
   const [refTrouble, setRefTrouble] = useState<string | null>(null)
   const typedSize = useRef(false)   // a size the user typed isn't changed to a reference's shape
+  const fitTo = (picture: RefImage, d: Record<string, unknown> | undefined) => {
+    const size = sizeOf(picture, d)
+    setWidth(size.width)
+    setHeight(size.height)
+  }
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState<LoadStatus | null>(null)
   const [progress, setProgress] = useState<{ step: number; steps: number; secondsPerStep: number } | null>(null)
@@ -61,38 +70,40 @@ export function ImageWindow() {
     if (typeof d.steps === 'number') setSteps(d.steps)
     if (typeof d.cfg === 'number') setCfg(d.cfg)
     typedSize.current = false
+    // References still here from the model before size this one's image too.
+    const first = refsNow.current[0]
+    if (first && refsTaken(d)) fitTo(first, d)
   }, [model])
 
   const taken = refsTaken(model?.defaults)
   const refsBlock = taken ? refProblem(taken, refs.length, model?.name ?? 'This model') : null
-  /** Pictures dropped or chosen, read in the page, as many as there is room for; the first one's shape sizes the image. */
-  const addRefs = useCallback(async (files: readonly File[]) => {
-    setRefTrouble(null)
-    const pictures = files.filter(f => /^image\/(png|jpeg)$/.test(f.type))
-    if (pictures.length < files.length) setRefTrouble('A PNG or JPEG, please.')
-    const room = MAX_REF_IMAGES - refs.length
-    if (pictures.length > room) setRefTrouble(`At most ${MAX_REF_IMAGES} reference images`)
-    const read: RefImage[] = []
-    for (const file of pictures.slice(0, Math.max(0, room))) {
-      try {
-        const url = await readAsDataUrl(file)
-        const size = await naturalSize(url)
-        read.push({ name: file.name, url, ...size })
-      } catch {
-        setRefTrouble(`${file.name} can't be read as an image.`)
+  const putRefs = (next: RefImage[]) => {
+    refsNow.current = next
+    setRefs(next)
+  }
+  /**
+   * Pictures dropped or chosen, read in the page, as many as there is room for; the first one's shape sizes the image.
+   * A drop waits for the one before it, so two quick ones see each other's pictures.
+   */
+  const addRefs = (files: readonly File[]) => {
+    reading.current = reading.current.then(async () => {
+      const { take, problem } = refsToRead(files, refsNow.current.length)
+      setRefTrouble(problem)
+      const read: RefImage[] = []
+      for (const file of take) {
+        try {
+          const url = await readAsDataUrl(file)
+          read.push({ name: file.name, url, ...await naturalSize(url) })
+        } catch {
+          setRefTrouble(`${file.name} can't be read as an image.`)
+        }
       }
-    }
-    if (!read.length) return
-    const first = read[0]
-    if (refs.length === 0 && first && !typedSize.current) {
-      const d = model?.defaults
-      const area = (typeof d?.width === 'number' ? d.width : 1024) * (typeof d?.height === 'number' ? d.height : 1024)
-      const size = sizeFor(first.width, first.height, area, IMAGE_SIZES)
-      setWidth(size.width)
-      setHeight(size.height)
-    }
-    setRefs(all => [...all, ...read].slice(0, MAX_REF_IMAGES))
-  }, [refs.length, model])
+      const first = read[0]
+      if (!first) return
+      if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, model?.defaults)
+      putRefs([...refsNow.current, ...read].slice(0, MAX_REF_IMAGES))
+    })
+  }
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: `Step ${progress.step} of ${progress.steps}` } : null)
 
@@ -138,7 +149,7 @@ export function ImageWindow() {
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
       {taken && (
         <RefImagesField taken={taken} refs={refs} busy={busy} problem={refTrouble ?? (refs.length ? null : refsBlock)}
-          onAdd={files => void addRefs(files)} onRemove={i => { setRefTrouble(null); setRefs(all => all.filter((_, k) => k !== i)) }} />
+          onAdd={addRefs} onRemove={i => { setRefTrouble(null); putRefs(refsNow.current.filter((_, k) => k !== i)) }} />
       )}
       <div className="studio-pair">
         <TextField label="Width" type="number" step={16} min={256} max={2048} value={width} onChange={e => { setWidth(Number(e.target.value)); typedSize.current = true }} disabled={busy} />
@@ -215,6 +226,12 @@ export function ImageWindow() {
   )
 }
 
+/** The image's size from a reference's shape, at about the model's own number of pixels. */
+function sizeOf(picture: { width: number; height: number }, d: Record<string, unknown> | undefined) {
+  const area = (typeof d?.width === 'number' ? d.width : 1024) * (typeof d?.height === 'number' ? d.height : 1024)
+  return sizeFor(picture.width, picture.height, area, IMAGE_SIZES)
+}
+
 /** A picture's own size, once the page has decoded it (the right way up, as a phone's picture is to be seen). */
 function naturalSize(url: string) {
   return new Promise<{ width: number; height: number }>((resolve, reject) => {
@@ -237,12 +254,20 @@ function RefImagesField({ taken, refs, busy, problem, onAdd, onRemove }: {
   onAdd: (files: File[]) => void
   onRemove: (index: number) => void
 }) {
-  const picker = useRef<HTMLInputElement | null>(null)
-  const [dragging, setDragging] = useState(false)
+  const field = useRef<HTMLDivElement | null>(null)
+  // Where the focus goes once a picture is taken away: the next one's button, else the last one's, else the drop zone.
+  const removed = useRef<number | null>(null)
+  useEffect(() => {
+    const at = removed.current
+    if (at == null || !field.current) return
+    removed.current = null
+    const buttons = field.current.querySelectorAll<HTMLElement>('.studio-ref-remove')
+    ;(buttons[Math.min(at, buttons.length - 1)] ?? field.current.querySelector<HTMLElement>('.studio-inspect-drop'))?.focus()
+  }, [refs])
   const full = refs.length >= MAX_REF_IMAGES
   const label = taken === 'required' ? 'Reference image' : 'Reference images'
   return (
-    <div className="desk-field">
+    <div className="desk-field" ref={field}>
       <span className="desk-label">{label}</span>
       {refs.length > 0 && (
         <ul className="studio-refs" aria-label={label}>
@@ -251,30 +276,17 @@ function RefImagesField({ taken, refs, busy, problem, onAdd, onRemove }: {
               {/* eslint-disable-next-line @next/next/no-img-element -- the user's own picture, read in the page */}
               <img src={r.url} alt={r.name} />
               <button type="button" className="studio-ref-remove" disabled={busy} aria-label={`Remove ${r.name}`} title={`Remove ${r.name}`}
-                onClick={() => onRemove(i)}>×</button>
+                onClick={() => { removed.current = i; onRemove(i) }}>×</button>
             </li>
           ))}
         </ul>
       )}
       {!full && (
-        <div
-          className="studio-inspect-drop studio-refs-drop"
-          data-dragging={dragging || undefined}
-          role="button"
-          tabIndex={0}
-          aria-label={refs.length ? 'Drop another reference image here, or choose one' : 'Drop a reference image here, or choose one'}
-          aria-disabled={busy || undefined}
-          onClick={() => !busy && picker.current?.click()}
-          onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !busy) { e.preventDefault(); picker.current?.click() } }}
-          onDragEnter={e => { e.preventDefault(); setDragging(true) }}
-          onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={e => { e.preventDefault(); setDragging(false); if (!busy) onAdd([...e.dataTransfer.files]) }}
-        >
-          <span>{refs.length ? 'Drop another here, or click to add one' : 'Drop a PNG or JPEG here, or click to choose'}</span>
-        </div>
+        <DropZone busy={busy} multiple className="studio-refs-drop" onFiles={onAdd}
+          label={refs.length ? 'Drop another reference image here, or choose some' : 'Drop a reference image here, or choose some'}>
+          <span>{refs.length ? 'Drop another here, or click to add more' : 'Drop a PNG or JPEG here, or click to choose'}</span>
+        </DropZone>
       )}
-      <input ref={picker} type="file" accept="image/png,image/jpeg" multiple hidden onChange={e => { onAdd([...(e.target.files ?? [])]); e.target.value = '' }} />
       {problem ? <span className="desk-help studio-failure-inline">{problem}</span> : <span className="desk-help">{refHelp(taken)}</span>}
     </div>
   )

@@ -44,6 +44,18 @@ export function refsTaken(defaults: Record<string, unknown> | undefined): RefsTa
   return r === 'required' || r === 'optional' ? r : null
 }
 
+/**
+ * Of the files dropped or chosen, the ones to read as reference images when `have` are already in: PNGs and JPEGs, as
+ * many as there is room for; and what to say of the rest, or null.
+ */
+export function refsToRead<F extends { type: string }>(files: readonly F[], have: number): { take: F[]; problem: string | null } {
+  const pictures = files.filter(f => /^image\/(png|jpeg)$/.test(f.type))
+  const room = Math.max(0, MAX_REF_IMAGES - have)
+  const problem = pictures.length > room ? `At most ${MAX_REF_IMAGES} reference images`
+    : pictures.length < files.length ? 'A PNG or JPEG, please.' : null
+  return { take: pictures.slice(0, room), problem }
+}
+
 /** Why the image can't be asked for yet, for its reference images; null when it can. */
 export function refProblem(taken: RefsTaken, count: number, modelName: string): string | null {
   if (taken === 'required' && count === 0) return `${modelName} edits an image: add a reference image`
