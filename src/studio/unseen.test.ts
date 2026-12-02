@@ -57,6 +57,7 @@ describe('settling the counts', () => {
   })
   it('drops a closed window’s, which went with it', () => {
     expect(settle(unseen, deskWith('song', 'chat'), true)).toEqual({ song: ['/a.wav'] })
+    expect(settle(unseen, deskWith('song', 'chat'), false)).toEqual({ song: ['/a.wav'] })
   })
   it('is the same object when nothing changed, so an effect can set it', () => {
     expect(settle(unseen, deskWith('image', 'song', 'chat'), true)).toBe(unseen)
