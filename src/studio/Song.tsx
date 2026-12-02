@@ -6,7 +6,7 @@ import type { LoadStatus, SongDone } from './api'
 import { bytes, seconds } from './format'
 import { Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
 import { postStream } from './sse'
-import { useStudio } from './state'
+import { useFinished, useStudio } from './state'
 
 interface Made extends SongDone {
   caption: string
@@ -39,6 +39,7 @@ export function songRequest(model: string, form: { caption: string; lyrics: stri
 /** A description and lyrics in, a song out, through acestep.cpp or yue2.cpp: played here, with how long it took to make. */
 export function Song() {
   const { chosen, refresh } = useStudio()
+  const finished = useFinished()
   const model = chosen('song')
   const yue2 = isYue2(model?.engine)
   const [caption, setCaption] = useState('modern country rock, male baritone vocal with a southern twang, telecaster, pedal steel, driving drums, big singalong chorus')
@@ -84,7 +85,9 @@ export function Song() {
           if (s.state === 'loaded') loadSeconds = s.loadSeconds ?? null
           if (s.state === 'generating') setPhase('Writing the song…')
         } else if (e.event === 'done') {
-          setMade(all => [{ ...(data as unknown as SongDone), caption: request.caption, loadSeconds, modelName: model.name }, ...all])
+          const done = data as unknown as SongDone
+          setMade(all => [{ ...done, caption: request.caption, loadSeconds, modelName: model.name }, ...all])
+          finished(done.url)
         } else if (e.event === 'error') {
           setProblem(String(data.message ?? 'failed'))
         }
@@ -97,7 +100,7 @@ export function Song() {
       abort.current = null
       refresh()
     }
-  }, [model, busy, caption, lyrics, duration, bpm, keyscale, steps, seed, refresh])
+  }, [model, busy, caption, lyrics, duration, bpm, keyscale, steps, seed, refresh, finished])
 
   const form = (
     <Pane label="Song settings" padded>

@@ -3,8 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, sizeFor, videoPhase, videoRequest } from './Video'
 
-const { studio, hooks } = vi.hoisted(() => ({
+const { studio, hooks, finished, stream } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
+  // What a window says it has finished, and the events its next request is answered with.
+  finished: { calls: [] as string[] },
+  stream: { events: [] as { event: string; data: unknown }[] },
   // React's hooks as the window's own, when it is driven: there is no DOM here for React to do it.
   hooks: { current: null as null | Record<'useState' | 'useRef' | 'useEffect' | 'useCallback', (...args: never[]) => unknown> },
 }))
@@ -17,7 +20,8 @@ vi.mock('@liberation-data/desk/react', async original => {
   const desk = await original<{ useWindowProgress: (p: never) => void }>()
   return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
 })
-vi.mock('./state', () => ({ useStudio: () => studio.current }))
+vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => (result: string) => finished.calls.push(result) }))
+vi.mock('./sse', () => ({ postStream: async (_url: string, _body: unknown, onEvent: (e: unknown) => void) => stream.events.forEach(onEvent) }))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
 
 const form = {
@@ -185,7 +189,7 @@ describe('the Video window', () => {
   })
 })
 
-describe('the size, as pictures are chosen, sizes typed and models changed', () => {
+describe('the size, as pictures are chosen, sizes typed and models changed, and the clip once made', () => {
   type Node = { type: unknown; props: Record<string, never> & { children?: unknown } }
   let cells: unknown[]
   let tree: unknown
@@ -248,6 +252,7 @@ describe('the size, as pictures are chosen, sizes typed and models changed', () 
   beforeEach(() => {
     cells = []
     pictures = []
+    finished.calls = []
     vi.stubGlobal('window', {})
     vi.stubGlobal('FileReader', class {
       result = ''
@@ -333,6 +338,13 @@ describe('the size, as pictures are chosen, sizes typed and models changed', () 
     choose(1024, 1024)
     undo()
     expect(size()).toEqual([704, 448])
+  })
+  it('tells the dock of a clip once made, by its URL', async () => {
+    vi.stubGlobal('window', { setInterval: () => 0, clearInterval: () => {} })   // the clock while it renders
+    stream.events = [{ event: 'done', data: { url: '/out/a.mp4', seconds: 1 } }]
+    act(n => n.props.children as unknown === 'Generate', 'onClick')
+    await new Promise(r => setTimeout(r, 0))
+    expect(finished.calls).toEqual(['/out/a.mp4'])
   })
   it('isn’t taken from a picture that can’t be used', () => {
     choose(500, 60)

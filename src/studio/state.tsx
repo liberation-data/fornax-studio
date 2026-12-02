@@ -1,13 +1,19 @@
 'use client'
 
+import { useDesk, useDeskState, useWindowId } from '@liberation-data/desk/react'
+import { attended, attentionOn, watchAttention } from '@liberation-data/desk'
+import type { WindowId } from '@liberation-data/desk'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadModel, loadStatus, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
+import { finished as noteFinished, NONE, seen, settle } from './unseen'
+import type { Unseen } from './unseen'
 
 /**
  * What every window shares: the backend's status (the models in the cache, which are loaded, the memory in use), read
- * every few seconds and after anything that changes it, and the model chosen for each kind of work.
+ * every few seconds and after anything that changes it, the model chosen for each kind of work, and the results not
+ * yet seen.
  */
 interface Studio {
   status: Status | null
@@ -20,6 +26,10 @@ interface Studio {
   unload: (id: string) => Promise<void>
   /** A load or unload asked for from the Models or Memory window, and not yet answered. */
   pending: ReadonlySet<string>
+  /** Each window's results the person hasn't looked at yet, counted on its dock item. */
+  unseen: Unseen
+  /** A window has a result: unseen, unless the window is looked at. Windows call it through useFinished. */
+  finished: (window: WindowId | null, result: string) => void
 }
 
 const StudioContext = createContext<Studio | null>(null)
@@ -77,6 +87,13 @@ export function outages() {
   }
 }
 
+/** How a window says it has a result, by an id of its own (its file's URL), to be counted until it is seen. */
+export function useFinished(): (result: string) => void {
+  const { finished } = useStudio()
+  const here = useWindowId()
+  return useCallback((result: string) => finished(here, result), [finished, here])
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -84,6 +101,23 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
 
   const [outage] = useState(outages)
+
+  const desk = useDesk()
+  const deskState = useDeskState()
+  const [unseen, setUnseen] = useState<Unseen>(NONE)
+  // A window that has closed took its results with it.
+  useEffect(() => setUnseen(u => settle(u, deskState)), [unseen, deskState])
+  // A window's results are seen once it is looked at: Desk watches the desk, the tab and the app for each with a count.
+  // Its rule asks the page as it checks, so a window focused while Studio is behind another app keeps its count.
+  const counted = Object.keys(unseen).join('\n')
+  useEffect(() => {
+    const stops = counted.split('\n').filter(Boolean).map(id => watchAttention(desk, id, () => setUnseen(u => seen(u, id))))
+    return () => stops.forEach(stop => stop())
+  }, [desk, counted])
+  const finished = useCallback((id: WindowId | null, result: string) => {
+    if (id === null) return
+    setUnseen(u => noteFinished(u, id, result, attended(attentionOn(desk, id))))
+  }, [desk])
 
   const refresh = useCallback(() => {
     loadStatus().then(
@@ -138,8 +172,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const unload = useCallback((id: string) => track(id, () => unloadModel(id)), [track])
 
   const value = useMemo(
-    () => ({ status, problem, refresh, chosen, choose, load, unload, pending }),
-    [status, problem, refresh, chosen, choose, load, unload, pending],
+    () => ({ status, problem, refresh, chosen, choose, load, unload, pending, unseen, finished }),
+    [status, problem, refresh, chosen, choose, load, unload, pending, unseen, finished],
   )
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>
 }

@@ -6,7 +6,7 @@ import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds } from './format'
 import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
 import { postStream } from './sse'
-import { useStudio } from './state'
+import { useFinished, useStudio } from './state'
 
 interface Made extends ImageDone {
   prompt: string
@@ -22,6 +22,7 @@ export function imageRequest(model: string, form: { prompt: string; width: numbe
 /** A prompt in, an image out, through stable-diffusion.cpp: with the steps as they go and the time each took. */
 export function ImageWindow() {
   const { chosen, refresh } = useStudio()
+  const finished = useFinished()
   const model = chosen('image')
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
@@ -71,8 +72,10 @@ export function ImageWindow() {
         } else if (e.event === 'progress') {
           setProgress(data as { step: number; steps: number; secondsPerStep: number })
         } else if (e.event === 'done') {
-          setMade(all => [{ ...(data as unknown as ImageDone), prompt: request.prompt, loadSeconds }, ...all])
+          const done = data as unknown as ImageDone
+          setMade(all => [{ ...done, prompt: request.prompt, loadSeconds }, ...all])
           setShown(0)
+          finished(done.url)
         } else if (e.event === 'error') {
           setProblem(String(data.message ?? 'failed'))
         }
@@ -85,7 +88,7 @@ export function ImageWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, busy, prompt, width, height, steps, cfg, seed, refresh])
+  }, [model, busy, prompt, width, height, steps, cfg, seed, refresh, finished])
 
   const current = made[shown]
   const form = (
