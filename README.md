@@ -70,6 +70,10 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
   backend fails to start, this window opens with the reason.
 
+An image, song, clip or transcript that finishes while its window is behind another, minimised, or the app is hidden
+puts a count on that window's dock item ("Image, 2 new images" to a screen reader), until the window is in front again.
+Closing the window lets its results go, and the count with them.
+
 ## The fornax command
 
 Fornax has one download, and this is it: **Install fornax command…** (in the Fornax Studio menu) puts Fornax's

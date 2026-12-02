@@ -6,7 +6,7 @@ import type { LoadStatus, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
 import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
 import { postStream } from './sse'
-import { useStudio } from './state'
+import { useFinished, useStudio } from './state'
 
 interface Made extends VideoDone {
   prompt: string
@@ -156,6 +156,7 @@ export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] |
 /** A prompt (and a first frame) in, a clip with sound out, through LTX-2.5 in stable-diffusion.cpp. */
 export function VideoWindow() {
   const { chosen, refresh } = useStudio()
+  const finished = useFinished()
   const model = chosen('video')
   const [prompt, setPrompt] = useState('A slow push in on a potter at a wheel, clay spinning, warm light from a kiln behind, the hum of the wheel')
   const [image, setImage] = useState<{ name: string; url: string; width: number; height: number } | null>(null)
@@ -280,8 +281,10 @@ export function VideoWindow() {
         } else if (e.event === 'progress') {
           setProgress(data as unknown as VideoProgress)
         } else if (e.event === 'done') {
-          setMade(all => [{ ...(data as unknown as VideoDone), prompt: request.prompt, loadSeconds }, ...all])
+          const done = data as unknown as VideoDone
+          setMade(all => [{ ...done, prompt: request.prompt, loadSeconds }, ...all])
           setShown(0)
+          finished(done.url)
         } else if (e.event === 'error') {
           setProblem(String(data.message ?? 'failed'))
         }
@@ -294,7 +297,7 @@ export function VideoWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, busy, prompt, image, width, height, frames, fps, steps, cfg, seed, twoStage, audio, refresh])
+  }, [model, busy, prompt, image, width, height, frames, fps, steps, cfg, seed, twoStage, audio, refresh, finished])
 
   const size = clipSize({ width, height, twoStage })
   const sizeOk = sizeAllowed(width, height)

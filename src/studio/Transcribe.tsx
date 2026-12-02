@@ -7,7 +7,7 @@ import type { TranscriptWord } from './api'
 import { bytes, seconds } from './format'
 import { Figures, LicenseNote, ModelPicker, StubNotice } from './parts'
 import { postStream } from './sse'
-import { useStudio } from './state'
+import { useFinished, useStudio } from './state'
 import {
   TRANSCRIBE_RATE, audioStart, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isWavBytes,
   languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
@@ -101,6 +101,7 @@ function CopyButton({ text }: { text: string }) {
 /** Speech in, text out, through Whisper (whisper.cpp, each word timed) or Qwen3-ASR (llama.cpp's mtmd, faster, text alone). */
 export function TranscribeWindow() {
   const { chosen, status, refresh } = useStudio()
+  const finished = useFinished()
   const model = chosen('transcription')
   const timed = timesWords(model)
   const spoken = takesLanguage(model)
@@ -156,6 +157,8 @@ export function TranscribeWindow() {
         if (e.event === 'status' && current.state === 'loaded') refresh()
       }, controller.signal)
       setRun(endRun(current))
+      // The window shows one transcript, the last: a new one takes the place of one not yet seen, so it counts once.
+      if (current.done) finished('transcript')
     } catch (e) {
       setProblem(failureWords(current, e, controller.signal.aborted))
     } finally {
@@ -163,7 +166,7 @@ export function TranscribeWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, clip, busy, language, words, refresh])
+  }, [model, clip, busy, language, words, refresh, finished])
 
   const done = run?.done ?? null
   const failure = problem ?? run?.problem ?? null

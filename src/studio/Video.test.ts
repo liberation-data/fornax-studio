@@ -17,7 +17,7 @@ vi.mock('@liberation-data/desk/react', async original => {
   const desk = await original<{ useWindowProgress: (p: never) => void }>()
   return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
 })
-vi.mock('./state', () => ({ useStudio: () => studio.current }))
+vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
 
 const form = {

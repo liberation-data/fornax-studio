@@ -23,6 +23,7 @@ import { shortAbout } from './aboutText'
 import { roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
 import { readTheme } from './theme'
+import { badged } from './unseen'
 
 const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', settings: 'Settings', about: 'About', logs: 'Logs', memory: 'Memory' }
 const title = (id: string) => TITLES[id] ?? id
@@ -96,7 +97,7 @@ const DOCK = [
 ]
 
 function Studio() {
-  const { refresh, problem } = useStudio()
+  const { refresh, problem, unseen } = useStudio()
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
   // Once the desk is on screen, whose size says where windows open.
@@ -125,6 +126,8 @@ function Studio() {
         ...windowMenuItems(desk.getState(), id => desk.focus(id), title),
       ] },
   ], [refresh])
+  // Each kind of work's results not yet seen, on its item.
+  const dock = useMemo(() => badged(DOCK, unseen), [unseen])
 
   return (
     <div className="studio">
@@ -152,7 +155,7 @@ function Studio() {
           }
         />
         <MemoryApplet open={() => desk.open('memory')} engine={about?.backend ?? null} />
-        <Dock entries={DOCK} label="Studio dock" />
+        <Dock entries={dock} label="Studio dock" />
       </main>
     </div>
   )
