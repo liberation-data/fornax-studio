@@ -1,9 +1,8 @@
 'use client'
 
 import { Button, Pane, PaneHeader, Section, Table } from '@liberation-data/desk/react'
-import type { Column } from '@liberation-data/desk/react'
-import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
+import type { Applet, Column } from '@liberation-data/desk/react'
+import { useMemo } from 'react'
 import type { Model } from './api'
 import { bytes } from './format'
 import { gpuText, loadedModels, pool, unloadable } from './pool'
@@ -56,20 +55,18 @@ export function Memory() {
 }
 
 /**
- * The applet in the desk's top right corner: what Fornax holds, the GPU's memory and the engine it runs on. It opens Memory. It is put
- * on the desk itself, under the windows, until Desk has a place for such things (desk#64).
+ * The desk's applet in its top right corner: what Fornax holds, the GPU's memory and the engine it runs on. Choosing it
+ * opens Memory. Only once the backend has answered, or failed to; it says so aloud when the backend stops answering.
  */
-export function MemoryApplet({ open, engine }: { open: () => void; engine: string | null }) {
+export function useMemoryApplet(open: () => void, engine: string | null): Applet | null {
   const { status, problem } = useStudio()
-  const [stage, setStage] = useState<Element | null>(null)
-  useEffect(() => setStage(document.querySelector('.desk-stage')), [])
-  if (!stage || (!status && !problem)) return null
-  return createPortal(
-    <button type="button" className="studio-applet" onClick={open} title="Open Memory">
-      <AppletText engine={engine} />
-    </button>,
-    stage,
-  )
+  return useMemo(() => (!status && !problem ? null : {
+    id: 'memory',
+    label: 'Memory',
+    content: <span className="studio-applet-lines"><AppletText engine={engine} /></span>,
+    onSelect: open,
+    ...(problem ? { announce: 'Fornax backend not answering' } : {}),
+  }), [status, problem, engine, open])
 }
 
 export function AppletText({ engine }: { engine: string | null }) {

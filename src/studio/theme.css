@@ -26,6 +26,8 @@
   --desk-accent: #bd4910;
   --desk-on-accent: #ffffff;
   --desk-field-bg: #ffffff;
+  /* The dock's icons are glyphs with no tile: the running dot sits 4px from the glyph, not out by the dock's edge. */
+  --desk-dock-dot-offset: 5px;
   --desk-badge: var(--studio-ember);
   --desk-badge-ink: #2b1a13;
   --desk-dock-glass: rgb(251 246 242 / 72%);

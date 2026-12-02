@@ -5,7 +5,7 @@ import type { WindowLimits } from '@liberation-data/desk'
 import {
   Button, DeskShell, Desktop, Dock, dockItem, menuAction, dockSeparator, menuCommand, menuSeparator, useCommand, useDocumentTitle, windowMenuItems,
 } from '@liberation-data/desk/react'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { About, useAbout } from './About'
 import { Chat } from './Chat'
@@ -15,7 +15,7 @@ import { Logs } from './Logs'
 import { Models } from './Models'
 import { Settings } from './Settings'
 import { Song } from './Song'
-import { Memory, MemoryApplet } from './Memory'
+import { Memory, useMemoryApplet } from './Memory'
 import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
@@ -105,6 +105,10 @@ function Studio() {
   useEffect(() => window.studioNative?.setTheme?.(readTheme()), [])
   useCommand(OPEN_SETTINGS, () => openPanel('settings'), { at: 'app' })
 
+  const openMemory = useCallback(() => desk.open('memory'), [])
+  const memoryApplet = useMemoryApplet(openMemory, about?.backend ?? null)
+  const applets = useMemo(() => (memoryApplet ? [memoryApplet] : []), [memoryApplet])
+
   const menus = useMemo(() => [
     { id: 'studio', label: 'Fornax Studio', emphasis: true, items: [
         menuAction('About Fornax Studio', () => openPanel('about')),
@@ -131,6 +135,7 @@ function Studio() {
       <StudioMenuBar menus={menus} />
       <main className="studio-screen">
         <Desktop
+          applets={applets}
           title={title}
           renderWindow={renderWindow}
           info={infoOf}
@@ -151,7 +156,6 @@ function Studio() {
             </div>
           }
         />
-        <MemoryApplet open={() => desk.open('memory')} engine={about?.backend ?? null} />
         <Dock entries={DOCK} label="Studio dock" />
       </main>
     </div>

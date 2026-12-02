@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,9 +50,5 @@ describe('the applet', () => {
     given({ status: status(model('one')), problem: 'HTTP 502' })
     expect(applet('Vulkan')).toContain('Fornax backend not answering')
     expect(applet('Vulkan')).not.toMatch(/loaded|GPU memory|Vulkan/)
-  })
-  it('is not over the one window the desk shows on touch, which has no layer of its own', () => {
-    const css = readFileSync(path.join(import.meta.dirname, 'studio.css'), 'utf8')
-    expect(css).toContain('.desk-stage[data-layout="fullscreen"]:has(> .desk-window:not([data-hidden])) > .studio-applet { display: none; }')
   })
 })
