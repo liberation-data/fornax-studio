@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
 import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { sizeFor } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
 
@@ -70,21 +71,6 @@ export function firstFrameProblem(w: number, h: number): string | null {
   if (Math.min(w, h) < MIN_SIDE) return `This picture is ${w}×${h}: each side needs at least ${MIN_SIDE} pixels.`
   if (Math.max(w, h) > MAX_RATIO * Math.min(w, h)) return `This picture is ${w}×${h}, too long for a clip: crop it first.`
   return null
-}
-
-/** A clip's size in a picture's shape, with about as many pixels as area: multiples of 32, as LTX's sizes are. */
-export function sizeFor(w: number, h: number, area: number): { width: number; height: number } {
-  const ratio = w / h
-  const side = (n: number) => Math.min(1536, Math.max(128, Math.round(n / 32) * 32))
-  const ideal = Math.sqrt(area * ratio)
-  let best = { width: side(ideal), height: side(ideal / ratio) }
-  const off = (c: { width: number; height: number }) =>
-    Math.abs(Math.log(c.width / c.height / ratio)) + 0.25 * Math.abs(Math.log((c.width * c.height) / area))
-  for (const dw of [-32, 0, 32]) for (const dh of [-32, 0, 32]) {
-    const c = { width: side(ideal + dw), height: side(ideal / ratio + dh) }
-    if (off(c) < off(best) - 1e-9) best = c
-  }
-  return best
 }
 
 /** How much of a picture a clip of this shape leaves out, 0 to 1: the backend crops it about its centre. */

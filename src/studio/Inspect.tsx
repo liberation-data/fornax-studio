@@ -8,6 +8,7 @@ import { bytes, rate, seconds } from './format'
 import { PRESETS, SAMPLES, cell, contain, fieldsOf, findBoxes, humanize, inspectPhase, inspectRequest, ownPrompt, parseSchema, readOf } from './inspectPresets'
 import type { Box, Preset, PresetId, Read } from './inspectPresets'
 import { Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
+import { readAsDataUrl } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
 
@@ -17,13 +18,6 @@ interface Picture {
   url: string
   sample: boolean
 }
-
-const readAsDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader()
-  reader.onload = () => resolve(String(reader.result))
-  reader.onerror = () => reject(reader.error ?? new Error('could not read the image'))
-  reader.readAsDataURL(blob)
-})
 
 /** The size that fits an image of this shape into the box, as `object-fit: contain` would draw it. */
 function useFitted(ratio: number | null) {

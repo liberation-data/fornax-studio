@@ -1,0 +1,59 @@
+// Pictures the user gives a window: read in the page as data: URLs, the size a picture's shape asks for, and an image
+// model's reference images (what the backend takes as /api/image's `image`, as OpenAI's images-edit request has it).
+
+/** A file or blob as a data: URL, read in the page. */
+export const readAsDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result))
+  reader.onerror = () => reject(reader.error ?? new Error('could not read the image'))
+  reader.readAsDataURL(blob)
+})
+
+/** The sizes a window allows: each side a multiple of `step`, from `min` to `max`. LTX's by default. */
+export interface SizeLimits { step: number; min: number; max: number }
+export const LTX_SIZES: SizeLimits = { step: 32, min: 128, max: 1536 }
+export const IMAGE_SIZES: SizeLimits = { step: 16, min: 256, max: 2048 }
+
+/** The size nearest a picture's shape at about `area` pixels, within the limits. */
+export function sizeFor(w: number, h: number, area: number, limits: SizeLimits = LTX_SIZES): { width: number; height: number } {
+  const { step, min, max } = limits
+  const ratio = w / h
+  const side = (n: number) => Math.min(max, Math.max(min, Math.round(n / step) * step))
+  const ideal = Math.sqrt(area * ratio)
+  let best = { width: side(ideal), height: side(ideal / ratio) }
+  const off = (c: { width: number; height: number }) =>
+    Math.abs(Math.log(c.width / c.height / ratio)) + 0.25 * Math.abs(Math.log((c.width * c.height) / area))
+  for (const dw of [-step, 0, step]) for (const dh of [-step, 0, step]) {
+    const c = { width: side(ideal + dw), height: side(ideal / ratio + dh) }
+    if (off(c) < off(best) - 1e-9) best = c
+  }
+  return best
+}
+
+/** The most reference images an image request may send, as the backend has it. */
+export const MAX_REF_IMAGES = 4
+
+/** A reference image the user gave: its name, its data: URL, and its size. */
+export interface RefImage { name: string; url: string; width: number; height: number }
+
+/** Whether an image model takes reference images, from its preset: it needs one (an editor), may have some, or takes none. */
+export type RefsTaken = 'required' | 'optional' | null
+
+export function refsTaken(defaults: Record<string, unknown> | undefined): RefsTaken {
+  const r = defaults?.refImages
+  return r === 'required' || r === 'optional' ? r : null
+}
+
+/** Why the image can't be asked for yet, for its reference images; null when it can. */
+export function refProblem(taken: RefsTaken, count: number, modelName: string): string | null {
+  if (taken === 'required' && count === 0) return `${modelName} edits an image: add a reference image`
+  if (count > MAX_REF_IMAGES) return `At most ${MAX_REF_IMAGES} reference images`
+  return null
+}
+
+/** What the field says under it, before any problem. */
+export function refHelp(taken: RefsTaken): string {
+  return taken === 'required'
+    ? 'The picture to edit, as a PNG or JPEG; the prompt says what to change. The image takes its shape.'
+    : `Optional: up to ${MAX_REF_IMAGES} PNGs or JPEGs to draw from. The image takes the first one's shape.`
+}

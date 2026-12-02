@@ -1,7 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, sizeFor, videoPhase, videoRequest } from './Video'
+import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, videoPhase, videoRequest } from './Video'
+import { sizeFor } from './pictures'
 
 const { studio, hooks } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
