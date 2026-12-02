@@ -1,12 +1,13 @@
 'use client'
 
 import { useDesk, useDeskState, useWindowId } from '@liberation-data/desk/react'
+import { attended, attentionOn, watchAttention } from '@liberation-data/desk'
 import type { WindowId } from '@liberation-data/desk'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadModel, loadStatus, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
-import { finished as noteFinished, inView, NONE, pageAttended, settle } from './unseen'
+import { finished as noteFinished, NONE, seen, settle } from './unseen'
 import type { Unseen } from './unseen'
 
 /**
@@ -27,7 +28,7 @@ interface Studio {
   pending: ReadonlySet<string>
   /** Each window's results the person hasn't looked at yet, counted on its dock item. */
   unseen: Unseen
-  /** A window has a result: unseen, unless the window is in view. Windows call it through useFinished. */
+  /** A window has a result: unseen, unless the window is looked at. Windows call it through useFinished. */
   finished: (window: WindowId | null, result: string) => void
 }
 
@@ -86,21 +87,6 @@ export function outages() {
   }
 }
 
-const pageShowing = () => pageAttended(document)
-// The three ways back that Desk’s watchAttention listens for, and blur too: leaving for another app keeps counts that come next.
-const watchPage = (changed: () => void) => {
-  document.addEventListener('visibilitychange', changed)
-  window.addEventListener('focus', changed)
-  window.addEventListener('blur', changed)
-  return () => {
-    document.removeEventListener('visibilitychange', changed)
-    window.removeEventListener('focus', changed)
-    window.removeEventListener('blur', changed)
-  }
-}
-/** Whether the page is being looked at: not in a hidden tab, nor a minimised app, nor one behind another app. */
-const usePageShown = (): boolean => useSyncExternalStore(watchPage, pageShowing, () => true)
-
 /** How a window says it has a result, by an id of its own (its file's URL), to be counted until it is seen. */
 export function useFinished(): (result: string) => void {
   const { finished } = useStudio()
@@ -118,12 +104,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const desk = useDesk()
   const deskState = useDeskState()
-  const pageShown = usePageShown()
   const [unseen, setUnseen] = useState<Unseen>(NONE)
-  useEffect(() => setUnseen(u => settle(u, deskState, pageShown)), [unseen, deskState, pageShown])
+  // A window that has closed took its results with it.
+  useEffect(() => setUnseen(u => settle(u, deskState)), [unseen, deskState])
+  // A window's results are seen once it is looked at: Desk watches the desk, the tab and the app for each with a count.
+  // Its rule asks the page as it checks, so a window focused while Studio is behind another app keeps its count.
+  const counted = Object.keys(unseen).join('\n')
+  useEffect(() => {
+    const stops = counted.split('\n').filter(Boolean).map(id => watchAttention(desk, id, () => setUnseen(u => seen(u, id))))
+    return () => stops.forEach(stop => stop())
+  }, [desk, counted])
   const finished = useCallback((id: WindowId | null, result: string) => {
     if (id === null) return
-    setUnseen(u => noteFinished(u, id, result, inView(desk.getState(), id, pageShowing())))
+    setUnseen(u => noteFinished(u, id, result, attended(attentionOn(desk, id))))
   }, [desk])
 
   const refresh = useCallback(() => {

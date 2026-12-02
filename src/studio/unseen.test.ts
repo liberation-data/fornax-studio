@@ -1,8 +1,8 @@
-import { createDesk } from '@liberation-data/desk'
+import { attended, attentionOn, createDesk } from '@liberation-data/desk'
 import type { DeskState } from '@liberation-data/desk'
 import { dockItem, dockSeparator } from '@liberation-data/desk/react'
-import { describe, expect, it } from 'vitest'
-import { badged, finished, inView, NONE, pageAttended, settle, unseenWords } from './unseen'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { badged, finished, NONE, seen, settle, unseenWords } from './unseen'
 import type { Unseen } from './unseen'
 
 /** A desk with these windows opened in order, the last in front. */
@@ -11,7 +11,6 @@ const deskWith = (...ids: string[]): DeskState => {
   for (const id of ids) desk.open(id)
   return desk.getState()
 }
-const minimised = (state: DeskState, id: string): DeskState => ({ ...state, minimized: [id] })
 
 describe('results not yet seen', () => {
   it('are counted per window, newest first, each once', () => {
@@ -22,51 +21,56 @@ describe('results not yet seen', () => {
     u = finished(u, 'song', '/a.wav', false)
     expect(u).toEqual({ image: ['/b.png', '/a.png'], song: ['/a.wav'] })
   })
-  it('are counted on the window’s kind, whichever of its windows made them', () => {
-    expect(finished(NONE, 'image#2', '/a.png', false)).toEqual({ image: ['/a.png'] })
+  it('are counted on the window that made them, a second of a kind apart from the first', () => {
+    expect(finished(finished(NONE, 'image', '/a.png', false), 'image#2', '/b.png', false)).toEqual({ image: ['/a.png'], 'image#2': ['/b.png'] })
   })
-  it('take no badge when the window was in view as it finished', () => {
-    const desk = deskWith('song', 'image')
-    expect(inView(desk, 'image', true)).toBe(true)
-    expect(finished(NONE, 'image', '/a.png', inView(desk, 'image', true))).toBe(NONE)
+  it('take no badge when the window was looked at as it finished', () => {
+    expect(finished(NONE, 'image', '/a.png', true)).toBe(NONE)
   })
-  it('take one when the window is behind another, minimised, or the page is hidden', () => {
-    const desk = deskWith('image', 'song')
-    expect(inView(desk, 'image', true)).toBe(false)
-    expect(inView(minimised(deskWith('image'), 'image'), 'image', true)).toBe(false)
-    expect(inView(deskWith('image'), 'image', false)).toBe(false)
-  })
-  it('take one when the page shows but the app is behind another', () => {
-    expect(pageAttended({ hidden: false, hasFocus: () => true })).toBe(true)
-    expect(pageAttended({ hidden: false, hasFocus: () => false })).toBe(false)
-    expect(pageAttended({ hidden: true, hasFocus: () => true })).toBe(false)
+  describe('as Desk judges looked at, the way Studio asks it', () => {
+    afterEach(() => vi.unstubAllGlobals())
+    const desk = createDesk()
+    desk.open('song')
+    desk.open('image')
+    const page = (hidden: boolean, focused: boolean) => vi.stubGlobal('document', { hidden, hasFocus: () => focused })
+    const done = (window: string) => finished(NONE, window, '/a.png', attended(attentionOn(desk, window)))
+    it('take none in the window in front of a page looked at, and one behind it', () => {
+      page(false, true)
+      expect(done('image')).toBe(NONE)
+      expect(done('song')).toEqual({ song: ['/a.png'] })
+    })
+    it('take one in front while Studio is behind another app, or its tab hidden', () => {
+      page(false, false)
+      expect(done('image')).toEqual({ image: ['/a.png'] })
+      page(true, true)
+      expect(done('image')).toEqual({ image: ['/a.png'] })
+    })
   })
 })
 
 describe('settling the counts', () => {
   const unseen: Unseen = { image: ['/b.png', '/a.png'], song: ['/a.wav'] }
 
-  it('clears a window’s once it is focused on a page that is showing', () => {
-    expect(settle(unseen, deskWith('song', 'image'), true)).toEqual({ song: ['/a.wav'] })
-  })
-  it('keeps them while the window is behind another, minimised, or the page is hidden', () => {
-    expect(settle(unseen, deskWith('image', 'song'), true)).toEqual({ image: ['/b.png', '/a.png'] })
-    const both = deskWith('song', 'image')
-    expect(settle(unseen, minimised(both, 'image'), true)).toEqual({ image: ['/b.png', '/a.png'] })
-    expect(settle(unseen, both, false)).toBe(unseen)
+  it('clears a window’s once it is looked at, and no other’s', () => {
+    expect(seen(unseen, 'image')).toEqual({ song: ['/a.wav'] })
+    expect(seen(unseen, 'chat')).toBe(unseen)
   })
   it('drops a closed window’s, which went with it', () => {
-    expect(settle(unseen, deskWith('song', 'chat'), true)).toEqual({ song: ['/a.wav'] })
-    expect(settle(unseen, deskWith('song', 'chat'), false)).toEqual({ song: ['/a.wav'] })
+    expect(settle(unseen, deskWith('song', 'chat'))).toEqual({ song: ['/a.wav'] })
   })
   it('is the same object when nothing changed, so an effect can set it', () => {
-    expect(settle(unseen, deskWith('image', 'song', 'chat'), true)).toBe(unseen)
-    expect(settle(NONE, deskWith('image'), true)).toBe(NONE)
+    expect(settle(unseen, deskWith('image', 'song', 'chat'))).toBe(unseen)
+    expect(settle(NONE, deskWith('image'))).toBe(NONE)
+  })
+  it('keeps each window of a kind apart: one closed, or looked at, leaves the other’s', () => {
+    const both: Unseen = { image: ['/a.png'], 'image#2': ['/b.png'] }
+    expect(settle(both, deskWith('image#2'))).toEqual({ 'image#2': ['/b.png'] })
+    expect(seen(both, 'image#2')).toEqual({ image: ['/a.png'] })
   })
   it('counts a result again once it was seen and a new one finishes', () => {
-    const seen = settle(finished(NONE, 'transcribe', 'transcript', false), deskWith('transcribe'), true)
-    expect(seen).toEqual({})
-    expect(finished(seen, 'transcribe', 'transcript', false)).toEqual({ transcribe: ['transcript'] })
+    const looked = seen(finished(NONE, 'transcribe', 'transcript', false), 'transcribe')
+    expect(looked).toEqual({})
+    expect(finished(looked, 'transcribe', 'transcript', false)).toEqual({ transcribe: ['transcript'] })
   })
 })
 
@@ -95,6 +99,9 @@ describe('the dock', () => {
     expect(song).toBe(dock[1])
     expect(separator).toBe(dock[2])
     expect(about).toBe(dock[3])
+  })
+  it('sums the counts of each window of a kind', () => {
+    expect(badged(dock, { image: ['/a.png'], 'image#2': ['/b.png', '/c.png'] })[0]).toMatchObject({ badge: 3, label: 'Image, 3 new images' })
   })
   it('is as it was with nothing unseen', () => {
     expect(badged(dock, NONE)).toEqual(dock)
