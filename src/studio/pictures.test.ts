@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { imageRequest } from './Image'
 import { DropZone } from './parts'
-import { IMAGE_SIZES, MAX_REF_IMAGES, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
+import { IMAGE_SIZES, MAX_PICTURE_BYTES, MAX_REF_IMAGES, fileTooLarge, pixelsTooMany, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
 
 const FORM = { prompt: ' make it night ', width: 1024, height: 768, steps: 20, cfg: 2.5, seed: '' }
 
@@ -20,7 +20,7 @@ describe('reference images', () => {
     expect(refProblem('required', 0, 'Qwen-Image-Edit 2511')).toBe('Qwen-Image-Edit 2511 edits an image: add a reference image')
     expect(refProblem('required', 1, 'Qwen-Image-Edit 2511')).toBeNull()
     expect(refProblem('optional', 0, 'FLUX.2 [klein] base 4B')).toBeNull()
-    expect(refProblem('optional', MAX_REF_IMAGES + 1, 'FLUX.2 [klein] base 4B')).toBe('At most 4 reference images')
+    expect(refProblem('optional', MAX_REF_IMAGES + 1, 'FLUX.2 [klein] base 4B')).toBe('At most 4 reference images.')
   })
 
   it('are read as PNGs and JPEGs, as many as there is room for, saying what was left out', () => {
@@ -28,8 +28,8 @@ describe('reference images', () => {
     const gif = { name: 'cat.gif', type: 'image/gif' }
     expect(refsToRead([png('a'), { name: 'b', type: 'image/jpeg' }], 0)).toEqual({ take: [png('a'), { name: 'b', type: 'image/jpeg' }], problem: null })
     expect(refsToRead([gif, png('a')], 0)).toEqual({ take: [png('a')], problem: 'A PNG or JPEG, please.' })
-    expect(refsToRead([png('a'), png('b'), png('c')], 2)).toEqual({ take: [png('a'), png('b')], problem: 'At most 4 reference images' })
-    expect(refsToRead([png('a')], MAX_REF_IMAGES)).toEqual({ take: [], problem: 'At most 4 reference images' })
+    expect(refsToRead([png('a'), png('b'), png('c')], 2)).toEqual({ take: [png('a'), png('b')], problem: 'At most 4 reference images.' })
+    expect(refsToRead([png('a')], MAX_REF_IMAGES)).toEqual({ take: [], problem: 'At most 4 reference images.' })
     expect(refsToRead([png('a')], MAX_REF_IMAGES + 1).take).toEqual([])
   })
 
@@ -45,6 +45,20 @@ describe('reference images', () => {
     })
     expect(imageRequest('image:flux2-klein', FORM)).not.toHaveProperty('image')
     expect(imageRequest('image:flux2-klein', FORM, [])).not.toHaveProperty('image')
+  })
+})
+
+describe('a picture too large to send', () => {
+  it('is said of its file before it is read, with room left in the backend’s 64 MB for base64 and the rest', () => {
+    expect(MAX_PICTURE_BYTES * 4 / 3).toBeLessThan(64 << 20)
+    expect(fileTooLarge({ name: 'a.png', size: MAX_PICTURE_BYTES })).toBeNull()
+    expect(fileTooLarge({ name: 'a.png', size: MAX_PICTURE_BYTES + 1 })).toBe('a.png is too large: at most 47 MB.')
+  })
+
+  it('is said of its pixels in the backend’s words: at most 64 megapixels', () => {
+    expect(pixelsTooMany('a.png', 8000, 8000)).toBeNull()
+    expect(pixelsTooMany('a.png', 8000, 8001)).toBe('a.png is too large: at most 64 megapixels.')
+    expect(pixelsTooMany('a.png', 1024, 1024)).toBeNull()
   })
 })
 

@@ -110,7 +110,7 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     drop('800x600.png', '600x800.png', '640x480.png')
     await settle()
     expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png', '900x1600.png', '1600x900.png', '800x600.png'])
-    expect(field().problem).toBe('At most 4 reference images')
+    expect(field().problem).toBe('At most 4 reference images.')
     expect(size()).toEqual([768, 768])
   })
 
@@ -130,6 +130,32 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     type('Height', 512)
     model('FLUX.2 klein', 'optional', 768, 768)
     expect(size()).toEqual([1024, 576])
+  })
+
+  it('takes its size from the model chosen while a picture was still being read', async () => {
+    const reads: (() => void)[] = []
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload = () => {}
+      readAsDataURL(file: { name: string }) { this.result = file.name; reads.push(() => this.onload()) }
+    })
+    drop('1600x900.png')
+    await settle()
+    model('FLUX.2 klein', 'optional', 768, 768)
+    reads.shift()!()
+    await settle()
+    expect(size()).toEqual([1024, 576])
+  })
+
+  it('refuses a picture too large for the backend, in its words, before sending', async () => {
+    drop('9000x9000.png', '1024x1024.png')
+    await settle()
+    expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png'])
+    expect(field().problem).toBe('9000x9000.png is too large: at most 64 megapixels.')
+    field().onAdd([{ name: 'huge.png', type: 'image/png', size: 48 << 20 }])
+    await settle()
+    expect(field().refs).toHaveLength(1)
+    expect(field().problem).toBe('huge.png is too large: at most 47 MB.')
   })
 
   it('says which picture can’t be read, and keeps the rest', async () => {

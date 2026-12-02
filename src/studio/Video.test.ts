@@ -236,10 +236,15 @@ describe('the size, as pictures are chosen, sizes typed and models changed', () 
   const undo = () => act(isNote, 'onUndo')
   const sized = () => (all(tree).find(isNote)!.props as { sized?: boolean }).sized
   const remove = () => act(n => n.props.children as unknown === 'Remove', 'onClick')
-  /** Chosen, but still being read: pictures.shift() reads it. */
-  const pick = (width: number, height: number) => act(n => n.type === 'input', 'onChange', { target: { files: [{ name: `${width}x${height}.png` }], value: '' } })
-  const read = () => { pictures.shift()!(); render() }
-  const choose = (width: number, height: number) => { pick(width, height); read() }
+  /** Once the page has had its turn: a picture's reads resolve in promises. */
+  const settle = async () => { await new Promise(r => setTimeout(r, 0)); render() }
+  /** Chosen, but still being decoded: pictures.shift() decodes it. */
+  const pick = async (width: number, height: number) => {
+    act(n => n.type === 'input', 'onChange', { target: { files: [{ name: `${width}x${height}.png` }], value: '' } })
+    await settle()
+  }
+  const read = async () => { pictures.shift()!(); await settle() }
+  const choose = async (width: number, height: number) => { await pick(width, height); await read() }
   const model = (id: string, width = 672, height = 448) => {
     const m = { id, name: id, defaults: { width, height }, sizeBytes: 1, loaded: false }
     studio.current = { chosen: () => m, refresh: () => {} }
@@ -268,35 +273,35 @@ describe('the size, as pictures are chosen, sizes typed and models changed', () 
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('is the picture’s, and undone to the one before, which the next picture leaves', () => {
-    choose(1024, 1024)
+  it('is the picture’s, and undone to the one before, which the next picture leaves', async () => {
+    await choose(1024, 1024)
     expect(size()).toEqual([544, 544])
     undo()
     expect(size()).toEqual([672, 448])
     expect(sized()).toBe(false)
-    choose(448, 672)
+    await choose(448, 672)
     expect(size()).toEqual([672, 448])
   })
-  it('is undone to the one before the first of several pictures', () => {
-    choose(1024, 1024)
-    choose(448, 672)
+  it('is undone to the one before the first of several pictures', async () => {
+    await choose(1024, 1024)
+    await choose(448, 672)
     undo()
     expect(size()).toEqual([672, 448])
   })
-  it('is undone to the one before the first, when that was removed', () => {
+  it('is undone to the one before the first, when that was removed', async () => {
     type(640)
-    choose(1024, 1024)
+    await choose(1024, 1024)
     fit()
     remove()
-    choose(448, 672)
+    await choose(448, 672)
     expect(size()).toEqual([448, 672])
     undo()
     expect(size()).toEqual([640, 448])
   })
-  it('is left as typed, even while a picture is being read, until its shape is asked for', () => {
-    pick(1024, 1024)
+  it('is left as typed, even while a picture is being read, until its shape is asked for', async () => {
+    await pick(1024, 1024)
     type(640)
-    read()
+    await read()
     expect(size()).toEqual([640, 448])
     fit()
     expect(size()).toEqual([544, 544])
@@ -311,32 +316,37 @@ describe('the size, as pictures are chosen, sizes typed and models changed', () 
     model('c')
     expect(size()).toEqual([704, 544])
   })
-  it('is the last picture’s, whichever is read first, and no removed one’s', () => {
-    choose(1024, 1024)
-    pick(1344, 896)
-    pick(448, 672)
+  it('is the last picture’s, whichever is read first, and no removed one’s', async () => {
+    await choose(1024, 1024)
+    await pick(1344, 896)
+    await pick(448, 672)
     pictures.pop()!()
-    render()
-    read()
+    await settle()
+    await read()
     expect(size()).toEqual([448, 672])
-    pick(1024, 1024)
+    await pick(1024, 1024)
     remove()
-    read()
+    await read()
     expect(size()).toEqual([448, 672])
   })
-  it('is a picture’s through a change of model, and the model’s once there is none', () => {
-    choose(1024, 1024)
+  it('is a picture’s through a change of model, and the model’s once there is none', async () => {
+    await choose(1024, 1024)
     model('b', 512, 320)
     expect(size()).toEqual([544, 544])
     remove()
     model('c', 704, 448)
     expect(size()).toEqual([704, 448])
-    choose(1024, 1024)
+    await choose(1024, 1024)
     undo()
     expect(size()).toEqual([704, 448])
   })
-  it('isn’t taken from a picture that can’t be used', () => {
-    choose(500, 60)
+  it('isn’t taken from a picture the backend would refuse as too large, saying so before sending', async () => {
+    await choose(9000, 9000)
+    expect(size()).toEqual([672, 448])
+    expect(all(tree).some(n => n.props.className as unknown === 'studio-failure' && n.props.children as unknown === '9000x9000.png is too large: at most 64 megapixels.')).toBe(true)
+  })
+  it('isn’t taken from a picture that can’t be used', async () => {
+    await choose(500, 60)
     expect(size()).toEqual([672, 448])
     expect((all(tree).find(n => n.props.children as unknown === 'Generate')!.props as { disabled?: boolean }).disabled).toBe(true)
   })

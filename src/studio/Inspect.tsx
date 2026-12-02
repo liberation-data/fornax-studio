@@ -8,7 +8,7 @@ import { bytes, rate, seconds } from './format'
 import { PRESETS, SAMPLES, cell, contain, fieldsOf, findBoxes, humanize, inspectPhase, inspectRequest, ownPrompt, parseSchema, readOf } from './inspectPresets'
 import type { Box, Preset, PresetId, Read } from './inspectPresets'
 import { DropZone, Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
-import { readAsDataUrl } from './pictures'
+import { fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
 
@@ -146,7 +146,20 @@ export function InspectWindow() {
       setProblem('A PNG or JPEG, please.')
       return
     }
-    show({ name: file.name, url: await readAsDataUrl(file), sample: false })
+    const large = fileTooLarge(file)
+    if (large) {
+      setProblem(large)
+      return
+    }
+    try {
+      const url = await readAsDataUrl(file)
+      const { width, height } = await naturalSize(url)
+      const many = pixelsTooMany(file.name, width, height)
+      if (many) setProblem(many)
+      else show({ name: file.name, url, sample: false })
+    } catch {
+      setProblem(`${file.name} can't be read as an image.`)
+    }
   }, [show])
 
   const takeSample = useCallback(async (url: string) => {

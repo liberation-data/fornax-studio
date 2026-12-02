@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
 import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
-import { sizeFor } from './pictures'
+import { fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, sizeFor } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
 
@@ -200,27 +200,29 @@ export function VideoWindow() {
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null) } : null)
 
-  const choose = (file: File | undefined) => {
+  const choose = async (file: File | undefined) => {
     if (!file) return
-    picked.current = file
-    const unreadable = () => { if (picked.current === file) setProblem(`${file.name} could not be read as a picture.`) }
-    const reader = new FileReader()
-    reader.onerror = unreadable
-    reader.onload = () => {
-      const url = String(reader.result)
-      const picture = new Image()   // which says its size the right way up, as a phone's picture is to be seen
-      picture.onload = () => {
-        if (picked.current !== file) return
-        const w = picture.naturalWidth
-        const h = picture.naturalHeight
-        setImage({ name: file.name, url, width: w, height: h })
-        setProblem(null)
-        if (!typedSize.current && !firstFrameProblem(w, h)) fitTo(w, h)
-      }
-      picture.onerror = unreadable
-      picture.src = url
+    const large = fileTooLarge(file)
+    if (large) {
+      setProblem(large)
+      return
     }
-    reader.readAsDataURL(file)
+    picked.current = file
+    try {
+      const url = await readAsDataUrl(file)
+      const { width: w, height: h } = await naturalSize(url)
+      if (picked.current !== file) return
+      const many = pixelsTooMany(file.name, w, h)
+      if (many) {
+        setProblem(many)
+        return
+      }
+      setImage({ name: file.name, url, width: w, height: h })
+      setProblem(null)
+      if (!typedSize.current && !firstFrameProblem(w, h)) fitTo(w, h)
+    } catch {
+      if (picked.current === file) setProblem(`${file.name} could not be read as a picture.`)
+    }
   }
   /** The clip's size from a picture's shape, at about the model's own number of pixels. */
   const fitTo = (w: number, h: number) => {
@@ -296,7 +298,7 @@ export function VideoWindow() {
           <Button size="small" disabled={busy} onClick={() => picker.current?.click()}>{image ? 'Change…' : 'Choose…'}</Button>
           {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => { picked.current = null; setImage(null) }}>Remove</Button>}
         </div>
-        <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { void choose(e.target.files?.[0]); e.target.value = '' }} />
         {image
           // eslint-disable-next-line @next/next/no-img-element -- the user's own file, read in the page
           ? <img className="studio-keyframe" src={image.url} alt={`First frame: ${image.name}`} />

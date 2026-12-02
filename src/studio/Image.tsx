@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds } from './format'
 import { DropZone, Figures, ModelPicker, StubNotice, TextArea } from './parts'
-import { IMAGE_SIZES, MAX_REF_IMAGES, readAsDataUrl, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
+import { IMAGE_SIZES, MAX_REF_IMAGES, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
 import type { RefImage, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
@@ -32,6 +32,9 @@ export function imageRequest(model: string, form: { prompt: string; width: numbe
 export function ImageWindow() {
   const { chosen, refresh } = useStudio()
   const model = chosen('image')
+  // The model's defaults as they are now, for a drop still being read when the model changes.
+  const defaultsNow = useRef(model?.defaults)
+  defaultsNow.current = model?.defaults
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
   const [height, setHeight] = useState(768)
@@ -91,16 +94,24 @@ export function ImageWindow() {
       setRefTrouble(problem)
       const read: RefImage[] = []
       for (const file of take) {
+        const large = fileTooLarge(file)
+        if (large) {
+          setRefTrouble(large)
+          continue
+        }
         try {
           const url = await readAsDataUrl(file)
-          read.push({ name: file.name, url, ...await naturalSize(url) })
+          const size = await naturalSize(url)
+          const many = pixelsTooMany(file.name, size.width, size.height)
+          if (many) setRefTrouble(many)
+          else read.push({ name: file.name, url, ...size })
         } catch {
           setRefTrouble(`${file.name} can't be read as an image.`)
         }
       }
       const first = read[0]
       if (!first) return
-      if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, model?.defaults)
+      if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, defaultsNow.current)
       putRefs([...refsNow.current, ...read].slice(0, MAX_REF_IMAGES))
     })
   }
@@ -238,16 +249,6 @@ export function ImageWindow() {
 function sizeOf(picture: { width: number; height: number }, d: Record<string, unknown> | undefined) {
   const area = (typeof d?.width === 'number' ? d.width : 1024) * (typeof d?.height === 'number' ? d.height : 1024)
   return sizeFor(picture.width, picture.height, area, IMAGE_SIZES)
-}
-
-/** A picture's own size, once the page has decoded it (the right way up, as a phone's picture is to be seen). */
-function naturalSize(url: string) {
-  return new Promise<{ width: number; height: number }>((resolve, reject) => {
-    const picture = new Image()
-    picture.onload = () => resolve({ width: picture.naturalWidth, height: picture.naturalHeight })
-    picture.onerror = () => reject(new Error('not an image'))
-    picture.src = url
-  })
 }
 
 /**
