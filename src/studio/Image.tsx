@@ -4,7 +4,9 @@ import { Button, Pane, Slider, Split, TextField, useWindowProgress } from '@libe
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds } from './format'
-import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { DropZone, Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { IMAGE_SIZES, MAX_REF_IMAGES, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
+import type { RefImage, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
 
@@ -13,22 +15,44 @@ interface Made extends ImageDone {
   loadSeconds: number | null
 }
 
-/** The request the form makes, as the backend's /api/image takes it. */
-export function imageRequest(model: string, form: { prompt: string; width: number; height: number; steps: number; cfg: number; seed: string }) {
+/**
+ * The request the form makes, as the backend's /api/image takes it: with the reference images as `image`, as OpenAI's
+ * images-edit request has them beside its prompt, when the model takes them and there are some.
+ */
+export function imageRequest(model: string, form: { prompt: string; width: number; height: number; steps: number; cfg: number; seed: string },
+  refs: readonly string[] = []) {
   const seed = form.seed.trim() === '' ? -1 : Number(form.seed)
-  return { model, prompt: form.prompt.trim(), width: form.width, height: form.height, steps: form.steps, cfg: form.cfg, seed: Number.isFinite(seed) ? seed : -1 }
+  return {
+    model, prompt: form.prompt.trim(), width: form.width, height: form.height, steps: form.steps, cfg: form.cfg, seed: Number.isFinite(seed) ? seed : -1,
+    ...(refs.length ? { image: [...refs] } : {}),
+  }
 }
 
 /** A prompt in, an image out, through stable-diffusion.cpp: with the steps as they go and the time each took. */
 export function ImageWindow() {
   const { chosen, refresh } = useStudio()
   const model = chosen('image')
+  // The model's defaults as they are now, for a drop still being read when the model changes.
+  const defaultsNow = useRef(model?.defaults)
+  useEffect(() => { defaultsNow.current = model?.defaults }, [model])   // for a drop still being read when the model changes
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
   const [height, setHeight] = useState(768)
   const [steps, setSteps] = useState(12)
   const [cfg, setCfg] = useState(4)
   const [seed, setSeed] = useState('')
+  const [refs, setRefs] = useState<RefImage[]>([])
+  // The references as they are now, for drops read one after another (each waits for the one before) and the model's
+  // defaults; changed only through putRefs.
+  const refsNow = useRef<RefImage[]>([])
+  const reading = useRef<Promise<void>>(Promise.resolve())
+  const [refTrouble, setRefTrouble] = useState<string | null>(null)
+  const typedSize = useRef(false)   // a size the user typed isn't changed to a reference's shape
+  const fitTo = (picture: RefImage, d: Record<string, unknown> | undefined) => {
+    const size = sizeOf(picture, d)
+    setWidth(size.width)
+    setHeight(size.height)
+  }
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState<LoadStatus | null>(null)
   const [progress, setProgress] = useState<{ step: number; steps: number; secondsPerStep: number } | null>(null)
@@ -48,7 +72,57 @@ export function ImageWindow() {
     if (typeof d.height === 'number') setHeight(d.height)
     if (typeof d.steps === 'number') setSteps(d.steps)
     if (typeof d.cfg === 'number') setCfg(d.cfg)
+    typedSize.current = false
+    // References still here from the model before size this one's image too.
+    const first = refsNow.current[0]
+    if (first && refsTaken(d)) fitTo(first, d)
   }, [model])
+
+  const taken = refsTaken(model?.defaults)
+  const refsBlock = taken ? refProblem(taken, refs.length, model?.name ?? 'This model') : null
+  const putRefs = (next: RefImage[]) => {
+    refsNow.current = next
+    setRefs(next)
+  }
+  /**
+   * Pictures dropped or chosen, read in the page, as many as there is room for; the first one's shape sizes the image.
+   * A drop waits for the one before it, so two quick ones see each other's pictures.
+   */
+  const addRefs = (files: readonly File[]) => {
+    reading.current = reading.current.then(async () => {
+      const { take, problem } = refsToRead(files, refsNow.current.length)
+      setRefTrouble(problem)
+      const read: RefImage[] = []
+      for (const file of take) {
+        const large = fileTooLarge(file)
+        if (large) {
+          setRefTrouble(large)
+          continue
+        }
+        try {
+          const url = await readAsDataUrl(file)
+          const size = await naturalSize(url)
+          const many = pixelsTooMany(file.name, size.width, size.height)
+          if (many) setRefTrouble(many)
+          else read.push({ name: file.name, url, ...size })
+        } catch {
+          setRefTrouble(`${file.name} can't be read as an image.`)
+        }
+      }
+      const first = read[0]
+      if (!first) return
+      if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, defaultsNow.current)
+      putRefs([...refsNow.current, ...read].slice(0, MAX_REF_IMAGES))
+    })
+  }
+
+  /** A picture taken away; when it was the first, the next one sizes the image, unless a size was typed. */
+  const removeRef = (index: number) => {
+    setRefTrouble(null)
+    const next = refsNow.current.filter((_, k) => k !== index)
+    if (index === 0 && next[0] && !typedSize.current) fitTo(next[0], model?.defaults)
+    putRefs(next)
+  }
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: `Step ${progress.step} of ${progress.steps}` } : null)
 
@@ -60,7 +134,7 @@ export function ImageWindow() {
     let loadSeconds: number | null = null
     const controller = new AbortController()
     abort.current = controller
-    const request = imageRequest(model.id, { prompt, width, height, steps, cfg, seed })
+    const request = imageRequest(model.id, { prompt, width, height, steps, cfg, seed }, taken ? refs.map(r => r.url) : [])
     try {
       await postStream('/api/image', request, e => {
         const data = e.data as Record<string, unknown>
@@ -85,23 +159,27 @@ export function ImageWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, busy, prompt, width, height, steps, cfg, seed, refresh])
+  }, [model, busy, prompt, width, height, steps, cfg, seed, refs, taken, refresh])
 
   const current = made[shown]
   const form = (
     <Pane label="Image settings" padded>
       <ModelPicker kind="image" disabled={busy} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
+      {taken && (
+        <RefImagesField taken={taken} refs={refs} busy={busy} problem={refTrouble ?? (refs.length ? null : refsBlock)}
+          onAdd={addRefs} onRemove={removeRef} />
+      )}
       <div className="studio-pair">
-        <TextField label="Width" type="number" step={16} min={256} max={2048} value={width} onChange={e => setWidth(Number(e.target.value))} disabled={busy} />
-        <TextField label="Height" type="number" step={16} min={256} max={2048} value={height} onChange={e => setHeight(Number(e.target.value))} disabled={busy} />
+        <TextField label="Width" type="number" step={16} min={256} max={2048} value={width} onChange={e => { setWidth(Number(e.target.value)); typedSize.current = true }} disabled={busy} />
+        <TextField label="Height" type="number" step={16} min={256} max={2048} value={height} onChange={e => { setHeight(Number(e.target.value)); typedSize.current = true }} disabled={busy} />
       </div>
       <Slider label="Steps" min={1} max={50} value={steps} onChange={setSteps} disabled={busy} />
       <Slider label="Guidance" min={0} max={10} step={0.5} value={cfg} onChange={setCfg} disabled={busy} format={v => v.toFixed(1)} />
       <TextField label="Seed" inputMode="numeric" placeholder="Random" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy}
         help={width % 16 || height % 16 ? 'Width and height are multiples of 16.' : undefined} />
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || busy || !prompt.trim()} onClick={() => void generate()}>
+        <Button intent="default" disabled={!model || busy || !prompt.trim() || refsBlock != null} onClick={() => void generate()}>
           {busy ? 'Generating…' : 'Generate'}
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
@@ -163,6 +241,62 @@ export function ImageWindow() {
           )}
         </div>
       </Split>
+    </div>
+  )
+}
+
+/** The image's size from a reference's shape, at about the model's own number of pixels. */
+function sizeOf(picture: { width: number; height: number }, d: Record<string, unknown> | undefined) {
+  const area = (typeof d?.width === 'number' ? d.width : 1024) * (typeof d?.height === 'number' ? d.height : 1024)
+  return sizeFor(picture.width, picture.height, area, IMAGE_SIZES)
+}
+
+/**
+ * The image model's reference images: dropped or chosen, one or more, each shown small with a button to take it away.
+ * An editor needs one; another may have up to MAX_REF_IMAGES.
+ */
+function RefImagesField({ taken, refs, busy, problem, onAdd, onRemove }: {
+  taken: Exclude<RefsTaken, null>
+  refs: readonly RefImage[]
+  busy: boolean
+  problem: string | null
+  onAdd: (files: File[]) => void
+  onRemove: (index: number) => void
+}) {
+  const field = useRef<HTMLDivElement | null>(null)
+  // Where the focus goes once a picture is taken away: the next one's button, else the last one's, else the drop zone.
+  const removed = useRef<number | null>(null)
+  useEffect(() => {
+    const at = removed.current
+    if (at == null || !field.current) return
+    removed.current = null
+    const buttons = field.current.querySelectorAll<HTMLElement>('.studio-ref-remove')
+    ;(buttons[Math.min(at, buttons.length - 1)] ?? field.current.querySelector<HTMLElement>('.studio-inspect-drop'))?.focus()
+  }, [refs])
+  const full = refs.length >= MAX_REF_IMAGES
+  const label = taken === 'required' ? 'Reference image' : 'Reference images'
+  return (
+    <div className="desk-field" ref={field}>
+      <span className="desk-label">{label}</span>
+      {refs.length > 0 && (
+        <ul className="studio-refs" aria-label={label}>
+          {refs.map((r, i) => (
+            <li key={`${i}:${r.name}`} className="studio-ref">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the user's own picture, read in the page */}
+              <img src={r.url} alt={r.name} />
+              <button type="button" className="studio-ref-remove" disabled={busy} aria-label={`Remove ${r.name}`} title={`Remove ${r.name}`}
+                onClick={() => { removed.current = i; onRemove(i) }}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!full && (
+        <DropZone busy={busy} multiple className="studio-refs-drop" onFiles={onAdd}
+          label={refs.length ? 'Drop another reference image here, or choose some' : 'Drop a reference image here, or choose some'}>
+          <span>{refs.length ? 'Drop another here, or click to add more' : 'Drop a PNG or JPEG here, or click to choose'}</span>
+        </DropZone>
+      )}
+      {problem ? <span className="desk-help studio-failure-inline">{problem}</span> : <span className="desk-help">{refHelp(taken)}</span>}
     </div>
   )
 }

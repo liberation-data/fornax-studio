@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
 import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, sizeFor } from './pictures'
 import { postStream } from './sse'
 import { useStudio } from './state'
 
@@ -70,21 +71,6 @@ export function firstFrameProblem(w: number, h: number): string | null {
   if (Math.min(w, h) < MIN_SIDE) return `This picture is ${w}×${h}: each side needs at least ${MIN_SIDE} pixels.`
   if (Math.max(w, h) > MAX_RATIO * Math.min(w, h)) return `This picture is ${w}×${h}, too long for a clip: crop it first.`
   return null
-}
-
-/** A clip's size in a picture's shape, with about as many pixels as area: multiples of 32, as LTX's sizes are. */
-export function sizeFor(w: number, h: number, area: number): { width: number; height: number } {
-  const ratio = w / h
-  const side = (n: number) => Math.min(1536, Math.max(128, Math.round(n / 32) * 32))
-  const ideal = Math.sqrt(area * ratio)
-  let best = { width: side(ideal), height: side(ideal / ratio) }
-  const off = (c: { width: number; height: number }) =>
-    Math.abs(Math.log(c.width / c.height / ratio)) + 0.25 * Math.abs(Math.log((c.width * c.height) / area))
-  for (const dw of [-32, 0, 32]) for (const dh of [-32, 0, 32]) {
-    const c = { width: side(ideal + dw), height: side(ideal / ratio + dh) }
-    if (off(c) < off(best) - 1e-9) best = c
-  }
-  return best
 }
 
 /** How much of a picture a clip of this shape leaves out, 0 to 1: the backend crops it about its centre. */
@@ -214,27 +200,29 @@ export function VideoWindow() {
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null) } : null)
 
-  const choose = (file: File | undefined) => {
+  const choose = async (file: File | undefined) => {
     if (!file) return
-    picked.current = file
-    const unreadable = () => { if (picked.current === file) setProblem(`${file.name} could not be read as a picture.`) }
-    const reader = new FileReader()
-    reader.onerror = unreadable
-    reader.onload = () => {
-      const url = String(reader.result)
-      const picture = new Image()   // which says its size the right way up, as a phone's picture is to be seen
-      picture.onload = () => {
-        if (picked.current !== file) return
-        const w = picture.naturalWidth
-        const h = picture.naturalHeight
-        setImage({ name: file.name, url, width: w, height: h })
-        setProblem(null)
-        if (!typedSize.current && !firstFrameProblem(w, h)) fitTo(w, h)
-      }
-      picture.onerror = unreadable
-      picture.src = url
+    const large = fileTooLarge(file)
+    if (large) {
+      setProblem(large)
+      return
     }
-    reader.readAsDataURL(file)
+    picked.current = file
+    try {
+      const url = await readAsDataUrl(file)
+      const { width: w, height: h } = await naturalSize(url)
+      if (picked.current !== file) return
+      const many = pixelsTooMany(file.name, w, h)
+      if (many) {
+        setProblem(many)
+        return
+      }
+      setImage({ name: file.name, url, width: w, height: h })
+      setProblem(null)
+      if (!typedSize.current && !firstFrameProblem(w, h)) fitTo(w, h)
+    } catch {
+      if (picked.current === file) setProblem(`${file.name} could not be read as a picture.`)
+    }
   }
   /** The clip's size from a picture's shape, at about the model's own number of pixels. */
   const fitTo = (w: number, h: number) => {
@@ -310,7 +298,7 @@ export function VideoWindow() {
           <Button size="small" disabled={busy} onClick={() => picker.current?.click()}>{image ? 'Change…' : 'Choose…'}</Button>
           {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => { picked.current = null; setImage(null) }}>Remove</Button>}
         </div>
-        <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { choose(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { void choose(e.target.files?.[0]); e.target.value = '' }} />
         {image
           // eslint-disable-next-line @next/next/no-img-element -- the user's own file, read in the page
           ? <img className="studio-keyframe" src={image.url} alt={`First frame: ${image.name}`} />

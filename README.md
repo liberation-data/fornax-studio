@@ -29,6 +29,8 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
   its answer handed back.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
+  An editor (Qwen-Image-Edit) takes a reference image to edit, and FLUX.2 klein up to four to draw from: dropped on or
+  chosen, the first one's shape sizing the image unless a size was typed.
 - **Song**: a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took and
   the request as the engine resolved it. Two engines: ACE-Step 1.5, and YuE2 (style, lyrics and length only; it also
   shows the ABC score it composes first). YuE2's weights are CC BY-NC 4.0, no commercial use, which the window says
