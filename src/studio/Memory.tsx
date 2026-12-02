@@ -60,13 +60,16 @@ export function Memory() {
  */
 export function useMemoryApplet(open: () => void, engine: string | null): Applet | null {
   const { status, problem } = useStudio()
-  return useMemo(() => (!status && !problem ? null : {
+  // The content reads the status itself: a new applet only when it comes or goes, the backend goes down or comes back, or the engine is known.
+  const shown = Boolean(status || problem)
+  const down = Boolean(problem)
+  return useMemo(() => (!shown ? null : {
     id: 'memory',
     label: 'Memory',
     content: <span className="studio-applet-lines"><AppletText engine={engine} /></span>,
     onSelect: open,
-    ...(problem ? { announce: 'Fornax backend not answering' } : {}),
-  }), [status, problem, engine, open])
+    ...(down ? { announce: 'Fornax backend not answering' } : {}),
+  }), [shown, down, engine, open])
 }
 
 export function AppletText({ engine }: { engine: string | null }) {
