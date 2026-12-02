@@ -34,7 +34,7 @@ export function ImageWindow() {
   const model = chosen('image')
   // The model's defaults as they are now, for a drop still being read when the model changes.
   const defaultsNow = useRef(model?.defaults)
-  defaultsNow.current = model?.defaults
+  useEffect(() => { defaultsNow.current = model?.defaults }, [model])   // for a drop still being read when the model changes
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
   const [height, setHeight] = useState(768)
