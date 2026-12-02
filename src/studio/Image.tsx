@@ -105,6 +105,14 @@ export function ImageWindow() {
     })
   }
 
+  /** A picture taken away; when it was the first, the next one sizes the image, unless a size was typed. */
+  const removeRef = (index: number) => {
+    setRefTrouble(null)
+    const next = refsNow.current.filter((_, k) => k !== index)
+    if (index === 0 && next[0] && !typedSize.current) fitTo(next[0], model?.defaults)
+    putRefs(next)
+  }
+
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: `Step ${progress.step} of ${progress.steps}` } : null)
 
   const generate = useCallback(async () => {
@@ -149,7 +157,7 @@ export function ImageWindow() {
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
       {taken && (
         <RefImagesField taken={taken} refs={refs} busy={busy} problem={refTrouble ?? (refs.length ? null : refsBlock)}
-          onAdd={addRefs} onRemove={i => { setRefTrouble(null); putRefs(refsNow.current.filter((_, k) => k !== i)) }} />
+          onAdd={addRefs} onRemove={removeRef} />
       )}
       <div className="studio-pair">
         <TextField label="Width" type="number" step={16} min={256} max={2048} value={width} onChange={e => { setWidth(Number(e.target.value)); typedSize.current = true }} disabled={busy} />

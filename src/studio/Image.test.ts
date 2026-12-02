@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ImageWindow } from './Image'
+
+const { studio, hooks } = vi.hoisted(() => ({
+  studio: { current: {} as Record<string, unknown> },
+  // React's hooks as the window's own, when it is driven: there is no DOM here for React to do it (as Video.test's).
+  hooks: { current: null as null | Record<'useState' | 'useRef' | 'useEffect' | 'useCallback', (...args: never[]) => unknown> },
+}))
+vi.mock('react', async original => {
+  const react = await original<Record<string, (...args: never[]) => unknown>>()
+  const own = (name: 'useState' | 'useRef' | 'useEffect' | 'useCallback') => (...args: never[]) => (hooks.current ?? react)[name]!(...args)
+  return { ...react, useState: own('useState'), useRef: own('useRef'), useEffect: own('useEffect'), useCallback: own('useCallback') }
+})
+vi.mock('@liberation-data/desk/react', async original => {
+  const desk = await original<{ useWindowProgress: (p: never) => void }>()
+  return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
+})
+vi.mock('./state', () => ({ useStudio: () => studio.current }))
+vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
+
+describe('the image’s size and Generate, as reference images are dropped, removed, sizes typed and models changed', () => {
+  type Node = { type: unknown; props: Record<string, never> & { children?: unknown } }
+  let cells: unknown[]
+  let tree: unknown
+  const render = () => {
+    const effects: (() => void)[] = []
+    let at = 0
+    const cell = <T,>(first: () => T) => {
+      const i = at++
+      if (!(i in cells)) cells[i] = first()
+      return i
+    }
+    hooks.current = {
+      useState: (first: unknown) => {
+        const i = cell(() => first)
+        return [cells[i], (next: unknown) => { cells[i] = typeof next === 'function' ? next(cells[i]) : next }]
+      },
+      useRef: (first: unknown) => cells[cell(() => ({ current: first }))],
+      useCallback: (f: unknown) => f,
+      useEffect: (f: () => unknown, deps: unknown[]) => {
+        const i = cell(() => null)
+        const before = cells[i] as unknown[] | null
+        if (before && deps.every((d, n) => d === before[n])) return
+        cells[i] = deps
+        effects.push(() => void f())
+      },
+    } as never
+    tree = ImageWindow()
+    effects.forEach(f => f())
+    hooks.current = null
+    if (effects.length) render()
+  }
+  const all = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(all)
+    : node && typeof node === 'object' && 'props' in node
+      ? [node as Node, ...Object.values((node as Node).props).flatMap(p => p && typeof p === 'object' ? all(p) : [])] : []
+  const find = (test: (n: Node) => boolean) => all(tree).find(test)!.props as Record<string, unknown>
+  const field = () => find(n => 'onAdd' in n.props) as { refs: { name: string }[]; problem: string | null; onAdd: (f: unknown[]) => void; onRemove: (i: number) => void }
+  const labelled = (label: string) => find(n => (n.props as { label?: string }).label === label)
+  const size = () => ['Width', 'Height'].map(l => labelled(l).value)
+  const type = (label: string, value: number) => { (labelled(label).onChange as (e: unknown) => void)({ target: { value: String(value) } }); render() }
+  const generate = () => find(n => n.props.children as unknown === 'Generate').disabled
+  const png = (name: string) => ({ name, type: 'image/png' })
+  /** Dropped, all read once the page has had its turn. */
+  const drop = (...names: string[]) => { field().onAdd(names.map(png)); render() }
+  const settle = async () => { await new Promise(r => setTimeout(r, 0)); render() }
+  const remove = (i: number) => { field().onRemove(i); render() }
+  const model = (id: string, refImages: string, width = 1024, height = 1024) => {
+    const m = { id, name: id, defaults: { width, height, refImages }, sizeBytes: 1, loaded: false }
+    studio.current = { chosen: () => m, refresh: () => {} }
+    render()
+  }
+
+  beforeEach(() => {
+    cells = []
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload = () => {}
+      readAsDataURL(file: { name: string }) { this.result = file.name; this.onload() }
+    })
+    vi.stubGlobal('Image', class {
+      naturalWidth = 0
+      naturalHeight = 0
+      onload = () => {}
+      onerror = () => {}
+      set src(url: string) {
+        const sides = url.match(/\d+/g)
+        if (!sides) { this.onerror(); return }
+        ;[this.naturalWidth, this.naturalHeight] = sides.map(Number) as [number, number]
+        this.onload()
+      }
+    })
+    model('Qwen-Image-Edit 2511', 'required')
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('waits for an editor’s picture, with the backend’s words, which then sizes the image at the model’s pixels', async () => {
+    expect(generate()).toBe(true)
+    expect(field().problem).toBe('Qwen-Image-Edit 2511 edits an image: add a reference image')
+    drop('1600x900.png')
+    await settle()
+    expect(generate()).toBe(false)
+    expect(size()).toEqual([1360, 768])
+  })
+
+  it('keeps the first one’s shape as more come, takes no more than four from two quick drops, and says so', async () => {
+    model('FLUX.2 klein', 'optional', 768, 768)
+    expect(generate()).toBe(false)
+    drop('1024x1024.png', '900x1600.png', '1600x900.png')
+    drop('800x600.png', '600x800.png', '640x480.png')
+    await settle()
+    expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png', '900x1600.png', '1600x900.png', '800x600.png'])
+    expect(field().problem).toBe('At most 4 reference images')
+    expect(size()).toEqual([768, 768])
+  })
+
+  it('takes the next one’s shape when the first is removed, unless a size was typed', async () => {
+    drop('1024x1024.png', '1600x900.png', '900x1600.png')
+    await settle()
+    remove(0)
+    expect(size()).toEqual([1360, 768])
+    type('Width', 512)
+    remove(0)
+    expect(size()).toEqual([512, 768])
+  })
+
+  it('is the first one’s again after a change of model, though a size was typed', async () => {
+    drop('1600x900.png')
+    await settle()
+    type('Height', 512)
+    model('FLUX.2 klein', 'optional', 768, 768)
+    expect(size()).toEqual([1024, 576])
+  })
+
+  it('says which picture can’t be read, and keeps the rest', async () => {
+    drop('broken.png', '1024x1024.png')
+    await settle()
+    expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png'])
+    expect(field().problem).toBe("broken.png can't be read as an image.")
+  })
+})
