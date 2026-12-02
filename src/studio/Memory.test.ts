@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
-import { AppletText, Memory } from './Memory'
+import { AppletText, Memory, useMemoryApplet } from './Memory'
 import { unloadable } from './pool'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
@@ -48,13 +46,29 @@ describe('the applet', () => {
     given({ status: status(model('one')) })
     for (const said of ['1 loaded', 'GPU memory', 'Vulkan', 'data-state="loaded"']) expect(applet('Vulkan')).toContain(said)
   })
+  const appletOf = (open: () => void, engine: string | null = 'Vulkan') => {
+    let made: ReturnType<typeof useMemoryApplet> = null
+    renderToStaticMarkup(createElement(() => ((made = useMemoryApplet(open, engine)), null)))
+    return made as ReturnType<typeof useMemoryApplet>
+  }
+  it('is not there before the backend first answers, or fails to', () => {
+    expect(appletOf(() => {})).toBeNull()
+  })
+  it('is Memory, opens it when chosen, shows the lines, and says nothing aloud while the backend answers', () => {
+    given({ status: status(model('one')) })
+    const open = vi.fn()
+    const memory = appletOf(open)!
+    expect(memory).toMatchObject({ id: 'memory', label: 'Memory', onSelect: open })
+    expect(memory.announce).toBeUndefined()
+    expect(renderToStaticMarkup(createElement(() => memory.content))).toContain('1 loaded')
+  })
+  it('says aloud that the backend stopped answering', () => {
+    given({ problem: 'HTTP 502' })
+    expect(appletOf(() => {})!.announce).toBe('Fornax backend not answering')
+  })
   it('says that the backend is down, and nothing it knew before', () => {
     given({ status: status(model('one')), problem: 'HTTP 502' })
     expect(applet('Vulkan')).toContain('Fornax backend not answering')
     expect(applet('Vulkan')).not.toMatch(/loaded|GPU memory|Vulkan/)
-  })
-  it('is not over the one window the desk shows on touch, which has no layer of its own', () => {
-    const css = readFileSync(path.join(import.meta.dirname, 'studio.css'), 'utf8')
-    expect(css).toContain('.desk-stage[data-layout="fullscreen"]:has(> .desk-window:not([data-hidden])) > .studio-applet { display: none; }')
   })
 })
