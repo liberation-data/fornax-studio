@@ -16,19 +16,8 @@ html, body { height: 100%; margin: 0; }
 
 .studio-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* What Fornax holds, in the desk's top right corner, under the windows. */
-.studio-applet {
-  position: absolute; top: var(--desk-space-3); right: var(--desk-space-3); z-index: 0; display: flex; flex-direction: column; gap: 2px;
-  padding: var(--desk-space-2) var(--desk-space-3); border: 1px solid var(--desk-rule); border-radius: var(--desk-control-radius);
-  background: color-mix(in srgb, var(--desk-surface) 82%, transparent); color: var(--desk-ink); font: inherit;
-  font-size: var(--desk-text-small); text-align: left; cursor: default;
-}
-.studio-applet:hover { background: var(--desk-surface); }
-/* The keyboard can reach it under a window: it comes to the front while it has the focus. */
-.studio-applet:focus-visible { z-index: 1000; }
-/* On touch the desk's one window has no layer of its own to be over it. */
-.desk-stage[data-layout="fullscreen"]:has(> .desk-window:not([data-hidden])) > .studio-applet { display: none; }
-
+/* The Memory widget's lines: what Fornax holds, then the GPU's memory and engine under it. */
+.studio-widget-lines { display: flex; flex-direction: column; gap: 2px; font-size: var(--desk-text-small); }
 .studio-pool { display: inline-flex; align-items: center; gap: 6px; }
 .studio-pool-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--desk-muted); }
 .studio-pool-dot[data-state='loaded'] { background: var(--studio-ember); box-shadow: 0 0 6px var(--studio-ember); }

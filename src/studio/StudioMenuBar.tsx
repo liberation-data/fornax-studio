@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { MenuBar } from '@liberation-data/desk/react'
 import type { Menu, MenuHost } from '@liberation-data/desk/react'
+import { withHelp } from './menus'
 
 /** The desktop app's menu bar, which the preload lends; undefined in a browser, where desk draws one in the page. */
 export function menuHost(): MenuHost | undefined {
@@ -7,9 +9,13 @@ export function menuHost(): MenuHost | undefined {
   return typeof host?.publish === 'function' && typeof host.onSelect === 'function' ? host : undefined
 }
 
-/** The studio's menus: in the desktop app's menu bar, where nothing is drawn in the page, else in a bar across the page's top. */
+/**
+ * The studio's menus: in the desktop app's menu bar, where nothing is drawn in the page, else in a bar across the page's top.
+ * Help is the right-most menu in both: the desktop app puts its own last (app-menu.cjs); the page's bar gets one, after all the rest.
+ */
 export function StudioMenuBar({ menus }: { menus: readonly Menu[] }) {
   const host = menuHost()
+  const drawn = useMemo(() => withHelp(menus), [menus])
   if (host) return <MenuBar menus={menus} host={host} />
-  return <MenuBar menus={menus} leading={<span className="studio-mark" role="img" aria-label="Fornax" />} />
+  return <MenuBar menus={drawn} leading={<span className="studio-mark" role="img" aria-label="Fornax" />} />
 }

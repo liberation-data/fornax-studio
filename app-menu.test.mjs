@@ -4,10 +4,11 @@ import path from 'node:path'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
-import { hostMenuModel, menuAction, menuCommand, menuSeparator } from '@liberation-data/desk/react'
+import { hostMenuModel, menuAction, menuCommand, menuSeparator, setWidgetInFront, widgetMenuItems } from '@liberation-data/desk/react'
+import { HELP_LINKS as PAGE_HELP_LINKS, helpMenu } from './src/studio/menus'
 
 const require = createRequire(import.meta.url)
-const { cleanMenus, accelerator, menuTemplate, appMenu } = require('./app-menu.cjs')
+const { cleanMenus, accelerator, menuTemplate, appMenu, HELP_LINKS } = require('./app-menu.cjs')
 
 const PAGE = hostMenuModel([
   { id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [menuAction('Models…', () => {}), menuSeparator(), menuAction('Unload Every Model', () => {})] },
@@ -76,6 +77,56 @@ describe('menuTemplate', () => {
     items[2].click(native)
     expect(items[2]).toMatchObject({ type: 'checkbox', checked: true })
     expect(native.checked).toBe(true)
+  })
+
+  it('keeps Help the right-most menu, after any other menu the page adds, and folds the page\'s own Help into it', () => {
+    const page = hostMenuModel([
+      { id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [menuAction('Models…', () => {})] },
+      { id: 'help', label: 'Help', items: [menuAction('Studio Guide', () => {})] },
+      { id: 'tools', label: 'Tools', items: [menuAction('Probe', () => {})] },
+      { id: 'window', label: 'Window', items: [menuAction('Chat', () => {})] },
+      { id: 'later', label: 'Later', items: [menuAction('Last of the page\'s', () => {})] },
+    ], [], () => true).model
+    for (const platform of ['linux', 'darwin']) {
+      const t = template(platform, { menus: cleanMenus(page) })
+      expect(titles(t)).toEqual(['Fornax4j Studio', 'Edit', 'View', 'Tools', 'Later', 'Window', 'help'])
+      expect(t.at(-1).role).toBe('help')
+      expect(rows(t, 'help')).toEqual(['Studio Guide', 'separator', 'Fornax Website', 'Star Fornax on GitHub', 'Report an Issue…'])
+    }
+  })
+
+  it('has the same Help links as the page\'s own Help menu in a browser', () => {
+    expect(HELP_LINKS).toEqual(PAGE_HELP_LINKS)
+    expect(helpMenu().items.map(i => i.label)).toEqual(rows(template('linux'), 'help'))
+  })
+
+  it('shows a shortcut the page binds itself without binding it again (desk\'s showOnly)', () => {
+    const page = hostMenuModel([{ id: 'm', label: 'M', items: [
+      menuAction('Shown', () => {}, { shortcut: 'mod+k' }), menuCommand('Bound', 'x.bound', { shortcut: 'mod+j' }),
+    ] }], [], () => true).model
+    const [shown, bound] = template('linux', { menus: cleanMenus(page) }).find(m => m.label === 'M').submenu
+    expect(shown).toMatchObject({ accelerator: 'CommandOrControl+K', registerAccelerator: false })
+    expect(bound.accelerator).toBe('CommandOrControl+J')
+    expect(bound.registerAccelerator).toBeUndefined()
+  })
+
+  it('mirrors the page\'s "Widgets in front" ticks, as the page has them', () => {
+    const memory = { id: 'memory', label: 'Memory', content: null }
+    const store = new Map()
+    vi.stubGlobal('localStorage', { getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v), removeItem: k => void store.delete(k) })
+    try {
+      const window = () => {
+        const page = hostMenuModel([{ id: 'window', label: 'Window', items: () => [menuAction('Chat', () => {}), menuSeparator(), ...widgetMenuItems([memory])] }], [], () => true).model
+        return template('linux', { menus: cleanMenus(page) }).find(m => m.label === 'Window').submenu
+      }
+      expect(window().map(i => i.label ?? i.role ?? i.type).slice(0, 4)).toEqual(['Chat', 'separator', 'Widgets in front', 'Memory'])
+      expect(window()[2]).toEqual({ label: 'Widgets in front', enabled: false })
+      expect(window()[3]).toMatchObject({ type: 'checkbox', checked: false })
+      setWidgetInFront('memory', true)
+      expect(window()[3]).toMatchObject({ type: 'checkbox', checked: true })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows a label as it is, & and all, and greys out what can\'t be chosen', () => {

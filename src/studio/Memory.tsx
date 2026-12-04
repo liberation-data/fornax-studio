@@ -1,9 +1,8 @@
 'use client'
 
 import { Button, Pane, PaneHeader, Section, Table } from '@liberation-data/desk/react'
-import type { Column } from '@liberation-data/desk/react'
-import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
+import type { Column, Widget } from '@liberation-data/desk/react'
+import { useMemo } from 'react'
 import type { Model } from './api'
 import { bytes } from './format'
 import { gpuText, loadedModels, pool, unloadable } from './pool'
@@ -56,23 +55,26 @@ export function Memory() {
 }
 
 /**
- * The applet in the desk's top right corner: what Fornax holds, the GPU's memory and the engine it runs on. It opens Memory. It is put
- * on the desk itself, under the windows, until Desk has a place for such things (desk#64).
+ * The desk's widget in its top right corner, behind the windows unless the person keeps it in front (Window menu): what Fornax
+ * holds, the GPU's memory and the engine it runs on. Choosing it opens Memory. There only once the backend has answered, or
+ * failed to; it says so aloud when the backend stops answering, and nothing else.
  */
-export function MemoryApplet({ open, engine }: { open: () => void; engine: string | null }) {
+export function useMemoryWidget(open: () => void, engine: string | null): Widget | null {
   const { status, problem } = useStudio()
-  const [stage, setStage] = useState<Element | null>(null)
-  useEffect(() => setStage(document.querySelector('.desk-stage')), [])
-  if (!stage || (!status && !problem)) return null
-  return createPortal(
-    <button type="button" className="studio-applet" onClick={open} title="Open Memory">
-      <AppletText engine={engine} />
-    </button>,
-    stage,
-  )
+  // The content reads the status itself: a new widget only when it comes or goes, the backend goes down or comes back, or the engine is known.
+  const shown = Boolean(status || problem)
+  const down = Boolean(problem)
+  return useMemo(() => (!shown ? null : {
+    id: 'status',
+    label: 'Status',
+    content: <span className="studio-widget-lines"><WidgetText engine={engine} /></span>,
+    onSelect: open,
+    ...(down ? { announce: 'Fornax backend not answering' } : {}),
+  }), [shown, down, engine, open])
 }
 
-export function AppletText({ engine }: { engine: string | null }) {
+/** The widget's lines, read from the studio's status at each render: what is held, then the GPU's memory and the engine, or only that the backend is down. */
+export function WidgetText({ engine }: { engine: string | null }) {
   const { status, problem } = useStudio()
   const held = pool(problem, loadedModels(status).length, status?.loadedBytes)
   const lines = problem ? [] : [gpuText(status?.gpu ?? []), engine].filter(line => line != null)
