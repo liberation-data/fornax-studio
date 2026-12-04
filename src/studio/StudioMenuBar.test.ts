@@ -30,6 +30,17 @@ describe('StudioMenuBar', () => {
     expect(html).toContain('studio-mark')
   })
 
+  it('draws Help in a browser as the right-most menu, after any the studio adds', () => {
+    vi.stubGlobal('window', {})
+    const html = renderToStaticMarkup(createElement(DeskProvider, {
+      desk: createDesk(),
+      children: createElement(StudioMenuBar, { menus: [...menus, { id: 'tools', label: 'Tools', items: [menuAction('Probe', () => {})] }] }),
+    }))
+    const titles = [...html.matchAll(/<button[^>]*aria-haspopup="menu"[^>]*>(.*?)<\/button>/g)].map(m => (m[1] ?? '').replace(/<[^>]+>/g, ''))
+    expect(titles.at(-1)).toBe('Help')
+    expect(titles).toEqual(['Fornax4j Studio', 'Tools', 'Help'])
+  })
+
   it('draws one in a desktop app whose preload lends no menu bar', () => {
     vi.stubGlobal('window', { studioNative: { platform: 'linux' } })
     expect(draw()).toContain('Fornax4j Studio')

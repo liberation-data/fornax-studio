@@ -1,5 +1,5 @@
 // app-menu.cjs: the desktop app's one menu bar. The page's menus (desk's MenuBar, in its host mode) cross as data and join
-// the app's own: install the fornax command, the log file, Edit, View, Help and quit. Apart from main.cjs, which needs
+// the app's own: install the fornax command, the log file, Edit, View, Help (always last) and quit. Apart from main.cjs, which needs
 // Electron, so a test can drive it.
 
 const MAX_MENUS = 12;
@@ -24,6 +24,7 @@ function cleanMenus(menus) {
       return [{
         type: 'item', id: item.id, label, detail: text(item.detail), shortcut: text(item.shortcut), enabled: item.enabled !== false,
         ...(typeof item.checked === 'boolean' ? { checked: item.checked } : {}),
+        ...(item.showOnly === true ? { showOnly: true } : {}),
       }];
     }),
   }));
@@ -60,7 +61,8 @@ function pageItem(item, choose) {
   return {
     label,
     enabled: item.enabled,
-    ...(key ? { accelerator: key } : {}),
+    // A shortcut the page binds itself (desk's showOnly, an action's) is shown beside the item but not bound here, or it would run twice.
+    ...(key ? { accelerator: key, ...(item.showOnly ? { registerAccelerator: false } : {}) } : {}),
     ...(item.checked === undefined ? {} : { type: 'checkbox', checked: item.checked }),
     click: menuItem => {
       // Electron flips a checkbox as it is chosen, but only the page knows whether it changed: it publishes if so.
@@ -70,19 +72,31 @@ function pageItem(item, choose) {
   };
 }
 
+/**
+ * Help's links, as the page's own Help menu has them for a browser (src/studio/menus.ts; a test holds the two the same). Stars
+ * all go to the library's repo, so the one count people see on GitHub and fornax4j.org grows.
+ */
+const HELP_LINKS = [
+  { label: 'Fornax Website', url: 'https://fornax4j.org' },
+  { label: 'Star Fornax on GitHub', url: 'https://github.com/liberation-data/fornax4j' },
+  { label: 'Report an Issue…', url: 'https://github.com/liberation-data/fornax-studio/issues/new' },
+];
+
 /** Groups of items with a separator between them, and none round an empty group. */
 const grouped = groups => groups.filter(group => group.length).flatMap((group, i) => (i ? [{ type: 'separator' }, ...group] : group));
 
 /**
- * The menu bar as an Electron template. `menus` are the page's (cleanMenus): its own (`primary`) and Window join the app's,
- * the rest go between them. With none, as while the page loads, the app's own commands are all still there.
+ * The menu bar as an Electron template. `menus` are the page's (cleanMenus): its own (`primary`), Window and Help join the app's,
+ * the rest go between them. Help is always last, the right-most menu. With none, as while the page loads, the app's own
+ * commands are all still there.
  */
 function menuTemplate({ platform, name, menus, choose, commands, showLog, openLink }) {
   const isMac = platform === 'darwin';
   const items = menu => (menu?.items ?? []).map(item => pageItem(item, choose));
   const primary = menus.find(menu => menu.primary);
   const windows = menus.find(menu => !menu.primary && menu.id === 'window');
-  const rest = menus.filter(menu => menu !== primary && menu !== windows);
+  const help = menus.find(menu => !menu.primary && menu.id === 'help');
+  const rest = menus.filter(menu => menu !== primary && menu !== windows && menu !== help);
   const submenu = menu => ({ label: plain(menu.label), submenu: items(menu) });
   return [
     {
@@ -113,15 +127,8 @@ function menuTemplate({ platform, name, menus, choose, commands, showLog, openLi
     },
     ...rest.map(submenu),
     { label: 'Window', submenu: grouped([items(windows), [{ role: 'minimize' }, { role: 'zoom' }, ...(isMac ? [{ role: 'front' }] : [{ role: 'close' }])]]) },
-    {
-      // Stars all go to the library's repo, so the one count people see on GitHub and fornax4j.org grows.
-      role: 'help',
-      submenu: [
-        { label: 'Fornax Website', click: () => openLink('https://fornax4j.org') },
-        { label: 'Star Fornax on GitHub', click: () => openLink('https://github.com/liberation-data/fornax4j') },
-        { label: 'Report an Issue…', click: () => openLink('https://github.com/liberation-data/fornax-studio/issues/new') },
-      ],
-    },
+    // Last, whatever the page publishes: Help is the right-most menu.
+    { role: 'help', submenu: grouped([items(help), HELP_LINKS.map(({ label, url }) => ({ label: plain(label), click: () => openLink(url) }))]) },
   ];
 }
 
@@ -164,4 +171,4 @@ function appMenu({ Menu, ipcMain, fromStudio, ...app }) {
   };
 }
 
-module.exports = { cleanMenus, accelerator, menuTemplate, appMenu };
+module.exports = { cleanMenus, accelerator, menuTemplate, appMenu, HELP_LINKS };

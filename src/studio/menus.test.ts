@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDesk } from '@liberation-data/desk'
+import { hostMenuModel, isWidgetInFront } from '@liberation-data/desk/react'
+import type { Menu, MenuItem, Widget } from '@liberation-data/desk/react'
+import { HELP_LINKS, helpMenu, studioMenus, withHelp } from './menus'
+
+const memory: Widget = { id: 'memory', label: 'Memory', content: null, onSelect: () => {} }
+const menus = (widgets: readonly Widget[] = [memory]) =>
+  studioMenus({ desk: createDesk(), title: id => id, openPanel: () => {}, refresh: () => {}, widgets })
+const items = (menu: Menu): readonly MenuItem[] => (typeof menu.items === 'function' ? menu.items() : menu.items)
+const windowMenu = (widgets?: readonly Widget[]) => items(menus(widgets).find(m => m.id === 'window')!)
+const labelled = (list: readonly MenuItem[], label: string) => list.find(i => 'label' in i && i.label === label)
+const tick = (list: readonly MenuItem[], label: string) => {
+  const item = labelled(list, label)
+  if (item?.type !== 'action') throw new Error(`no ${label}`)
+  return item
+}
+const checked = (item: MenuItem) => (item.type === 'action' && typeof item.checked === 'function' ? item.checked() : item.type === 'action' ? item.checked : undefined)
+
+// A browser's storage, which outlives the page: Desk keeps the choice there, as Studio keeps its theme.
+let storage: Map<string, string>
+beforeEach(() => {
+  storage = new Map()
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k),
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the Window menu\'s widgets', () => {
+  it('lists each widget under "Widgets in front", unticked: behind the windows, as Desk has them', () => {
+    const list = windowMenu()
+    const at = list.findIndex(i => i.type === 'header' && i.label === 'Widgets in front')
+    expect(at).toBeGreaterThan(0)
+    expect(list[at - 1]?.type).toBe('separator')
+    expect(list.slice(at + 1).map(i => ('label' in i ? i.label : i.type))).toEqual(['Memory'])
+    expect(checked(tick(list.slice(at), 'Memory'))).toBe(false)
+  })
+
+  it('ticks a widget when it is chosen, keeping it in front, and unticks it when chosen again', () => {
+    const memoryItem = () => tick(windowMenu().slice(windowMenu().findIndex(i => i.type === 'header')), 'Memory')
+    memoryItem().onSelect()
+    expect(isWidgetInFront('memory')).toBe(true)
+    expect(checked(memoryItem())).toBe(true)
+    memoryItem().onSelect()
+    expect(isWidgetInFront('memory')).toBe(false)
+    expect(checked(memoryItem())).toBe(false)
+  })
+
+  it('keeps the choice in the browser\'s storage, so it is still ticked after a reload', () => {
+    tick(windowMenu().slice(windowMenu().findIndex(i => i.type === 'header')), 'Memory').onSelect()
+    expect(storage.get('desk.widgets.memory')).toBe('front')
+    // A fresh page reads the same storage.
+    const again = windowMenu()
+    expect(checked(tick(again.slice(again.findIndex(i => i.type === 'header')), 'Memory'))).toBe(true)
+    storage.delete('desk.widgets.memory')
+    const cleared = windowMenu()
+    expect(checked(tick(cleared.slice(cleared.findIndex(i => i.type === 'header')), 'Memory'))).toBe(false)
+  })
+
+  it('crosses to the desktop app\'s menu bar as a checkbox, ticked as the page has it', () => {
+    storage.set('desk.widgets.memory', 'front')
+    const published = hostMenuModel(menus(), [], () => true).model
+    const window = published.find(m => m.id === 'window')!
+    expect(window.items.find(i => i.type === 'item' && i.label === 'Memory' && i.checked !== undefined)).toMatchObject({ checked: true })
+  })
+
+  it('has no widget section while there is no widget', () => {
+    expect(windowMenu([]).some(i => i.type === 'header')).toBe(false)
+  })
+})
+
+describe('Help', () => {
+  it('is the last menu, after the studio\'s and any other added after them', () => {
+    const extra: Menu = { id: 'tools', label: 'Tools', items: [] }
+    expect(withHelp([...menus(), extra]).map(m => m.id)).toEqual(['studio', 'window', 'tools', 'help'])
+    // One Help, and last, even when one is given among the others.
+    expect(withHelp([{ id: 'help', label: 'Help', items: [] }, ...menus(), extra]).map(m => m.id)).toEqual(['studio', 'window', 'tools', 'help'])
+  })
+
+  it('has the desktop app\'s Help items, each opening its page', () => {
+    const open = vi.fn()
+    const list = items(helpMenu(open))
+    expect(list.map(i => ('label' in i ? i.label : i.type))).toEqual(['Fornax Website', 'Star Fornax on GitHub', 'Report an Issue…'])
+    for (const item of list) if (item.type === 'action') item.onSelect()
+    expect(open.mock.calls.map(([url]) => url)).toEqual(HELP_LINKS.map(link => link.url))
+  })
+})

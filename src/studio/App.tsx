@@ -1,11 +1,11 @@
 'use client'
 
-import { createDesk, DeskCommands } from '@liberation-data/desk'
+import { createDesk } from '@liberation-data/desk'
 import type { WindowLimits } from '@liberation-data/desk'
 import {
-  Button, DeskShell, Desktop, Dock, dockItem, menuAction, dockSeparator, menuCommand, menuSeparator, useCommand, useDocumentTitle, windowMenuItems,
+  Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, useCommand, useDocumentTitle,
 } from '@liberation-data/desk/react'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { About, useAbout } from './About'
 import { Chat } from './Chat'
@@ -15,7 +15,8 @@ import { Logs } from './Logs'
 import { Models } from './Models'
 import { Settings } from './Settings'
 import { Song } from './Song'
-import { Memory, MemoryApplet } from './Memory'
+import { Memory, useMemoryWidget } from './Memory'
+import { OPEN_SETTINGS, studioMenus } from './menus'
 import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
@@ -45,7 +46,6 @@ const LIMITS: Record<string, WindowLimits> = {
 
 const desk = roomyDesk(createDesk, LIMITS)
 
-const OPEN_SETTINGS = 'studio.settings'
 /** A panel fills the desk up to its one size, so it opens in the middle whatever the desk's. */
 const openPanel = (id: string) => desk.open(id, { mode: 'filled' })
 
@@ -106,26 +106,11 @@ function Studio() {
   useEffect(() => window.studioNative?.setTheme?.(readTheme()), [])
   useCommand(OPEN_SETTINGS, () => openPanel('settings'), { at: 'app' })
 
-  const menus = useMemo(() => [
-    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: [
-        menuAction(`About ${STUDIO_NAME}`, () => openPanel('about')),
-        menuSeparator(),
-        menuAction('Models…', () => desk.open('models')),
-        menuAction('Memory…', () => desk.open('memory')),
-        menuAction('Reload the Cache', refresh),
-        menuSeparator(),
-        menuAction('Unload Every Model', () => void fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id: '*' }) }).then(refresh)),
-        menuSeparator(),
-        menuCommand('Settings…', OPEN_SETTINGS, { shortcut: 'mod+comma' }),
-      ] },
-    { id: 'window', label: 'Window', items: () => [
-        ...['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe', 'logs', 'memory'].map(id => menuAction(title(id), () => desk.open(id))),
-        menuSeparator(),
-        menuCommand('Arrange', DeskCommands.arrange, { shortcut: 'mod+alt+a' }),
-        menuSeparator(),
-        ...windowMenuItems(desk.getState(), id => desk.focus(id), title),
-      ] },
-  ], [refresh])
+  const openMemory = useCallback(() => desk.open('memory'), [])
+  const memoryWidget = useMemoryWidget(openMemory, about?.backend ?? null)
+  const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
+
+  const menus = useMemo(() => studioMenus({ desk, title, openPanel, refresh, widgets }), [refresh, widgets])
   // Each kind of work's results not yet seen, on its item.
   const dock = useMemo(() => badged(DOCK, unseen), [unseen])
 
@@ -134,6 +119,7 @@ function Studio() {
       <StudioMenuBar menus={menus} />
       <main className="studio-screen">
         <Desktop
+          widgets={widgets}
           title={title}
           renderWindow={renderWindow}
           info={infoOf}
@@ -154,7 +140,6 @@ function Studio() {
             </div>
           }
         />
-        <MemoryApplet open={() => desk.open('memory')} engine={about?.backend ?? null} />
         <Dock entries={dock} label="Studio dock" />
       </main>
     </div>

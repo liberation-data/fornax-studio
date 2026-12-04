@@ -84,6 +84,6 @@ export const aboutText = (f: AboutFacts): string =>
   aboutSections(f).flatMap(section => section.facts.map(({ name, value }) => `${name}: ${value}`)).join('\n')
 
 /** What is running in a few words, for the window's title: the app and its version, and the engine's when it is known.
- * And that the backend is down: the applet says it, but is under the windows. */
+ * And that the backend is down: the Memory widget says it, but is behind the windows, and not there at all on a small desk. */
 export const shortAbout = (f: AboutFacts | null, problem: string | null = null): string =>
   `${STUDIO_NAME}${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`
