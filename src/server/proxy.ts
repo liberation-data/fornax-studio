@@ -43,13 +43,13 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
  */
 export function refusal(headers: Headers): string | null {
   const host = headers.get('host')?.toLowerCase()
-  if (!host) return 'only Fornax Studio may call this server (no Host)'
+  if (!host) return 'only Fornax4j Studio may call this server (no Host)'
   const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0] ?? ''
-  if (!LOOPBACK.has(name)) return 'only Fornax Studio may call this server (wrong Host)'
+  if (!LOOPBACK.has(name)) return 'only Fornax4j Studio may call this server (wrong Host)'
   const origin = headers.get('origin')
-  if (origin != null && origin.toLowerCase() !== `http://${host}`) return 'only Fornax Studio may call this server (another page\'s Origin)'
+  if (origin != null && origin.toLowerCase() !== `http://${host}`) return 'only Fornax4j Studio may call this server (another page\'s Origin)'
   const site = headers.get('sec-fetch-site')
-  if (site != null && site !== 'same-origin' && site !== 'none') return 'only Fornax Studio may call this server (another page\'s request)'
+  if (site != null && site !== 'same-origin' && site !== 'none') return 'only Fornax4j Studio may call this server (another page\'s request)'
   return null
 }
 

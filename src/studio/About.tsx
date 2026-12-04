@@ -3,7 +3,7 @@
 import { Button, Loading } from '@liberation-data/desk/react'
 import { useEffect, useState } from 'react'
 import { useStudio } from './state'
-import { aboutSections, aboutText, ROCM_GUIDE, UNKNOWN } from './aboutText'
+import { aboutSections, aboutText, ROCM_GUIDE, STUDIO_NAME, UNKNOWN } from './aboutText'
 import type { AboutFacts } from './aboutText'
 
 /**
@@ -47,7 +47,7 @@ export function About() {
         <div className="studio-about-brand">
           {/* eslint-disable-next-line @next/next/no-img-element -- the app's own icon */}
           <img src="/icon.svg" alt="" width={96} height={96} />
-          <h2>Fornax Studio{facts?.studio ? <span> {facts.studio}</span> : null}</h2>
+          <h2>{STUDIO_NAME}{facts?.studio ? <span> {facts.studio}</span> : null}</h2>
           <p>Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.</p>
         </div>
         {!facts && <p className="studio-about-none">What is running is told by the desktop app, and this is a browser.</p>}

@@ -10,25 +10,25 @@ const require = createRequire(import.meta.url)
 const { cleanMenus, accelerator, menuTemplate, appMenu } = require('./app-menu.cjs')
 
 const PAGE = hostMenuModel([
-  { id: 'studio', label: 'Fornax Studio', emphasis: true, items: [menuAction('Models…', () => {}), menuSeparator(), menuAction('Unload Every Model', () => {})] },
+  { id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [menuAction('Models…', () => {}), menuSeparator(), menuAction('Unload Every Model', () => {})] },
   { id: 'window', label: 'Window', items: [menuAction('Chat', () => {}), menuCommand('Arrange', 'desk.window.arrange', { shortcut: 'mod+alt+a' }), menuAction('Image', () => {}, { checked: true, detail: 'Minimized' })] },
 ], [], () => true).model
 
 const commands = [{ label: 'Install fornax command…' }, { label: 'Uninstall fornax command' }]
 const template = (platform, extra = {}) => menuTemplate({
-  platform, name: 'Fornax Studio', menus: cleanMenus(PAGE), choose: () => {}, commands, showLog: () => {}, openLink: () => {}, ...extra,
+  platform, name: 'Fornax4j Studio', menus: cleanMenus(PAGE), choose: () => {}, commands, showLog: () => {}, openLink: () => {}, ...extra,
 })
 const titles = t => t.map(menu => menu.label ?? menu.role)
 const rows = (t, title) => t.find(menu => (menu.label ?? menu.role) === title).submenu.map(i => i.label ?? i.role ?? i.type)
 
 describe('menuTemplate', () => {
   it.each(['linux', 'darwin'])('is one bar on %s: the app\'s and the page\'s menus together', platform => {
-    expect(titles(template(platform))).toEqual(['Fornax Studio', 'Edit', 'View', 'Window', 'help'])
+    expect(titles(template(platform))).toEqual(['Fornax4j Studio', 'Edit', 'View', 'Window', 'help'])
   })
 
   it('has every command on Linux', () => {
     const t = template('linux')
-    expect(rows(t, 'Fornax Studio')).toEqual([
+    expect(rows(t, 'Fornax4j Studio')).toEqual([
       'Models…', 'separator', 'Unload Every Model', 'separator', 'Install fornax command…', 'Uninstall fornax command', 'separator',
       'Show Log File', 'separator', 'quit'])
     expect(rows(t, 'Edit')).toEqual(['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'selectAll'])
@@ -39,30 +39,30 @@ describe('menuTemplate', () => {
 
   it('has every command on macOS, with the system\'s own', () => {
     const t = template('darwin')
-    expect(rows(t, 'Fornax Studio')).toEqual([
+    expect(rows(t, 'Fornax4j Studio')).toEqual([
       'Models…', 'separator', 'Unload Every Model', 'separator', 'Install fornax command…', 'Uninstall fornax command', 'separator',
-      'Show Log File in Finder', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'])
+      'Show Log File in Finder', 'separator', 'Hide Fornax4j Studio', 'hideOthers', 'unhide', 'separator', 'Quit Fornax4j Studio'])
     expect(rows(t, 'Window').slice(-3)).toEqual(['minimize', 'zoom', 'front'])
   })
 
   it('keeps the app\'s own commands when the page has no menus: while it loads, or after it crashed', () => {
     const t = template('linux', { menus: [] })
-    expect(rows(t, 'Fornax Studio')).toEqual(['Install fornax command…', 'Uninstall fornax command', 'separator', 'Show Log File', 'separator', 'quit'])
+    expect(rows(t, 'Fornax4j Studio')).toEqual(['Install fornax command…', 'Uninstall fornax command', 'separator', 'Show Log File', 'separator', 'quit'])
     expect(rows(t, 'Window')).toEqual(['minimize', 'zoom', 'close'])
   })
 
   it('shows no empty group when there is no fornax command to install', () => {
     const t = template('linux', { menus: [], commands: [] })
-    expect(rows(t, 'Fornax Studio')).toEqual(['Show Log File', 'separator', 'quit'])
+    expect(rows(t, 'Fornax4j Studio')).toEqual(['Show Log File', 'separator', 'quit'])
   })
 
   it('runs the app\'s commands, and sends the page\'s back by id', () => {
     const choose = vi.fn(), showLog = vi.fn(), openLink = vi.fn()
     const t = template('linux', { choose, showLog, openLink })
     const item = (title, label) => t.find(m => (m.label ?? m.role) === title).submenu.find(i => i.label === label)
-    item('Fornax Studio', 'Models…').click()
+    item('Fornax4j Studio', 'Models…').click()
     expect(choose).toHaveBeenCalledWith('studio:0:Models…')
-    item('Fornax Studio', 'Show Log File').click()
+    item('Fornax4j Studio', 'Show Log File').click()
     expect(showLog).toHaveBeenCalledOnce()
     item('help', 'Fornax Website').click()
     expect(openLink).toHaveBeenCalledWith('https://fornax4j.org')
@@ -120,7 +120,7 @@ describe('appMenu', () => {
     const ipcMain = new EventEmitter()
     const bars = []
     const Menu = { buildFromTemplate: t => t, setApplicationMenu: m => bars.push(m) }
-    const bar = appMenu({ Menu, ipcMain, fromStudio: e => e.ours, platform: 'linux', name: 'Fornax Studio', commands: () => commands, showLog: () => {}, openLink: () => {} })
+    const bar = appMenu({ Menu, ipcMain, fromStudio: e => e.ours, platform: 'linux', name: 'Fornax4j Studio', commands: () => commands, showLog: () => {}, openLink: () => {} })
     const page = Object.assign(new EventEmitter(), { sent: [], send: (...args) => page.sent.push(args), isDestroyed: () => false })
     bar.watch(page)
     bar.set()
@@ -132,7 +132,7 @@ describe('appMenu', () => {
     publish(PAGE)
     publish(structuredClone(PAGE))
     expect(bars.length).toBe(2)
-    expect(rows(bars[1], 'Fornax Studio')).toContain('Models…')
+    expect(rows(bars[1], 'Fornax4j Studio')).toContain('Models…')
     bars[1][0].submenu[0].click()
     expect(page.sent).toEqual([['studio:menu-chosen', 'studio:0:Models…']])
     page.isDestroyed = () => true
@@ -163,9 +163,9 @@ describe('appMenu', () => {
     const { bars, page, publish } = start()
     publish(PAGE)
     go(page)
-    expect(rows(bars.at(-1), 'Fornax Studio')).not.toContain('Models…')
+    expect(rows(bars.at(-1), 'Fornax4j Studio')).not.toContain('Models…')
     publish(PAGE)
-    expect(rows(bars.at(-1), 'Fornax Studio')).toContain('Models…')
+    expect(rows(bars.at(-1), 'Fornax4j Studio')).toContain('Models…')
   })
 
   it('keeps them through a frame\'s or an in-page navigation', () => {
@@ -208,5 +208,19 @@ describe('the packaged app', () => {
     const at = file => fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')
     expect(at('src/studio/About.tsx')).toContain('src="/icon.svg"')
     expect(at('public/icon.svg')).toBe(at('build/icon.svg'))
+  })
+  it('shows people "Fornax4j Studio", and keeps the internal names that place installs and settings', () => {
+    const at = file => fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')
+    const pkg = JSON.parse(at('package.json'))
+    expect([pkg.name, pkg.productName, pkg.build.productName, pkg.build.appId])
+      .toEqual(['fornax-studio', 'Fornax Studio', 'Fornax Studio', 'org.liberationdata.fornax.studio'])
+    expect(at('main.cjs')).toContain("app.setName('Fornax Studio');")
+    expect(pkg.build.linux.desktop.entry.Name).toBe('Fornax4j Studio')
+    expect(pkg.build.mac.extendInfo.CFBundleDisplayName).toBe('Fornax4j Studio')
+    expect(at('main.cjs')).toContain("const DISPLAY_NAME = 'Fornax4j Studio';")
+    expect(at('src/studio/aboutText.ts')).toContain("export const STUDIO_NAME = 'Fornax4j Studio'")
+    // Electron names the window, and labels Hide and Quit, with app.name unless told otherwise.
+    expect(at('main.cjs')).toMatch(/new BrowserWindow\(\{[^}]*title: DISPLAY_NAME/)
+    expect(at('main.cjs')).toContain('name: DISPLAY_NAME')
   })
 })

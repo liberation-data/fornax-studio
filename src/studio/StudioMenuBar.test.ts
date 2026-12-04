@@ -5,7 +5,7 @@ import { createDesk } from '@liberation-data/desk'
 import { DeskProvider, menuAction } from '@liberation-data/desk/react'
 import { StudioMenuBar, menuHost } from './StudioMenuBar'
 
-const menus = [{ id: 'studio', label: 'Fornax Studio', emphasis: true, items: [menuAction('Models…', () => {})] }]
+const menus = [{ id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [menuAction('Models…', () => {})] }]
 const draw = () =>
   renderToStaticMarkup(createElement(DeskProvider, {
     desk: createDesk(),
@@ -25,13 +25,13 @@ describe('StudioMenuBar', () => {
     vi.stubGlobal('window', {})
     expect(menuHost()).toBeUndefined()
     const html = draw()
-    expect(html).toContain('Fornax Studio')
+    expect(html).toContain('Fornax4j Studio')
     expect(html).not.toContain('Nothing loaded')
     expect(html).toContain('studio-mark')
   })
 
   it('draws one in a desktop app whose preload lends no menu bar', () => {
     vi.stubGlobal('window', { studioNative: { platform: 'linux' } })
-    expect(draw()).toContain('Fornax Studio')
+    expect(draw()).toContain('Fornax4j Studio')
   })
 })

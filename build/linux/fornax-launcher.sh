@@ -16,12 +16,12 @@ lib=$res/server/fornax-cli/lib
 
 if [ -e "$out" ] || [ -L "$out" ]; then
   if [ -L "$out" ] || ! head -n 5 "$out" | grep -q '^# fornax-studio-launcher'; then
-    echo "Fornax Studio: $out is a fornax command that isn't Fornax Studio's; left as it is" >&2
+    echo "Fornax4j Studio: $out is a fornax command that isn't Fornax4j Studio's; left as it is" >&2
     exit 0
   fi
 fi
 for p in @FORNAX_JAVA@ @FORNAX_CLI_LIB@ @FORNAX_LIBRARY_PATH@; do
-  grep -qF "'$p'" "$template" || { echo "Fornax Studio: the fornax launcher has no '$p'; $out not written" >&2; exit 0; }
+  grep -qF "'$p'" "$template" || { echo "Fornax4j Studio: the fornax launcher has no '$p'; $out not written" >&2; exit 0; }
 done
 
 # A path as the replacement in sed's s|...|...|: a ' becomes '\'' (it goes inside single quotes), and \ & | are escaped.
@@ -45,6 +45,6 @@ if render > "$tmp" && chmod 755 "$tmp" && mv -f "$tmp" "$out"; then
   :
 else
   rm -f "$tmp"
-  echo "Fornax Studio: could not write $out" >&2
+  echo "Fornax4j Studio: could not write $out" >&2
 fi
 exit 0

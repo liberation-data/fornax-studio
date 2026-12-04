@@ -91,8 +91,9 @@ function menuTemplate({ platform, name, menus, choose, commands, showLog, openLi
         items(primary),
         commands,
         [{ label: isMac ? 'Show Log File in Finder' : 'Show Log File', click: showLog }],
-        isMac ? [{ role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }] : [],
-        [{ role: 'quit' }],
+        // Labelled here, as Electron would label them with app.name, the internal name, not the one people read.
+        isMac ? [{ role: 'hide', label: `Hide ${name}` }, { role: 'hideOthers' }, { role: 'unhide' }] : [],
+        [isMac ? { role: 'quit', label: `Quit ${name}` } : { role: 'quit' }],
       ]),
     },
     {

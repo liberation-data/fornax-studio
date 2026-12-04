@@ -19,7 +19,7 @@ import { Memory, MemoryApplet } from './Memory'
 import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
-import { shortAbout } from './aboutText'
+import { shortAbout, STUDIO_NAME } from './aboutText'
 import { roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
 import { readTheme } from './theme'
@@ -55,7 +55,7 @@ function infoOf(id: string): ReactNode {
   if (id === 'image') return 'stable-diffusion.cpp through Fornax’s DiffusionModel: FLUX.2 [klein] and Qwen-Image. Each step is reported as it finishes.'
   if (id === 'song') return 'ACE-Step 1.5 through Fornax’s AceStepModel, or YuE2 through its Yue2Model: a style and lyrics in, a 48 kHz stereo song out. YuE2’s weights are CC BY-NC 4.0: no commercial use.'
   if (id === 'video') return 'LTX-2.5 through Fornax’s DiffusionModel.generateVideo, with the two-stage recipe: a draft, the x2 latent upscaler, then a refine. Picture and sound are made together; ffmpeg makes the .mp4.'
-  if (id === 'logs') return 'What Fornax Studio, its backend and its server say, as they say it, and the log file’s earlier lines. Tokens are taken out before a line is kept.'
+  if (id === 'logs') return 'What Fornax4j Studio, its backend and its server say, as they say it, and the log file’s earlier lines. Tokens are taken out before a line is kept.'
   if (id === 'inspect') return 'A vision language model through Fornax’s LlamaModel, with its mmproj, on llama.cpp’s mtmd: Qwen3-VL, PaddleOCR-VL, MedGemma or OCRia-1. An image and a prompt in; an answer out, streamed, as text or as JSON held to a schema with LlamaModel.chatJson.'
   if (id === 'transcribe') return 'Speech to text through Fornax’s transcription engines: Whisper (large-v3-turbo by default, or base.en) through whisper.cpp, with each word’s times, or Qwen3-ASR through llama.cpp’s mtmd, faster but the text alone, as fornax transcribe offers them. Any audio the page can decode is sent as a 16 kHz WAV, but for a WAV too long for that, sent as it is if it fits.'
   return null
@@ -107,8 +107,8 @@ function Studio() {
   useCommand(OPEN_SETTINGS, () => openPanel('settings'), { at: 'app' })
 
   const menus = useMemo(() => [
-    { id: 'studio', label: 'Fornax Studio', emphasis: true, items: [
-        menuAction('About Fornax Studio', () => openPanel('about')),
+    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: [
+        menuAction(`About ${STUDIO_NAME}`, () => openPanel('about')),
         menuSeparator(),
         menuAction('Models…', () => desk.open('models')),
         menuAction('Memory…', () => desk.open('memory')),
@@ -140,7 +140,7 @@ function Studio() {
           limits={id => LIMITS[id] ?? null}
           empty={
             <div className="studio-hint studio-welcome">
-              <h2>Fornax Studio</h2>
+              <h2>{STUDIO_NAME}</h2>
               <p>Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.</p>
               <div className="studio-hint-actions">
                 <Button onClick={() => desk.open('models')}>Models</Button>

@@ -29,6 +29,9 @@ export interface AboutFacts {
   readonly outputs: string | null
 }
 
+/** The app's name, as people read it. The internal one, "Fornax Studio", stays (main.cjs, package.json): it names the
+ * install and settings folders, so they don't move. */
+export const STUDIO_NAME = 'Fornax4j Studio'
 export const UNKNOWN = 'unknown'
 const or = (value: string | null | undefined) => value ?? UNKNOWN
 /** Fornax's engines, whose versions are unknown until the backend says them. */
@@ -60,7 +63,7 @@ export function aboutSections(f: AboutFacts): readonly Section[] {
       fact('Native libraries', or(f.libraries)),
     ] },
     { title: 'Components', facts: [
-      fact('Fornax Studio', `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
+      fact(STUDIO_NAME, `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
       fact('Fornax engine', f.fornaxCommit ? `${or(f.fornax)} (${f.fornaxCommit})` : `${or(f.fornax)}, commit ${UNKNOWN}`),
       ...engines.map(e => fact(e.name, or(e.version))),
       fact('Java', or(f.java)),
@@ -83,4 +86,4 @@ export const aboutText = (f: AboutFacts): string =>
 /** What is running in a few words, for the window's title: the app and its version, and the engine's when it is known.
  * And that the backend is down: the applet says it, but is under the windows. */
 export const shortAbout = (f: AboutFacts | null, problem: string | null = null): string =>
-  `Fornax Studio${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`
+  `${STUDIO_NAME}${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`
