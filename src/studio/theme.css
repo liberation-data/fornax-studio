@@ -1,8 +1,8 @@
 /*
  * Fornax's colours: fired clay, ember and soot, in place of the desk's own; and, when the page's `data-palette` says so,
  * a neutral set of greys. Light and dark follow the system, as the desk's do, or the page's `data-theme` when it is set
- * (theme.ts sets both). The selectors are the desk's, so this sheet, loaded after it, wins without raising anything's
- * specificity; the neutral ones add their attribute to them. theme.test.ts holds every set to its contrast.
+ * (Desk's Appearance sets data-theme, theme.ts data-palette). The selectors are the desk's, so this sheet, loaded after it,
+ * wins without raising anything's specificity; the neutral ones add their attribute to them. theme.test.ts holds every set to its contrast.
  */
 :root {
   color-scheme: light;

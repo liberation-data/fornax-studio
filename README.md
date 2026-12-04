@@ -66,10 +66,11 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (always the right-most menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
-- **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): the theme. Light, dark or the system's, in Fornax's colours or neutral
-  ones; it applies at once and is kept.
-- **About** (Fornax4j Studio menu, and the dock): what is running (the app, the engine, the GPU, Java, the model folder, the logs), and a
-  button that copies it as text for a bug report, the home folder shortened. What can't be read says unknown.
+- **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
+  ones; it applies at once and is kept. Desk's standard Settings window.
+- **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
+  engine, the GPU, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
+  and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
 - **Logs** (Window menu): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
   backend fails to start, this window opens with the reason.

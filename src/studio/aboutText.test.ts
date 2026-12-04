@@ -1,5 +1,6 @@
+import { aboutText } from '@liberation-data/desk/react'
 import { describe, expect, it } from 'vitest'
-import { aboutSections, aboutText, shortAbout } from './aboutText'
+import { aboutSections, ROCM_GUIDE, revealsHome, shortAbout } from './aboutText'
 import type { AboutFacts } from './aboutText'
 
 const NONE: AboutFacts = {
@@ -33,15 +34,30 @@ describe('about', () => {
     expect(row({ ...SOME, stubs: ['chat', 'song'] }, 'GPU engine')).toBe('Vulkan, stubs: chat, song')
     expect(row({ ...NONE, answering: false }, 'GPU engine')).toBe('not answering')
   })
-  it('is all of it, a line each, as text', () => {
-    expect(aboutText(SOME).split('\n')).toEqual(aboutRows(SOME).map(([n, v]) => `${n}: ${v}`))
+  it('is all of it, a line each, as Desk\'s About copies it', () => {
+    const copied = aboutText({ name: 'Fornax4j Studio', version: '0.2.1' }, aboutSections(SOME)).split('\n').filter(line => line.includes(': '))
+    expect(copied).toEqual(aboutRows(SOME).map(([n, v]) => `${n}: ${v}`))
   })
-  it('says ROCm is there only on Vulkan, and not in the copied text', () => {
+  it('says ROCm is there only on Vulkan, with the guide, and not in the copied text', () => {
     expect(note(SOME)).toBeUndefined()
     expect(note({ ...SOME, rocm: true })).toContain('ROCm is installed too')
+    expect(note({ ...SOME, rocm: true })).toContain(ROCM_GUIDE)
     expect(note({ ...SOME, rocm: true, backend: 'HIP (ROCm)' })).toBeUndefined()
     expect(note({ ...SOME, rocm: true, answering: false })).toBeUndefined()
-    expect(aboutText({ ...SOME, rocm: true })).not.toContain('ROCm')
+    expect(aboutText({ name: 'Fornax4j Studio' }, aboutSections({ ...SOME, rocm: true }))).not.toContain('ROCm')
+  })
+  it('shows a path that still says whose home it is, and leaves it out of the copied text', () => {
+    for (const path of ['/home/me/hub', '/var/home/me/out', '/Users/me/Library/Logs/x.log']) expect(revealsHome(path), path).toBe(true)
+    for (const path of ['~/hub', '/tmp/log', '/opt/fornax/lib', '/data/hub', 'unknown']) expect(revealsHome(path), path).toBe(false)
+    const elsewhere = { ...SOME, models: '/home/someone/hub', outputs: '/Users/me/out', libraries: '/opt/fornax/lib' }
+    expect(row(elsewhere, 'Models')).toMatch(/^\/home\/someone\/hub/)
+    const copied = aboutText({ name: 'Fornax4j Studio' }, aboutSections(elsewhere))
+    expect(copied).not.toContain('someone')
+    expect(copied).not.toContain('/Users/me')
+    expect(copied).toContain('Native libraries: /opt/fornax/lib')
+    expect(copied).toContain('Logs: /tmp/log')
+    // Shortened by about.cjs, a path in this home is copied as it is.
+    expect(aboutText({ name: 'Fornax4j Studio' }, aboutSections(SOME))).toContain('Models: ~/hub')
   })
   it('has a short form for the title', () => {
     expect(shortAbout(null)).toBe('Fornax4j Studio')

@@ -257,7 +257,7 @@ describe('the packaged app', () => {
   })
   it('has the icon About shows, the app\'s own, among the files the page\'s server serves', () => {
     const at = file => fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')
-    expect(at('src/studio/About.tsx')).toContain('src="/icon.svg"')
+    expect(at('src/studio/App.tsx')).toContain('src="/icon.svg"')
     expect(at('public/icon.svg')).toBe(at('build/icon.svg'))
   })
   it('shows people "Fornax4j Studio", and keeps the internal names that place installs and settings', () => {

@@ -1,3 +1,4 @@
+import type { AboutFact, AboutSection } from '@liberation-data/desk/react'
 import { bytes } from './format'
 import { pool } from './pool'
 
@@ -37,30 +38,29 @@ const or = (value: string | null | undefined) => value ?? UNKNOWN
 /** Fornax's engines, whose versions are unknown until the backend says them. */
 const ENGINES = ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp']
 
-export interface Fact {
-  readonly name: string
-  readonly value: string
-  /** What the person might want to know of it. Not in the copied text. */
-  readonly note?: string
-}
-export interface Section {
-  readonly title: string | null
-  readonly facts: readonly Fact[]
-}
-
 export const ROCM_GUIDE = 'https://fornax4j.org/docs/platforms/#linux-amd-with-rocm'
-const fact = (name: string, value: string, note?: string): Fact => ({ name, value, ...(note ? { note } : {}) })
+const fact = (name: string, value: string, note?: string): AboutFact => ({ name, value, ...(note ? { note } : {}) })
 
-/** The About window's facts. Every one is always there, so a bug report shows what could not be read. */
-export function aboutSections(f: AboutFacts): readonly Section[] {
+/**
+ * Whether a path still says whose machine this is. about.cjs shortens the home folder to ~, so one that says /home/me
+ * (or /Users/me, /var/home/me) is some other home, or one it could not see as this one's: shown, but not copied.
+ */
+export const revealsHome = (path: string): boolean => /(^|\/)(home|Users)\/[^/]/.test(path)
+const pathFact = (name: string, value: string, note?: string): AboutFact => ({ ...fact(name, value, note), ...(revealsHome(value) ? { copy: false } : {}) })
+
+/**
+ * What is running, as Desk's About shows it, and its Copy copies, for a bug report. Every fact is always there, so a
+ * report shows what could not be read. Notes are shown and never copied.
+ */
+export function aboutSections(f: AboutFacts): readonly AboutSection[] {
   const engines = f.engines.length ? f.engines : ENGINES.map(name => ({ name, version: null }))
   const onVulkan = f.answering && f.backend === 'Vulkan'
   return [
-    { title: null, facts: [
+    { facts: [
       fact('GPU engine', f.answering ? `${or(f.backend)}${f.stubs.length ? `, stubs: ${f.stubs.join(', ')}` : ''}` : 'not answering',
-        onVulkan && f.rocm ? 'ROCm is installed too. It is faster for long video, with engines built for it.' : undefined),
+        onVulkan && f.rocm ? `ROCm is installed too. It is faster for long video, with engines built for it. See ${ROCM_GUIDE}` : undefined),
       fact('GPU', `${or(f.gpu)}, driver ${or(f.gpuDriver)}`),
-      fact('Native libraries', or(f.libraries)),
+      pathFact('Native libraries', or(f.libraries)),
     ] },
     { title: 'Components', facts: [
       fact(STUDIO_NAME, `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
@@ -72,16 +72,12 @@ export function aboutSections(f: AboutFacts): readonly Section[] {
     { title: 'This machine', facts: [
       fact('System', or(f.system)),
       fact('Display GPU', `${or(f.displayGpu)}, driver ${or(f.displayGpuDriver)}`),
-      fact('Models', `${or(f.models)} (${f.modelsBytes == null ? `size ${UNKNOWN}` : bytes(f.modelsBytes)})`, 'The Hugging Face cache, which other programs share'),
-      fact('Outputs', or(f.outputs)),
-      fact('Logs', or(f.logs)),
+      pathFact('Models', `${or(f.models)} (${f.modelsBytes == null ? `size ${UNKNOWN}` : bytes(f.modelsBytes)})`, 'The Hugging Face cache, which other programs share'),
+      pathFact('Outputs', or(f.outputs)),
+      pathFact('Logs', or(f.logs)),
     ] },
   ]
 }
-
-/** All of it as text, for a bug report. */
-export const aboutText = (f: AboutFacts): string =>
-  aboutSections(f).flatMap(section => section.facts.map(({ name, value }) => `${name}: ${value}`)).join('\n')
 
 /** What is running in a few words, for the window's title: the app and its version, and the engine's when it is known.
  * And that the backend is down: the Memory widget says it, but is behind the windows, and not there at all on a small desk. */

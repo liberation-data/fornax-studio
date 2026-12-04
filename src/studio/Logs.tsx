@@ -25,7 +25,7 @@ const ALL: Filter = { search: '', level: 'all', source: 'all' }
 /** The Logs window: the app's log, live. */
 export function Logs() {
   const native = typeof window === 'undefined' ? undefined : window.studioNative?.logs
-  if (!native) return <p className="studio-about">The log is the desktop app&apos;s, and this is a browser: a server run from a terminal says it there.</p>
+  if (!native) return <p className="studio-browser-note">The log is the desktop app&apos;s, and this is a browser: a server run from a terminal says it there.</p>
   return <LogView native={native} />
 }
 
