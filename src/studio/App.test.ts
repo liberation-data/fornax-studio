@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
-import { AboutContent, DeskProvider } from '@liberation-data/desk/react'
+import { AboutContent, DeskProvider, SettingsContent } from '@liberation-data/desk/react'
 import { createDesk } from '@liberation-data/desk'
 import { App, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
@@ -50,6 +50,13 @@ it('says nothing of a browser in the desktop app, and reads what is running inst
   expect(html).not.toContain('this is a browser')
   expect(html).not.toContain('desk-about-note')
   expect(html).toContain('Reading what is running')
+})
+
+it('shows Settings\' Appearance: Desk\'s colour scheme, then Studio\'s Palette', () => {
+  const html = renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(false), children: createElement(SettingsContent) }))
+  const legends = [...html.matchAll(/<legend[^>]*>([^<]*)</g)].map(m => m[1])
+  expect(legends).toEqual(['Colour scheme', 'Palette'])
+  for (const value of ['system', 'light', 'dark', 'fornax', 'neutral']) expect(html).toContain(`value="${value}"`)
 })
 
 it('opens at start what ?open= names, Desk\'s panels as its dock opens them, and nothing it does not know', () => {
