@@ -10,6 +10,6 @@ it('has every kind of work in the dock, then Memory and About, and offers the wo
   const html = renderToStaticMarkup(createElement(App))
   const work = ['Models', 'Chat', 'Image', 'Song', 'Video', 'Inspect', 'Transcribe']
   const dock = [...html.matchAll(/<button[^>]*class="desk-dock-item"[^>]*>/g)].map(([b]) => /aria-label="([^"]*)"/.exec(b)?.[1])
-  expect(dock).toEqual([...work, 'Memory', 'About'])
+  expect(dock).toEqual([...work, 'Memory', 'Settings', 'About'])
   for (const name of work) expect(html).toMatch(new RegExp(`<button[^>]*class="desk-button[^>]*>${name}<`))
 })

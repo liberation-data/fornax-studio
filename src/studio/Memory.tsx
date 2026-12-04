@@ -65,8 +65,8 @@ export function useMemoryWidget(open: () => void, engine: string | null): Widget
   const shown = Boolean(status || problem)
   const down = Boolean(problem)
   return useMemo(() => (!shown ? null : {
-    id: 'memory',
-    label: 'Memory',
+    id: 'status',
+    label: 'Status',
     content: <span className="studio-widget-lines"><WidgetText engine={engine} /></span>,
     onSelect: open,
     ...(down ? { announce: 'Fornax backend not answering' } : {}),

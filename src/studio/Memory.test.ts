@@ -63,7 +63,7 @@ describe('the Memory widget', () => {
     given({ status: status(model('one')) })
     const open = vi.fn()
     const memory = widgetOf(open)!
-    expect(memory).toMatchObject({ id: 'memory', label: 'Memory', onSelect: open })
+    expect(memory).toMatchObject({ id: 'status', label: 'Status', onSelect: open })
     expect(memory.announce).toBeUndefined()
     const html = renderToStaticMarkup(createElement(() => memory.content))
     expect(html).toContain('studio-widget-lines')

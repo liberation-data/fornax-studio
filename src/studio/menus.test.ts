@@ -4,8 +4,8 @@ import { hostMenuModel, isWidgetInFront } from '@liberation-data/desk/react'
 import type { Menu, MenuItem, Widget } from '@liberation-data/desk/react'
 import { HELP_LINKS, helpMenu, studioMenus, withHelp } from './menus'
 
-const memory: Widget = { id: 'memory', label: 'Memory', content: null, onSelect: () => {} }
-const menus = (widgets: readonly Widget[] = [memory]) =>
+const status: Widget = { id: 'status', label: 'Status', content: null, onSelect: () => {} }
+const menus = (widgets: readonly Widget[] = [status]) =>
   studioMenus({ desk: createDesk(), title: id => id, openPanel: () => {}, refresh: () => {}, widgets })
 const items = (menu: Menu): readonly MenuItem[] => (typeof menu.items === 'function' ? menu.items() : menu.items)
 const windowMenu = (widgets?: readonly Widget[]) => items(menus(widgets).find(m => m.id === 'window')!)
@@ -33,36 +33,36 @@ describe('the Window menu\'s widgets', () => {
     const at = list.findIndex(i => i.type === 'header' && i.label === 'Widgets in front')
     expect(at).toBeGreaterThan(0)
     expect(list[at - 1]?.type).toBe('separator')
-    expect(list.slice(at + 1).map(i => ('label' in i ? i.label : i.type))).toEqual(['Memory'])
-    expect(checked(tick(list.slice(at), 'Memory'))).toBe(false)
+    expect(list.slice(at + 1).map(i => ('label' in i ? i.label : i.type))).toEqual(['Status'])
+    expect(checked(tick(list.slice(at), 'Status'))).toBe(false)
   })
 
   it('ticks a widget when it is chosen, keeping it in front, and unticks it when chosen again', () => {
-    const memoryItem = () => tick(windowMenu().slice(windowMenu().findIndex(i => i.type === 'header')), 'Memory')
-    memoryItem().onSelect()
-    expect(isWidgetInFront('memory')).toBe(true)
-    expect(checked(memoryItem())).toBe(true)
-    memoryItem().onSelect()
-    expect(isWidgetInFront('memory')).toBe(false)
-    expect(checked(memoryItem())).toBe(false)
+    const statusItem = () => tick(windowMenu().slice(windowMenu().findIndex(i => i.type === 'header')), 'Status')
+    statusItem().onSelect()
+    expect(isWidgetInFront('status')).toBe(true)
+    expect(checked(statusItem())).toBe(true)
+    statusItem().onSelect()
+    expect(isWidgetInFront('status')).toBe(false)
+    expect(checked(statusItem())).toBe(false)
   })
 
   it('keeps the choice in the browser\'s storage, so it is still ticked after a reload', () => {
-    tick(windowMenu().slice(windowMenu().findIndex(i => i.type === 'header')), 'Memory').onSelect()
-    expect(storage.get('desk.widgets.memory')).toBe('front')
+    tick(windowMenu().slice(windowMenu().findIndex(i => i.type === 'header')), 'Status').onSelect()
+    expect(storage.get('desk.widgets.status')).toBe('front')
     // A fresh page reads the same storage.
     const again = windowMenu()
-    expect(checked(tick(again.slice(again.findIndex(i => i.type === 'header')), 'Memory'))).toBe(true)
-    storage.delete('desk.widgets.memory')
+    expect(checked(tick(again.slice(again.findIndex(i => i.type === 'header')), 'Status'))).toBe(true)
+    storage.delete('desk.widgets.status')
     const cleared = windowMenu()
-    expect(checked(tick(cleared.slice(cleared.findIndex(i => i.type === 'header')), 'Memory'))).toBe(false)
+    expect(checked(tick(cleared.slice(cleared.findIndex(i => i.type === 'header')), 'Status'))).toBe(false)
   })
 
   it('crosses to the desktop app\'s menu bar as a checkbox, ticked as the page has it', () => {
-    storage.set('desk.widgets.memory', 'front')
+    storage.set('desk.widgets.status', 'front')
     const published = hostMenuModel(menus(), [], () => true).model
     const window = published.find(m => m.id === 'window')!
-    expect(window.items.find(i => i.type === 'item' && i.label === 'Memory' && i.checked !== undefined)).toMatchObject({ checked: true })
+    expect(window.items.find(i => i.type === 'item' && i.label === 'Status' && i.checked !== undefined)).toMatchObject({ checked: true })
   })
 
   it('has no widget section while there is no widget', () => {
