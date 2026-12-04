@@ -48,7 +48,7 @@ async function waitForServer(url, { timeoutMs = 30000, intervalMs = 250, stopped
 function backendCommand({ env = process.env, roots, port, parentPid, secret, exists = fs.existsSync }) {
   const jar = env.FORNAX_STUDIO_JAR || roots.map(root => path.join(root, 'server', 'fornax-studio-server.jar')).find(p => exists(p));
   if (!jar) {
-    throw new Error('Fornax Studio\'s server is not built. Run `npm run server:build` (it builds fornax-studio-server in the Fornax checkout at FORNAX_HOME), or set FORNAX_STUDIO_JAR.');
+    throw new Error('Fornax4j Studio\'s server is not built. Run `npm run server:build` (it builds fornax-studio-server in the Fornax checkout at FORNAX_HOME), or set FORNAX_STUDIO_JAR.');
   }
   // a full path: Fornax (0.3.2 on) loads native libraries from nothing else
   const libraries = (env.FORNAX_LIBRARY_PATH || path.join(path.dirname(jar), 'native')).split(path.delimiter).filter(Boolean).map(p => path.resolve(p)).join(path.delimiter);

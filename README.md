@@ -1,18 +1,18 @@
-# Fornax Studio
+# Fornax4j Studio
 
 Try models with Fornax: chat with a GGUF model and watch the tokens per second,
 watch it call tools, make an image, a song or a video clip, ask a vision model about a picture, transcribe a recording,
 and see what is loaded and how much memory it holds. Fornax
-runs the engines (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whisper.cpp) inside one JVM, through Java's FFM API; Fornax Studio is the
+runs the engines (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whisper.cpp) inside one JVM, through Java's FFM API; Fornax4j Studio is the
 desktop app around it, the sibling of [Drivine Studio](https://github.com/liberation-data/drivine-studio) and built the
 same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@liberation-data/desk).
 
-> **Kiln Studio is now Fornax Studio.** It's the same app under a new name, so it installs alongside Kiln Studio rather
-> than upgrading it. Uninstall Kiln Studio, then install Fornax Studio. Your settings (`~/.config/Kiln Studio`) and
-> outputs (`~/.kiln-studio`) carry over: Fornax Studio keeps using them until it has its own. The command it installs is
+> **Kiln Studio is now Fornax4j Studio.** It's the same app under a new name, so it installs alongside Kiln Studio rather
+> than upgrading it. Uninstall Kiln Studio, then install Fornax4j Studio. Your settings (`~/.config/Kiln Studio`) and
+> outputs (`~/.kiln-studio`) carry over: Fornax4j Studio keeps using them until it has its own. The command it installs is
 > now `fornax`, not `kiln`.
 
-![Fornax Studio's Chat window: Qwen3 0.6B answering, at 190 tokens a second](docs/screenshots/chat-light.png)
+![Fornax4j Studio's Chat window: Qwen3 0.6B answering, at 190 tokens a second](docs/screenshots/chat-light.png)
 
 ## Windows
 
@@ -62,9 +62,9 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 - **Memory**: the models loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's own memory
   use. Unload one, or all that aren't in use. A small panel in the desk's top right corner, under the windows, says the same
   in brief, with the GPU engine, and opens this window. The app's title bar also says when the backend isn't answering.
-- **Settings** (Fornax Studio menu, Ctrl+, or ⌘,): the theme. Light, dark or the system's, in Fornax's colours or neutral
+- **Settings** (Fornax4j Studio menu, Ctrl+, or ⌘,): the theme. Light, dark or the system's, in Fornax's colours or neutral
   ones; it applies at once and is kept.
-- **About** (Fornax Studio menu, and the dock): what is running (the app, the engine, the GPU, Java, the model folder, the logs), and a
+- **About** (Fornax4j Studio menu, and the dock): what is running (the app, the engine, the GPU, Java, the model folder, the logs), and a
   button that copies it as text for a bug report, the home folder shortened. What can't be read says unknown.
 - **Logs** (Window menu): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
@@ -76,7 +76,7 @@ Closing the window lets its results go, and the count with them.
 
 ## The fornax command
 
-Fornax has one download, and this is it: **Install fornax command…** (in the Fornax Studio menu) puts Fornax's
+Fornax has one download, and this is it: **Install fornax command…** (in the Fornax4j Studio menu) puts Fornax's
 command-line tool, `fornax` (`fornax pull`, `list`, `chat`, `test`, `info`), on your `PATH`, as VS Code does for `code`.
 It writes fornax-cli's launcher, filled in with the app's own Java, the fornax command's jars and the app's native
 libraries, so nothing else needs installing:
@@ -88,8 +88,8 @@ libraries, so nothing else needs installing:
   from Downloads in, since the launcher points into the app.
 - Windows: not yet (there is no Windows build).
 
-A `fornax` that Fornax Studio didn't write is replaced only when you say so, and **Uninstall fornax command** removes only
-Fornax Studio's own (it marks it with a `# fornax-studio-launcher` line). Install it again after moving the app. Then try
+A `fornax` that Fornax4j Studio didn't write is replaced only when you say so, and **Uninstall fornax command** removes only
+Fornax4j Studio's own (it marks it with a `# fornax-studio-launcher` line). Install it again after moving the app. Then try
 `fornax list`. The item is disabled when the app was built from a Fornax without fornax-cli.
 
 ## How it fits together

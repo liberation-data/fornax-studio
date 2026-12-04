@@ -190,7 +190,7 @@ jobs:
             exit 1
           fi
           {
-            echo "### Fornax Studio, Linux x64"
+            echo "### Fornax4j Studio, Linux x64"
             echo
             echo "- the app starts, and starts Fornax's backend on its own Java (stubbed, --no-sandbox, under xvfb)"
             echo

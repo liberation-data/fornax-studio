@@ -32,7 +32,7 @@ function tokenStore({ dir, safeStorage }) {
         fs.rmSync(file, { force: true });
         return false;
       }
-      if (!usable()) throw new Error('This system has no keychain to keep the token in. Set HF_TOKEN before starting Fornax Studio instead.');
+      if (!usable()) throw new Error('This system has no keychain to keep the token in. Set HF_TOKEN before starting Fornax4j Studio instead.');
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(file, safeStorage.encryptString(t), { mode: 0o600 });
       return true;

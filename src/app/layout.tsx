@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Not metadata's title, which Next puts back after the desk has set its own. */}
-        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};document.title="Fornax Studio"` }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};document.title="Fornax4j Studio"` }} />
       </head>
       <body>{children}</body>
     </html>

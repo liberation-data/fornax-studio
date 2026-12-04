@@ -60,7 +60,7 @@ export function aboutSections(f: AboutFacts): readonly Section[] {
       fact('Native libraries', or(f.libraries)),
     ] },
     { title: 'Components', facts: [
-      fact('Fornax Studio', `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
+      fact('Fornax4j Studio', `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
       fact('Fornax engine', f.fornaxCommit ? `${or(f.fornax)} (${f.fornaxCommit})` : `${or(f.fornax)}, commit ${UNKNOWN}`),
       ...engines.map(e => fact(e.name, or(e.version))),
       fact('Java', or(f.java)),
@@ -83,4 +83,4 @@ export const aboutText = (f: AboutFacts): string =>
 /** What is running in a few words, for the window's title: the app and its version, and the engine's when it is known.
  * And that the backend is down: the applet says it, but is under the windows. */
 export const shortAbout = (f: AboutFacts | null, problem: string | null = null): string =>
-  `Fornax Studio${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`
+  `Fornax4j Studio${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`

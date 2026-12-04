@@ -43,7 +43,10 @@ log('App path:', app.getAppPath());
 log('ELECTRON_DEV:', process.env.ELECTRON_DEV);
 log('Log file:', logPath);
 
+// The internal name stays "Fornax Studio" (it names the settings folder, as productName in package.json names the install
+// folder and the app bundle), so installs and settings don't move; the name people read is "Fornax4j Studio".
 app.setName('Fornax Studio');
+const DISPLAY_NAME = 'Fornax4j Studio';
 // Settings from before the rename live under Kiln Studio's name; keep using them until Fornax Studio has its own. Electron
 // creates its own folder before this runs (for Crashpad), so a profile is told by its Local State file, not by the folder.
 const hasProfile = dir => fs.existsSync(path.join(dir, 'Local State'));
@@ -225,7 +228,7 @@ function appRoots() {
 function cliItems() {
   const cli = fornaxCommand.bundledCli({ roots: appRoots() });
   if (fornaxCommand.installTargets({ platform: process.platform, home: os.homedir() }).length === 0) return [];
-  const missing = 'This build of Fornax Studio has no fornax command: it was built from a Fornax without fornax-cli.';
+  const missing = 'This build of Fornax4j Studio has no fornax command: it was built from a Fornax without fornax-cli.';
   return [
     {
       label: cli ? 'Install fornax command…' : 'Install fornax command… (not in this build)',
@@ -241,7 +244,7 @@ function cliItems() {
 
 function commandError(what, error) {
   logError(`[Electron] Could not ${what} the fornax command:`, error);
-  dialog.showMessageBox({ type: 'error', message: `Fornax Studio could not ${what} the fornax command`, detail: error.message });
+  dialog.showMessageBox({ type: 'error', message: `Fornax4j Studio could not ${what} the fornax command`, detail: error.message });
 }
 
 /** Runs the sh command as an administrator, after macOS asks for the password. Resolves false when cancelled. */
@@ -278,7 +281,7 @@ async function installFornax(cli) {
   if (fornaxCommand.launcherState(file) === 'other') {
     const { response } = await dialog.showMessageBox({
       type: 'warning', message: `There is already a fornax command at ${tilde(file)}`,
-      detail: 'Fornax Studio didn\'t install it. Replace it with Fornax Studio\'s?',
+      detail: 'Fornax4j Studio didn\'t install it. Replace it with Fornax4j Studio\'s?',
       buttons: ['Replace', 'Cancel'], defaultId: 1, cancelId: 1,
     });
     if (response !== 0) return;
@@ -300,7 +303,7 @@ async function installFornax(cli) {
   const pathNote = onPath ? '' : `\n\n${tilde(target.dir)} isn't on your PATH yet. Add this line to your shell's profile (~/.bashrc, ~/.zshrc), then open a new terminal:\n\n    export PATH="$HOME/.local/bin:$PATH"`;
   await dialog.showMessageBox({
     type: 'info', message: 'The fornax command is installed',
-    detail: `${tilde(file)} runs on Fornax Studio's own Java, from ${cli.root}. If you move Fornax Studio, install the command again.\n\nTry, in a new terminal:\n\n    fornax list${pathNote}`,
+    detail: `${tilde(file)} runs on Fornax4j Studio's own Java, from ${cli.root}. If you move Fornax4j Studio, install the command again.\n\nTry, in a new terminal:\n\n    fornax list${pathNote}`,
   });
 }
 
@@ -322,11 +325,11 @@ async function uninstallFornax() {
     log('[Electron] Removed the fornax command at', file);
     removed.push(file);
   }
-  const others = left.length ? `\n\nLeft ${left.map(tilde).join(' and ')} alone: Fornax Studio didn't install it.` : '';
+  const others = left.length ? `\n\nLeft ${left.map(tilde).join(' and ')} alone: Fornax4j Studio didn't install it.` : '';
   await dialog.showMessageBox({
     type: 'info',
-    message: removed.length ? 'The fornax command is uninstalled' : 'Fornax Studio hasn\'t installed a fornax command',
-    detail: (removed.length ? `Removed ${removed.map(tilde).join(' and ')}.` : `There is no fornax command of Fornax Studio's in ${targets.map(t => tilde(t.dir)).join(' or ')}.`) + others,
+    message: removed.length ? 'The fornax command is uninstalled' : 'Fornax4j Studio hasn\'t installed a fornax command',
+    detail: (removed.length ? `Removed ${removed.map(tilde).join(' and ')}.` : `There is no fornax command of Fornax4j Studio's in ${targets.map(t => tilde(t.dir)).join(' or ')}.`) + others,
   });
 }
 
@@ -346,7 +349,7 @@ const fromStudio = event => event.senderFrame?.url.startsWith(`${URL}/`);
 
 // The one menu bar: the app's commands, with the page's menus among them (app-menu.cjs).
 const menuBar = appMenu({
-  Menu, ipcMain, fromStudio, platform: process.platform, name: app.getName(), commands: cliItems,
+  Menu, ipcMain, fromStudio, platform: process.platform, name: DISPLAY_NAME, commands: cliItems,
   showLog: () => shell.showItemInFolder(logPath), openLink: url => shell.openExternal(url),
 });
 
@@ -394,7 +397,7 @@ app.whenReady().then(async () => {
     await startServer();
   } catch (error) {
     logError('[Electron] Failed to start:', error);
-    dialog.showErrorBox('Fornax Studio could not start', `${error.message}\n\nThe log is at ${logPath}.`);
+    dialog.showErrorBox('Fornax4j Studio could not start', `${error.message}\n\nThe log is at ${logPath}.`);
     app.quit();
     return;
   }

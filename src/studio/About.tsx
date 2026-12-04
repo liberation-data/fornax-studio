@@ -47,7 +47,7 @@ export function About() {
         <div className="studio-about-brand">
           {/* eslint-disable-next-line @next/next/no-img-element -- the app's own icon */}
           <img src="/icon.svg" alt="" width={96} height={96} />
-          <h2>Fornax Studio{facts?.studio ? <span> {facts.studio}</span> : null}</h2>
+          <h2>Fornax4j Studio{facts?.studio ? <span> {facts.studio}</span> : null}</h2>
           <p>Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.</p>
         </div>
         {!facts && <p className="studio-about-none">What is running is told by the desktop app, and this is a browser.</p>}

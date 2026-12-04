@@ -31,7 +31,7 @@ function renderLauncher(template, { java, lib, natives }) {
   let out = template;
   for (const [key, value] of Object.entries({ java, lib, natives })) {
     const token = `'${PLACEHOLDERS[key]}'`;
-    if (!out.includes(token)) throw new Error(`The fornax launcher has no ${token} in it, so Fornax Studio can't fill it in.`);
+    if (!out.includes(token)) throw new Error(`The fornax launcher has no ${token} in it, so Fornax4j Studio can't fill it in.`);
     if (value === undefined || value === null) continue;
     if (!path.isAbsolute(value)) throw new Error(`Not an absolute path for ${PLACEHOLDERS[key]}: ${value}`);
     out = out.replace(token, () => shellQuote(value));
@@ -78,14 +78,14 @@ function bundledCli({ roots, exists = fs.existsSync }) {
 function locationProblem({ platform, resourcesPath, env = process.env }) {
   if (platform === 'darwin') {
     if (resourcesPath.startsWith('/Volumes/')) {
-      return 'Fornax Studio is running from its disk image. Drag it into Applications, open it from there, and install the fornax command again.';
+      return 'Fornax4j Studio is running from its disk image. Drag it into Applications, open it from there, and install the fornax command again.';
     }
     if (resourcesPath.includes('/AppTranslocation/')) {
-      return 'macOS is running Fornax Studio from a temporary copy. Move it into Applications, open it from there, and install the fornax command again.';
+      return 'macOS is running Fornax4j Studio from a temporary copy. Move it into Applications, open it from there, and install the fornax command again.';
     }
   }
   if (platform === 'linux' && (env.APPIMAGE || resourcesPath.startsWith('/tmp/.mount_'))) {
-    return 'Fornax Studio is running as an AppImage, whose files go away when it quits. Install the .deb or .rpm to get the fornax command.';
+    return 'Fornax4j Studio is running as an AppImage, whose files go away when it quits. Install the .deb or .rpm to get the fornax command.';
   }
   return null;
 }
