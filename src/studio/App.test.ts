@@ -5,7 +5,7 @@ import { App } from './App'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('has every kind of work in the dock, then Memory and About, and offers the work on an empty desk', () => {
+it('has every kind of work in the dock, then Memory, Settings and About, and offers the work on an empty desk', () => {
   vi.stubGlobal('window', {})
   const html = renderToStaticMarkup(createElement(App))
   const work = ['Models', 'Chat', 'Image', 'Song', 'Video', 'Inspect', 'Transcribe']

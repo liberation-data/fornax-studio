@@ -59,7 +59,7 @@ describe('the Memory widget', () => {
   it('is not there before the backend first answers, or fails to', () => {
     expect(widgetOf(() => {})).toBeNull()
   })
-  it('is Memory, opens it when chosen, shows the lines, and says nothing aloud while the backend answers', () => {
+  it('is Status, opens Memory when chosen, shows the lines, and says nothing aloud while the backend answers', () => {
     given({ status: status(model('one')) })
     const open = vi.fn()
     const memory = widgetOf(open)!

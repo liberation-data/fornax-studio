@@ -73,6 +73,7 @@ export function useMemoryWidget(open: () => void, engine: string | null): Widget
   }), [shown, down, engine, open])
 }
 
+/** The widget's lines, read from the studio's status at each render: what is held, then the GPU's memory and the engine, or only that the backend is down. */
 export function WidgetText({ engine }: { engine: string | null }) {
   const { status, problem } = useStudio()
   const held = pool(problem, loadedModels(status).length, status?.loadedBytes)

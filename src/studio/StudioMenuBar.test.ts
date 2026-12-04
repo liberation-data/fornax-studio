@@ -3,7 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
 import { DeskProvider, menuAction } from '@liberation-data/desk/react'
+import type { Menu } from '@liberation-data/desk/react'
 import { StudioMenuBar, menuHost } from './StudioMenuBar'
+
+// The menus each MenuBar is given, so a test can see what reaches the desktop app's menu bar, which is published after render.
+const { given } = vi.hoisted(() => ({ given: [] as (readonly Menu[])[] }))
+vi.mock('@liberation-data/desk/react', async importOriginal => {
+  const desk = await importOriginal<typeof import('@liberation-data/desk/react')>()
+  return { ...desk, MenuBar: (props: Parameters<typeof desk.MenuBar>[0]) => (given.push(props.menus), desk.MenuBar(props)) }
+})
 
 const menus = [{ id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [menuAction('Models…', () => {})] }]
 const draw = () =>
@@ -19,6 +27,13 @@ describe('StudioMenuBar', () => {
     vi.stubGlobal('window', { studioNative: { platform: 'linux', menus: { publish: () => {}, onSelect: () => () => {} } } })
     expect(menuHost()).toBeDefined()
     expect(draw()).toBe('')
+  })
+
+  it('gives the desktop app no Help of its own, whose menu bar adds its Help, or the links would be there twice', () => {
+    vi.stubGlobal('window', { studioNative: { platform: 'linux', menus: { publish: () => {}, onSelect: () => () => {} } } })
+    given.length = 0
+    draw()
+    expect(given.at(-1)?.map(m => m.id)).toEqual(['studio'])
   })
 
   it('draws one in a browser', () => {

@@ -62,11 +62,11 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   percent, once any audio being encoded is done. A transcript from Qwen3-ASR that may be cut short is marked.
 - **Memory**: the models loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's own memory
   use. Unload one, or all that aren't in use. A Desk widget in the desk's top right corner says the same in brief, with
-  the GPU engine, and opens this window. It is behind the windows unless you tick it under **Window → Widgets in front**,
+  the GPU engine, and opens this window. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (always the right-most menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
-- **Settings** (Fornax4j Studio menu, Ctrl+, or ⌘,): the theme. Light, dark or the system's, in Fornax's colours or neutral
+- **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): the theme. Light, dark or the system's, in Fornax's colours or neutral
   ones; it applies at once and is kept.
 - **About** (Fornax4j Studio menu, and the dock): what is running (the app, the engine, the GPU, Java, the model folder, the logs), and a
   button that copies it as text for a bug report, the home folder shortened. What can't be read says unknown.
