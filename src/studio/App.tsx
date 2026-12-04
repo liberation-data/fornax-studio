@@ -3,13 +3,14 @@
 import { createDesk } from '@liberation-data/desk'
 import type { WindowLimits } from '@liberation-data/desk'
 import {
-  ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
+  ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
+  useOpenSettings,
 } from '@liberation-data/desk/react'
 import type { DeskApp } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { version } from '../../package.json'
-import { useAbout, useStudioFacts } from './About'
+import { BrowserNote, useAbout, useStudioFacts } from './About'
 import { Chat } from './Chat'
 import { Colours, usePalette } from './Colours'
 import { ImageWindow } from './Image'
@@ -51,20 +52,20 @@ if (typeof window !== 'undefined') migrateMode()
 /**
  * What Studio says about itself, for Desk's About and Settings: Desk puts the gear and About at the end of the dock, "About
  * Fornax4j Studio" and "Settings…" (⌘,) at the top of the app menu, and draws both windows. What is running comes from the
- * desktop app; a browser has nothing to say of it, so no facts and no Copy there.
+ * desktop app; in a browser the facts are none, so there is no Copy, and the note says why. The same on the server and in the
+ * page, so it hydrates as it was rendered.
  */
-export function studioApp(native: boolean): DeskApp {
-  return {
-    name: STUDIO_NAME,
-    // eslint-disable-next-line @next/next/no-img-element -- the app's own icon
-    icon: <img src="/icon.svg" alt="" width={96} height={96} />,
-    version,
-    description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
-    links: HELP_LINKS,
-    legal: 'Fornax is open source, under the Apache License 2.0. © Liberation Data',
-    ...(native ? { facts: useStudioFacts } : {}),
-    settings: { appearance: { scheme: true, theme: <Colours /> } },
-  }
+export const STUDIO_APP: DeskApp = {
+  name: STUDIO_NAME,
+  // eslint-disable-next-line @next/next/no-img-element -- the app's own icon
+  icon: <img src="/icon.svg" alt="" width={96} height={96} />,
+  version,
+  description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
+  links: HELP_LINKS,
+  note: <BrowserNote />,
+  legal: 'Fornax is open source, under the Apache License 2.0. © Liberation Data',
+  facts: useStudioFacts,
+  settings: { appearance: { scheme: true, theme: <Colours /> } },
 }
 
 function infoOf(id: string): ReactNode {
@@ -117,7 +118,10 @@ function Studio() {
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
   // Once the desk is on screen, whose size says where windows open.
-  useEffect(() => openFromQuery(window.location.search), [])
+  const openSettings = useOpenSettings()
+  // Once, at start: the query names what to open then, not on every change of the function.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => openFromQuery(window.location.search, openSettings), [])
 
   // The desktop app's own chrome (title bar, menus) and its next start's background follow the page's scheme and palette.
   const scheme = useColorScheme()
@@ -165,9 +169,8 @@ function Studio() {
 }
 
 export function App() {
-  const app = useMemo(() => studioApp(typeof window !== 'undefined' && typeof window.studioNative?.about === 'function'), [])
   return (
-    <DeskShell desk={desk} app={app}>
+    <DeskShell desk={desk} app={STUDIO_APP}>
       <StudioProvider>
         <Studio />
       </StudioProvider>
@@ -176,9 +179,12 @@ export function App() {
 }
 
 /** For a screenshot or a link: the windows to open at start, from ?open=chat,models (the last is in front). */
-function openFromQuery(search: string) {
-  const panels: readonly string[] = [SETTINGS_WINDOW, ABOUT_WINDOW]
-  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => id in TITLES || panels.includes(id)) ?? []
-  // Desk's panels have one size: filled, they sit centred at it, as Desk opens them.
-  for (const id of ids) desk.open(id, panels.includes(id) ? { mode: 'filled' } : {})
+function openFromQuery(search: string, openSettings: () => void) {
+  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => id in TITLES || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
+  // Desk's own panels open as its dock and menu open them.
+  for (const id of ids) {
+    if (id === SETTINGS_WINDOW) openSettings()
+    else if (id === ABOUT_WINDOW) openAbout(desk)
+    else desk.open(id)
+  }
 }

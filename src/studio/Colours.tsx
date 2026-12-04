@@ -8,11 +8,11 @@ import type { Palette } from './theme'
 /** The palette, kept current. */
 export const usePalette = (): Palette => useSyncExternalStore(subscribePalette, currentPalette, () => DEFAULT_PALETTE)
 
-/** The Colours row of Settings' Appearance, after Desk's scheme: Fornax's or neutral ones. It applies at once and is kept. */
+/** The Palette row of Settings' Appearance, after Desk's colour scheme: Fornax's colours or neutral ones. It applies at once and is kept. */
 export function Colours() {
   return (
     <RadioGroup
-      label="Colours"
+      label="Palette"
       value={usePalette()}
       onChange={choosePalette}
       options={[

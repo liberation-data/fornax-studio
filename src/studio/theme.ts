@@ -1,5 +1,7 @@
+import { COLOR_SCHEME_KEY } from '@liberation-data/desk'
+
 /*
- * The palette: Fornax's colours or neutral ones (theme.css), the Colours row of Desk's Appearance. Light, dark or the
+ * The palette: Fornax's colours or neutral ones (theme.css), the Palette row of Desk's Appearance. Light, dark or the
  * system's is Desk's (its scheme, kept as desk.scheme). The palette is kept in the browser's storage, put on the page before
  * its first paint by THEME_SCRIPT, and told to the desktop app with the scheme, for its own chrome (App.tsx).
  *
@@ -10,8 +12,8 @@ export const PALETTES = ['fornax', 'neutral'] as const
 export type Palette = (typeof PALETTES)[number]
 export const DEFAULT_PALETTE: Palette = 'fornax'
 export const THEME_KEY = 'fornax-studio.theme'
-/** Where Desk keeps the scheme Appearance chose (Desk's appearance.tsx). */
-export const SCHEME_KEY = 'desk.scheme'
+/** Where Desk keeps the scheme Appearance chose. */
+export const SCHEME_KEY = COLOR_SCHEME_KEY
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>
 const local = (): Storage => window.localStorage

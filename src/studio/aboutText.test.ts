@@ -13,7 +13,8 @@ const SOME: AboutFacts = {
   gpu: 'Radeon', gpuDriver: 'RADV 26', java: '25', models: '~/hub', modelsBytes: 2 * 1024 ** 3, logs: '/tmp/log',
 }
 const aboutRows = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts.map(x => [x.name, x.value] as const))
-const note = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts).find(x => x.name === 'GPU engine')?.note
+const engine = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts).find(x => x.name === 'GPU engine')
+const note = (f: AboutFacts) => engine(f)?.note
 const row = (f: AboutFacts, name: string) => aboutRows(f).find(([n]) => n === name)?.[1]
 
 describe('about', () => {
@@ -41,7 +42,8 @@ describe('about', () => {
   it('says ROCm is there only on Vulkan, with the guide, and not in the copied text', () => {
     expect(note(SOME)).toBeUndefined()
     expect(note({ ...SOME, rocm: true })).toContain('ROCm is installed too')
-    expect(note({ ...SOME, rocm: true })).toContain(ROCM_GUIDE)
+    expect(engine({ ...SOME, rocm: true })?.link?.url).toBe(ROCM_GUIDE)
+    expect(engine(SOME)?.link).toBeUndefined()
     expect(note({ ...SOME, rocm: true, backend: 'HIP (ROCm)' })).toBeUndefined()
     expect(note({ ...SOME, rocm: true, answering: false })).toBeUndefined()
     expect(aboutText({ name: 'Fornax4j Studio' }, aboutSections({ ...SOME, rocm: true }))).not.toContain('ROCm')

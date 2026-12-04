@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import '@liberation-data/desk/desk.css'
 import '../studio/theme.css'
 import '../studio/studio.css'
-import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk/react'
+import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk'
 import { THEME_SCRIPT } from '../studio/theme'
 import { STUDIO_NAME } from '../studio/aboutText'
 

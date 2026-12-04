@@ -1,7 +1,7 @@
 'use client'
 
 import type { AboutSection } from '@liberation-data/desk/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useStudio } from './state'
 import { aboutSections } from './aboutText'
 import type { AboutFacts } from './aboutText'
@@ -36,11 +36,22 @@ export function useAbout(): AboutFacts | null {
   return facts
 }
 
+const NONE: readonly AboutSection[] = []
+const noChange = () => () => {}
+/** Whether the desktop app is here to say what is running; false on the server, which renders as a browser would. */
+const useNative = () => useSyncExternalStore(noChange, () => typeof window.studioNative?.about === 'function', () => false)
+
 /**
  * What is running, as Desk's About shows it: its `facts` hook, called inside the About panel. Null while the desktop app has not
- * yet said; in a browser there is nothing to say, and the declaration leaves `facts` out (studioApp).
+ * yet said; none in a browser, which has nothing to report (Desk then shows no Copy, and BrowserNote says why).
  */
 export function useStudioFacts(): readonly AboutSection[] | null {
+  const native = useNative()
   const facts = useAbout()
-  return useMemo(() => (facts ? aboutSections(facts) : null), [facts])
+  return useMemo(() => (!native ? NONE : facts ? aboutSections(facts) : null), [native, facts])
+}
+
+/** About's note: in a browser, why there is nothing about what is running. Nothing in the desktop app. */
+export function BrowserNote() {
+  return useNative() ? null : <>What is running is told by the desktop app, and this is a browser.</>
 }

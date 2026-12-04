@@ -39,7 +39,7 @@ const or = (value: string | null | undefined) => value ?? UNKNOWN
 const ENGINES = ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp']
 
 export const ROCM_GUIDE = 'https://fornax4j.org/docs/platforms/#linux-amd-with-rocm'
-const fact = (name: string, value: string, note?: string): AboutFact => ({ name, value, ...(note ? { note } : {}) })
+const fact = (name: string, value: string, note?: string, link?: AboutFact['link']): AboutFact => ({ name, value, ...(note ? { note } : {}), ...(link ? { link } : {}) })
 
 /**
  * Whether a path still says whose machine this is. about.cjs shortens the home folder to ~, so one that says /home/me
@@ -55,10 +55,12 @@ const pathFact = (name: string, value: string, note?: string): AboutFact => ({ .
 export function aboutSections(f: AboutFacts): readonly AboutSection[] {
   const engines = f.engines.length ? f.engines : ENGINES.map(name => ({ name, version: null }))
   const onVulkan = f.answering && f.backend === 'Vulkan'
+  const engine = f.answering ? `${or(f.backend)}${f.stubs.length ? `, stubs: ${f.stubs.join(', ')}` : ''}` : 'not answering'
   return [
     { facts: [
-      fact('GPU engine', f.answering ? `${or(f.backend)}${f.stubs.length ? `, stubs: ${f.stubs.join(', ')}` : ''}` : 'not answering',
-        onVulkan && f.rocm ? `ROCm is installed too. It is faster for long video, with engines built for it. See ${ROCM_GUIDE}` : undefined),
+      ...(onVulkan && f.rocm
+        ? [fact('GPU engine', engine, 'ROCm is installed too. It is faster for long video, with engines built for it.', { label: 'Fornax on ROCm', url: ROCM_GUIDE })]
+        : [fact('GPU engine', engine)]),
       fact('GPU', `${or(f.gpu)}, driver ${or(f.gpuDriver)}`),
       pathFact('Native libraries', or(f.libraries)),
     ] },
