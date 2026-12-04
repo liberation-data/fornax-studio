@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
 import { AboutContent, DeskProvider } from '@liberation-data/desk/react'
-import { App, STUDIO_APP } from './App'
+import { createDesk } from '@liberation-data/desk'
+import { App, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
 import { HELP_LINKS } from './menus'
 
@@ -19,17 +20,21 @@ it('has every kind of work in the dock, then Memory, and Desk\'s gear and About,
 })
 
 it('declares itself to Desk: name, version and Help\'s links for About, Appearance with its Palette for Settings', () => {
-  const app = STUDIO_APP
+  const app = studioApp(true)
   expect(app.name).toBe('Fornax4j Studio')
   expect(app.version).toBe(version)
   expect(app.links).toEqual(HELP_LINKS)
   expect(app.facts).toBeTypeOf('function')
+  expect(app.note).toBeUndefined()
+  // In a browser: no facts to read, and a note that says why.
+  expect(studioApp(false).facts).toBeUndefined()
+  expect(studioApp(false).note).toBeTruthy()
   const appearance = app.settings?.appearance
   expect(typeof appearance === 'object' && appearance.scheme).toBe(true)
   expect(typeof appearance === 'object' && appearance.theme).toBeTruthy()
 })
 
-const about = () => renderToStaticMarkup(createElement(DeskProvider, { app: STUDIO_APP, children: createElement(StudioProvider, null, createElement(AboutContent)) }))
+const about = () => renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(), children: createElement(StudioProvider, null, createElement(AboutContent)) }))
 
 it('says in a browser that what is running is the desktop app\'s to tell, with nothing to copy', () => {
   vi.stubGlobal('window', {})
@@ -39,3 +44,21 @@ it('says in a browser that what is running is the desktop app\'s to tell, with n
   expect(html).not.toContain('Reading what is running')
 })
 
+it('says nothing of a browser in the desktop app, and reads what is running instead', () => {
+  vi.stubGlobal('window', { studioNative: { about: () => new Promise(() => {}) } })
+  const html = about()
+  expect(html).not.toContain('this is a browser')
+  expect(html).not.toContain('desk-about-note')
+  expect(html).toContain('Reading what is running')
+})
+
+it('opens at start what ?open= names, Desk\'s panels as its dock opens them, and nothing it does not know', () => {
+  const desk = createDesk()
+  const openSettings = vi.fn()
+  openFromQuery('?open=about,settings,constructor,nope,chat', desk, openSettings)
+  expect(openSettings).toHaveBeenCalledOnce()
+  expect(desk.getState().windows).toEqual([{ id: 'about', mode: 'filled' }, { id: 'chat', mode: 'filled' }])
+  expect(desk.getState().stack.at(-1)).toBe('chat')
+  openFromQuery('', desk, openSettings)
+  expect(desk.getState().windows).toHaveLength(2)
+})

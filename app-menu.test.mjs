@@ -4,7 +4,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
-import { hostMenuModel, menuAction, menuCommand, menuSeparator, setWidgetInFront, widgetMenuItems } from '@liberation-data/desk/react'
+import { hostMenuModel, menuAction, menuCommand, menuSeparator, SettingsCommand, setWidgetInFront, widgetMenuItems } from '@liberation-data/desk/react'
 import { HELP_LINKS as PAGE_HELP_LINKS, helpMenu } from './src/studio/menus'
 
 const require = createRequire(import.meta.url)
@@ -98,6 +98,24 @@ describe('menuTemplate', () => {
   it('has the same Help links as the page\'s own Help menu in a browser', () => {
     expect(HELP_LINKS).toEqual(PAGE_HELP_LINKS)
     expect(helpMenu().items.map(i => i.label)).toEqual(rows(template('linux'), 'help'))
+  })
+
+  it('has Desk\'s About and Settings… once, at the top of the app menu, with ⌘, bound here once, and Help still last', () => {
+    // As Desk's MenuBar publishes the studio's app menu, About and Settings at its top.
+    const page = hostMenuModel([{ id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [
+      menuAction('About Fornax4j Studio', () => {}), menuSeparator(), menuCommand('Settings…', SettingsCommand, { shortcut: 'mod+comma' }),
+      menuSeparator(), menuAction('Models…', () => {}),
+    ] }], [], () => true).model
+    for (const platform of ['linux', 'darwin']) {
+      const t = template(platform, { menus: cleanMenus(page) })
+      expect(rows(t, 'Fornax4j Studio').slice(0, 5)).toEqual(['About Fornax4j Studio', 'separator', 'Settings…', 'separator', 'Models…'])
+      const all = t.flatMap(menu => menu.submenu)
+      expect(all.filter(i => /^About|^Settings/.test(i.label ?? ''))).toHaveLength(2)
+      const comma = all.filter(i => i.accelerator?.endsWith('+,'))
+      expect(comma.map(i => i.label)).toEqual(['Settings…'])
+      expect(comma[0].registerAccelerator).toBeUndefined()
+      expect(t.at(-1).role).toBe('help')
+    }
   })
 
   it('shows a shortcut the page binds itself without binding it again (desk\'s showOnly)', () => {

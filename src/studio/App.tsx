@@ -1,7 +1,7 @@
 'use client'
 
 import { createDesk } from '@liberation-data/desk'
-import type { WindowLimits } from '@liberation-data/desk'
+import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
   useOpenSettings,
@@ -10,7 +10,7 @@ import type { DeskApp } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { version } from '../../package.json'
-import { BrowserNote, useAbout, useStudioFacts } from './About'
+import { useAbout, useStudioFacts } from './About'
 import { Chat } from './Chat'
 import { Colours, usePalette } from './Colours'
 import { ImageWindow } from './Image'
@@ -52,21 +52,19 @@ if (typeof window !== 'undefined') migrateMode()
 /**
  * What Studio says about itself, for Desk's About and Settings: Desk puts the gear and About at the end of the dock, "About
  * Fornax4j Studio" and "Settings…" (⌘,) at the top of the app menu, and draws both windows. What is running comes from the
- * desktop app; in a browser the facts are none, so there is no Copy, and the note says why. The same on the server and in the
- * page, so it hydrates as it was rendered.
+ * desktop app; in a browser there are no facts, so no Copy, and the note says why.
  */
-export const STUDIO_APP: DeskApp = {
+export const studioApp = (desktop = typeof window !== 'undefined' && typeof window.studioNative?.about === 'function'): DeskApp => ({
   name: STUDIO_NAME,
   // eslint-disable-next-line @next/next/no-img-element -- the app's own icon
   icon: <img src="/icon.svg" alt="" width={96} height={96} />,
   version,
   description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
   links: HELP_LINKS,
-  note: <BrowserNote />,
+  ...(desktop ? { facts: useStudioFacts } : { note: 'What is running is told by the desktop app, and this is a browser.' }),
   legal: 'Fornax is open source, under the Apache License 2.0. © Liberation Data',
-  facts: useStudioFacts,
   settings: { appearance: { scheme: true, theme: <Colours /> } },
-}
+})
 
 function infoOf(id: string): ReactNode {
   if (id === 'models') return 'What in the Hugging Face cache Fornax can run: every GGUF chat model, and the image, song, video, vision and transcription presets whose files are all downloaded. Fornax’s ModelPool keeps what is loaded between uses, within a memory budget.'
@@ -117,11 +115,10 @@ function Studio() {
   const { refresh, problem, unseen } = useStudio()
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
-  // Once the desk is on screen, whose size says where windows open.
   const openSettings = useOpenSettings()
-  // Once, at start: the query names what to open then, not on every change of the function.
+  // Once the desk is on screen, whose size says where windows open; once only: the query names what to open at start.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => openFromQuery(window.location.search, openSettings), [])
+  useEffect(() => openFromQuery(window.location.search, desk, openSettings), [])
 
   // The desktop app's own chrome (title bar, menus) and its next start's background follow the page's scheme and palette.
   const scheme = useColorScheme()
@@ -169,8 +166,9 @@ function Studio() {
 }
 
 export function App() {
+  const app = useMemo(() => studioApp(), [])
   return (
-    <DeskShell desk={desk} app={STUDIO_APP}>
+    <DeskShell desk={desk} app={app}>
       <StudioProvider>
         <Studio />
       </StudioProvider>
@@ -179,8 +177,8 @@ export function App() {
 }
 
 /** For a screenshot or a link: the windows to open at start, from ?open=chat,models (the last is in front). */
-function openFromQuery(search: string, openSettings: () => void) {
-  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => id in TITLES || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
+export function openFromQuery(search: string, desk: Desk, openSettings: () => void) {
+  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => Object.hasOwn(TITLES, id) || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
   // Desk's own panels open as its dock and menu open them.
   for (const id of ids) {
     if (id === SETTINGS_WINDOW) openSettings()
