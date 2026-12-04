@@ -162,6 +162,8 @@ function createWindow() {
 
   const win = new BrowserWindow({
     show: false,
+    // Until the page sets its own: Electron's default is app.name, the internal name.
+    title: DISPLAY_NAME,
     icon: ICON,
     backgroundColor: theme.background(),
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },

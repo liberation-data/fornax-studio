@@ -19,7 +19,7 @@ import { Memory, MemoryApplet } from './Memory'
 import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
-import { shortAbout } from './aboutText'
+import { shortAbout, STUDIO_NAME } from './aboutText'
 import { roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
 import { readTheme } from './theme'
@@ -107,8 +107,8 @@ function Studio() {
   useCommand(OPEN_SETTINGS, () => openPanel('settings'), { at: 'app' })
 
   const menus = useMemo(() => [
-    { id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [
-        menuAction('About Fornax4j Studio', () => openPanel('about')),
+    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: [
+        menuAction(`About ${STUDIO_NAME}`, () => openPanel('about')),
         menuSeparator(),
         menuAction('Models…', () => desk.open('models')),
         menuAction('Memory…', () => desk.open('memory')),
@@ -140,7 +140,7 @@ function Studio() {
           limits={id => LIMITS[id] ?? null}
           empty={
             <div className="studio-hint studio-welcome">
-              <h2>Fornax4j Studio</h2>
+              <h2>{STUDIO_NAME}</h2>
               <p>Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.</p>
               <div className="studio-hint-actions">
                 <Button onClick={() => desk.open('models')}>Models</Button>

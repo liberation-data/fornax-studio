@@ -209,4 +209,18 @@ describe('the packaged app', () => {
     expect(at('src/studio/About.tsx')).toContain('src="/icon.svg"')
     expect(at('public/icon.svg')).toBe(at('build/icon.svg'))
   })
+  it('shows people "Fornax4j Studio", and keeps the internal names that place installs and settings', () => {
+    const at = file => fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')
+    const pkg = JSON.parse(at('package.json'))
+    expect([pkg.name, pkg.productName, pkg.build.productName, pkg.build.appId])
+      .toEqual(['fornax-studio', 'Fornax Studio', 'Fornax Studio', 'org.liberationdata.fornax.studio'])
+    expect(at('main.cjs')).toContain("app.setName('Fornax Studio');")
+    expect(pkg.build.linux.desktop.entry.Name).toBe('Fornax4j Studio')
+    expect(pkg.build.mac.extendInfo.CFBundleDisplayName).toBe('Fornax4j Studio')
+    expect(at('main.cjs')).toContain("const DISPLAY_NAME = 'Fornax4j Studio';")
+    expect(at('src/studio/aboutText.ts')).toContain("export const STUDIO_NAME = 'Fornax4j Studio'")
+    // Electron names the window, and labels Hide and Quit, with app.name unless told otherwise.
+    expect(at('main.cjs')).toMatch(/new BrowserWindow\(\{[^}]*title: DISPLAY_NAME/)
+    expect(at('main.cjs')).toContain('name: DISPLAY_NAME')
+  })
 })

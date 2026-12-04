@@ -10,7 +10,8 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 > **Kiln Studio is now Fornax4j Studio.** It's the same app under a new name, so it installs alongside Kiln Studio rather
 > than upgrading it. Uninstall Kiln Studio, then install Fornax4j Studio. Your settings (`~/.config/Kiln Studio`) and
 > outputs (`~/.kiln-studio`) carry over: Fornax4j Studio keeps using them until it has its own. The command it installs is
-> now `fornax`, not `kiln`.
+> now `fornax`, not `kiln`. On disk it keeps the name Fornax Studio, so an update stays where it is installed: `Fornax
+> Studio.app`, `/opt/Fornax Studio`, and its settings in `~/.config/Fornax Studio`.
 
 ![Fornax4j Studio's Chat window: Qwen3 0.6B answering, at 190 tokens a second](docs/screenshots/chat-light.png)
 
