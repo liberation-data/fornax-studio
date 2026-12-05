@@ -1,7 +1,7 @@
 // main.cjs: the desktop app. It starts Fornax's backend (fornax-studio-server, a JVM holding the models), then runs the
 // studio's standalone Next.js server in Electron's own Node and opens a window on it. The page talks only to the Next.js
 // server, which passes /api/* on to the backend, so the browser app works the same from npm start.
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, screen, shell, utilityProcess } = require('electron');
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -54,6 +54,12 @@ app.setPath('userData', keptFromKiln(app.getPath('userData'), path.join(path.dir
 
 const ICON = path.join(__dirname, 'build', 'icon.png');
 
+// For a test run on someone's own screen (scripts/electron-test.sh, where there's no Xvfb): open the window without
+// taking focus, small, at the bottom right of the work area, and never bring it forward. Only an unpackaged build reads
+// it, so an installed app always behaves as it should.
+const BACKGROUND = !app.isPackaged && process.env.FORNAX_STUDIO_TEST_WINDOWS === 'background';
+if (BACKGROUND) log('[Electron] Test windows open in the background (FORNAX_STUDIO_TEST_WINDOWS=background)');
+
 // A second launch would find this one's servers on the ports and refuse to start; bring this one forward instead.
 if (!app.requestSingleInstanceLock()) {
   log('[Electron] Already running; leaving it to that instance');
@@ -61,7 +67,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 app.on('second-instance', () => {
   const win = BrowserWindow.getAllWindows()[0];
-  if (!win) return;
+  if (!win || BACKGROUND) return;
   if (win.isMinimized()) win.restore();
   win.focus();
 });
@@ -191,8 +197,15 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  win.maximize();
-  win.show();
+  if (BACKGROUND) {
+    const area = screen.getPrimaryDisplay().workArea;
+    const width = Math.min(1000, area.width), height = Math.min(700, area.height);
+    win.setBounds({ x: area.x + area.width - width, y: area.y + area.height - height, width, height });
+    win.showInactive();
+  } else {
+    win.maximize();
+    win.show();
+  }
   logView.watch(win.webContents);
   // FORNAX_STUDIO_OPEN=chat,models opens those windows at start (the page reads ?open=).
   const open = backend.state === 'failed' ? 'logs' : process.env.FORNAX_STUDIO_OPEN;
