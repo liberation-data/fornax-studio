@@ -17,6 +17,7 @@
     "server": "scripts/run-server.sh",
     "electron": "npm run build && electron .",
     "electron:dev": "ELECTRON_DEV=1 electron .",
+    "electron:test": "npm run build && sh scripts/electron-test.sh",
     "electron:watch": "concurrently \"npm run server\" \"npm run dev\" \"ELECTRON_DEV=1 ELECTRON_DEVTOOLS=1 electron .\"",
     "package:linux": "npm run build && electron-builder --linux --dir",
     "package:linux:installers": "npm run build && electron-builder --linux",
