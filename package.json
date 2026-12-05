@@ -25,7 +25,7 @@
     "test": "vitest run --exclude '**/node_modules/**' --exclude '.next/**'"
   },
   "dependencies": {
-    "@liberation-data/desk": "^0.42.0",
+    "@liberation-data/desk": "^0.43.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

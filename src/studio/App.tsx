@@ -1,32 +1,35 @@
 'use client'
 
 import { createDesk } from '@liberation-data/desk'
-import type { WindowLimits } from '@liberation-data/desk'
+import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
-  Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, useCommand, useDocumentTitle,
+  ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
+  useOpenSettings,
 } from '@liberation-data/desk/react'
+import type { DeskApp } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { About, useAbout } from './About'
+import { version } from '../../package.json'
+import { useAbout, useStudioFacts } from './About'
 import { Chat } from './Chat'
+import { Colours, usePalette } from './Colours'
 import { ImageWindow } from './Image'
 import { InspectWindow } from './Inspect'
 import { Logs } from './Logs'
 import { Models } from './Models'
-import { Settings } from './Settings'
 import { Song } from './Song'
 import { Memory, useMemoryWidget } from './Memory'
-import { OPEN_SETTINGS, studioMenus } from './menus'
+import { HELP_LINKS, studioMenus } from './menus'
 import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
 import { roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
-import { readTheme } from './theme'
+import { migrateMode } from './theme'
 import { badged } from './unseen'
 
-const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', settings: 'Settings', about: 'About', logs: 'Logs', memory: 'Memory' }
+const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', logs: 'Logs', memory: 'Memory' }
 const title = (id: string) => TITLES[id] ?? id
 
 const LIMITS: Record<string, WindowLimits> = {
@@ -37,17 +40,31 @@ const LIMITS: Record<string, WindowLimits> = {
   video: { minWidth: 760, minHeight: 520 },
   inspect: { minWidth: 860, minHeight: 520 },
   transcribe: { minWidth: 720, minHeight: 440 },
-  // A panel: it has one size, so the desk centres it.
-  settings: { minWidth: 380, minHeight: 240, maxWidth: 520, maxHeight: 340 },
   logs: { minWidth: 480, minHeight: 320 },
   memory: { minWidth: 480, minHeight: 320 },
-  about: { minWidth: 380, minHeight: 240, maxWidth: 700, maxHeight: 720 },
 }
 
 const desk = roomyDesk(createDesk, LIMITS)
 
-/** A panel fills the desk up to its one size, so it opens in the middle whatever the desk's. */
-const openPanel = (id: string) => desk.open(id, { mode: 'filled' })
+// The light or dark Studio kept before Desk's Appearance, moved to Desk's key; the page's head script has done it already.
+if (typeof window !== 'undefined') migrateMode()
+
+/**
+ * What Studio says about itself, for Desk's About and Settings: Desk puts the gear and About at the end of the dock, "About
+ * Fornax4j Studio" and "Settings…" (⌘,) at the top of the app menu, and draws both windows. What is running comes from the
+ * desktop app; in a browser there are no facts, so no Copy, and the note says why.
+ */
+export const studioApp = (desktop = typeof window !== 'undefined' && typeof window.studioNative?.about === 'function'): DeskApp => ({
+  name: STUDIO_NAME,
+  // eslint-disable-next-line @next/next/no-img-element -- the app's own icon
+  icon: <img src="/icon.svg" alt="" width={96} height={96} />,
+  version,
+  description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
+  links: HELP_LINKS,
+  ...(desktop ? { facts: useStudioFacts } : { note: 'What is running is told by the desktop app, and this is a browser.' }),
+  legal: 'Fornax is open source, under the Apache License 2.0. © Liberation Data',
+  settings: { appearance: { scheme: true, theme: <Colours /> } },
+})
 
 function infoOf(id: string): ReactNode {
   if (id === 'models') return 'What in the Hugging Face cache Fornax can run: every GGUF chat model, and the image, song, video, vision and transcription presets whose files are all downloaded. Fornax’s ModelPool keeps what is loaded between uses, within a memory budget.'
@@ -71,9 +88,7 @@ function renderWindow(id: string): ReactNode {
   if (id === 'inspect') return <InspectWindow />
   if (id === 'transcribe') return <TranscribeWindow />
   if (id === 'logs') return <Logs />
-  if (id === 'about') return <About />
   if (id === 'memory') return <Memory />
-  if (id === 'settings') return <Settings />
   return null
 }
 
@@ -93,25 +108,28 @@ const DOCK = [
   dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M15 21H9') }),
   dockSeparator('system'),
   dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon('M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4') }),
-  dockItem({ id: 'settings', label: 'Settings', description: 'How Studio looks: light or dark, and its colours', icon: icon('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'), onSelect: () => openPanel('settings') }),
-  dockItem({ id: 'about', label: 'About', description: 'What is running, and the GPU engine it runs on', icon: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01'), onSelect: () => openPanel('about') }),
+  // Desk adds the gear and About after Memory, from the app's declaration.
 ]
 
 function Studio() {
   const { refresh, problem, unseen } = useStudio()
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
-  // Once the desk is on screen, whose size says where windows open.
-  useEffect(() => openFromQuery(window.location.search), [])
+  const openSettings = useOpenSettings()
+  // Once the desk is on screen, whose size says where windows open; once only: the query names what to open at start.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => openFromQuery(window.location.search, desk, openSettings), [])
 
-  useEffect(() => window.studioNative?.setTheme?.(readTheme()), [])
-  useCommand(OPEN_SETTINGS, () => openPanel('settings'), { at: 'app' })
+  // The desktop app's own chrome (title bar, menus) and its next start's background follow the page's scheme and palette.
+  const scheme = useColorScheme()
+  const palette = usePalette()
+  useEffect(() => window.studioNative?.setTheme?.({ mode: scheme, palette }), [scheme, palette])
 
   const openMemory = useCallback(() => desk.open('memory'), [])
   const memoryWidget = useMemoryWidget(openMemory, about?.backend ?? null)
   const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
 
-  const menus = useMemo(() => studioMenus({ desk, title, openPanel, refresh, widgets }), [refresh, widgets])
+  const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets }), [refresh, widgets])
   // Each kind of work's results not yet seen, on its item.
   const dock = useMemo(() => badged(DOCK, unseen), [unseen])
 
@@ -148,8 +166,9 @@ function Studio() {
 }
 
 export function App() {
+  const app = useMemo(() => studioApp(), [])
   return (
-    <DeskShell desk={desk}>
+    <DeskShell desk={desk} app={app}>
       <StudioProvider>
         <Studio />
       </StudioProvider>
@@ -158,7 +177,12 @@ export function App() {
 }
 
 /** For a screenshot or a link: the windows to open at start, from ?open=chat,models (the last is in front). */
-function openFromQuery(search: string) {
-  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => id in TITLES) ?? []
-  for (const id of ids) (id === 'settings' || id === 'about' ? openPanel : desk.open)(id)
+export function openFromQuery(search: string, desk: Desk, openSettings: () => void) {
+  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => Object.hasOwn(TITLES, id) || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
+  // Desk's own panels open as its dock and menu open them.
+  for (const id of ids) {
+    if (id === SETTINGS_WINDOW) openSettings()
+    else if (id === ABOUT_WINDOW) openAbout(desk)
+    else desk.open(id)
+  }
 }

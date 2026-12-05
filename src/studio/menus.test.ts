@@ -6,7 +6,7 @@ import { HELP_LINKS, helpMenu, studioMenus, withHelp } from './menus'
 
 const status: Widget = { id: 'status', label: 'Status', content: null, onSelect: () => {} }
 const menus = (widgets: readonly Widget[] = [status]) =>
-  studioMenus({ desk: createDesk(), title: id => id, openPanel: () => {}, refresh: () => {}, widgets })
+  studioMenus({ desk: createDesk(), title: id => id, refresh: () => {}, widgets })
 const items = (menu: Menu): readonly MenuItem[] => (typeof menu.items === 'function' ? menu.items() : menu.items)
 const windowMenu = (widgets?: readonly Widget[]) => items(menus(widgets).find(m => m.id === 'window')!)
 const labelled = (list: readonly MenuItem[], label: string) => list.find(i => 'label' in i && i.label === label)
@@ -67,6 +67,16 @@ describe('the Window menu\'s widgets', () => {
 
   it('has no widget section while there is no widget', () => {
     expect(windowMenu([]).some(i => i.type === 'header')).toBe(false)
+  })
+})
+
+describe('the app menu', () => {
+  it('leaves About and Settings to Desk, which puts them at its top from the app\'s declaration', () => {
+    const app = menus().find(m => m.emphasis)!
+    expect(app.id).toBe('studio')
+    const labels = items(app).map(i => ('label' in i ? i.label : i.type))
+    expect(labels.filter(label => /About|Settings/.test(label))).toEqual([])
+    expect(labels[0]).toBe('Models…')
   })
 })
 

@@ -1,61 +1,116 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
+import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_THEME, MODES, PALETTES, THEME_KEY, THEME_SCRIPT, chooseTheme, readTheme, showTheme } from './theme'
-import type { Theme } from './theme'
+import { DEFAULT_PALETTE, PALETTES, SCHEME_KEY, THEME_KEY, THEME_SCRIPT, choosePalette, currentPalette, migrateMode, readPalette, showPalette, subscribePalette } from './theme'
 
-const ALL: Theme[] = MODES.flatMap(mode => PALETTES.map(palette => ({ mode, palette })))
 const root = () => {
   const attributes = new Map<string, string>()
   return { attributes, setAttribute: (n: string, v: string) => void attributes.set(n, v), removeAttribute: (n: string) => void attributes.delete(n) }
 }
 const store = (value: string | null) => ({ getItem: (k: string) => (k === THEME_KEY ? value : null) })
+/** A browser's storage, as a map, for what is written as well as read. */
+const storage = (entries: Record<string, string> = {}) => {
+  const kept = new Map(Object.entries(entries))
+  return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }
+}
 afterEach(() => vi.unstubAllGlobals())
 
-describe('the theme', () => {
+describe('the palette', () => {
   it('is what was kept, or the default for what can\'t be read', () => {
-    for (const theme of ALL) expect(readTheme(() => store(JSON.stringify(theme)))).toEqual(theme)
-    for (const bad of [null, 'null', '{', '[]', '7', '{"mode":"<b>","palette":1}']) expect(readTheme(() => store(bad)), String(bad)).toEqual(DEFAULT_THEME)
-    expect(readTheme(() => { throw new Error('no storage') })).toEqual(DEFAULT_THEME)
+    for (const palette of PALETTES) expect(readPalette(() => store(JSON.stringify({ palette })))).toBe(palette)
+    // Kept before Desk had Appearance, beside the mode.
+    expect(readPalette(() => store(JSON.stringify({ mode: 'dark', palette: 'neutral' })))).toBe('neutral')
+    for (const bad of [null, 'null', '{', '[]', '7', '{"palette":1}', '{"palette":"<b>"}']) expect(readPalette(() => store(bad)), String(bad)).toBe(DEFAULT_PALETTE)
+    expect(readPalette(() => { throw new Error('no storage') })).toBe(DEFAULT_PALETTE)
   })
 
-  it('leaves light and dark to the system\'s, when it is to be followed', () => {
+  it('is on the page as data-palette, but for Fornax\'s own, which is the sheet\'s default', () => {
     const r = root()
-    showTheme({ mode: 'dark', palette: 'neutral' }, r)
-    expect([...r.attributes]).toEqual([['data-theme', 'dark'], ['data-palette', 'neutral']])
-    showTheme({ mode: 'system', palette: 'fornax' }, r)
+    showPalette('neutral', r)
+    expect([...r.attributes]).toEqual([['data-palette', 'neutral']])
+    showPalette('fornax', r)
     expect(r.attributes.size).toBe(0)
   })
 
-  it.each(ALL)('is on the page before its first paint: $mode, $palette', theme => {
+  it.each(PALETTES)('is on the page before its first paint: %s', palette => {
     const early = root()
-    vm.runInNewContext(THEME_SCRIPT, { localStorage: store(JSON.stringify(theme)), document: { documentElement: early } })
+    vm.runInNewContext(THEME_SCRIPT, { localStorage: storage({ [THEME_KEY]: JSON.stringify({ palette }) }), document: { documentElement: early } })
     const later = root()
-    showTheme(theme, later)
+    showPalette(palette, later)
     expect([...early.attributes]).toEqual([...later.attributes])
   })
 
   it('comes to no harm from what is kept, or from no storage', () => {
-    for (const bad of ['{', 'null', '{"mode":"\\"><script>"}']) {
+    for (const bad of ['{', 'null', '[]', '{"palette":"\\"><script>"}']) {
       const r = root()
-      vm.runInNewContext(THEME_SCRIPT, { localStorage: store(bad), document: { documentElement: r } })
+      vm.runInNewContext(THEME_SCRIPT, { localStorage: storage({ [THEME_KEY]: bad }), document: { documentElement: r } })
       expect(r.attributes.size).toBe(0)
     }
     expect(() => vm.runInNewContext(THEME_SCRIPT, {}) as unknown).not.toThrow()
   })
 
-  it('applies at once when chosen, is kept, and is told to the desktop app', () => {
+  it('applies at once when chosen, is kept, and tells whatever shows it', () => {
     const r = root()
-    const kept = new Map<string, string>()
-    const setTheme = vi.fn()
+    const kept = storage()
     vi.stubGlobal('document', { documentElement: r })
-    vi.stubGlobal('window', { localStorage: { setItem: (k: string, v: string) => void kept.set(k, v), getItem: (k: string) => kept.get(k) ?? null }, studioNative: { setTheme } })
-    const theme: Theme = { mode: 'light', palette: 'neutral' }
-    chooseTheme(theme)
-    expect(r.attributes.get('data-theme')).toBe('light')
-    expect(readTheme()).toEqual(theme)
-    expect(setTheme).toHaveBeenCalledWith(theme)
+    vi.stubGlobal('window', { localStorage: kept })
+    const told = vi.fn()
+    const stop = subscribePalette(told)
+    choosePalette('neutral')
+    expect(r.attributes.get('data-palette')).toBe('neutral')
+    expect(readPalette()).toBe('neutral')
+    expect(currentPalette()).toBe('neutral')
+    expect(told).toHaveBeenCalledOnce()
+    stop()
+    choosePalette('fornax')
+    expect(told).toHaveBeenCalledOnce()
+    expect(JSON.parse(kept.getItem(THEME_KEY) ?? '')).toEqual({ palette: 'fornax' })
+  })
+})
+
+describe('the scheme Studio kept before Desk\'s Appearance', () => {
+  const cases = [
+    { kept: { mode: 'dark', palette: 'neutral' }, desk: null, scheme: 'dark' },
+    { kept: { mode: 'light' }, desk: null, scheme: 'light' },
+    // Following the system is Desk's default: nothing to move.
+    { kept: { mode: 'system', palette: 'neutral' }, desk: null, scheme: null },
+    // Desk's own choice is newer: it stands.
+    { kept: { mode: 'dark' }, desk: 'light', scheme: 'light' },
+    { kept: { mode: '<b>' }, desk: null, scheme: null },
+  ] as const
+
+  it.each(cases)('moves to Desk\'s key once, and leaves the palette: $kept.mode over $desk', ({ kept, desk, scheme }) => {
+    const s = storage({ [THEME_KEY]: JSON.stringify(kept), ...(desk ? { [SCHEME_KEY]: desk } : {}) })
+    migrateMode(() => s)
+    expect(s.getItem(SCHEME_KEY)).toBe(scheme)
+    const { mode: _mode, ...rest } = kept as { mode: string; palette?: string }
+    expect(JSON.parse(s.getItem(THEME_KEY) ?? '')).toEqual(rest)
+    // Once: a later choice of Desk's is not put back.
+    s.removeItem(SCHEME_KEY)
+    migrateMode(() => s)
+    expect(s.getItem(SCHEME_KEY)).toBeNull()
+  })
+
+  it.each(cases)('moves the same in the page\'s head, before Desk\'s script puts it on the page: $kept.mode over $desk', ({ kept, desk, scheme }) => {
+    const s = storage({ [THEME_KEY]: JSON.stringify(kept), ...(desk ? { [SCHEME_KEY]: desk } : {}) })
+    const r = root()
+    vm.runInNewContext(`${THEME_SCRIPT};${COLOR_SCHEME_SCRIPT}`, { localStorage: s, document: { documentElement: r } })
+    expect(s.getItem(SCHEME_KEY)).toBe(scheme)
+    expect(r.attributes.get('data-theme') ?? null).toBe(scheme)
+    const by = storage({ [THEME_KEY]: JSON.stringify(kept), ...(desk ? { [SCHEME_KEY]: desk } : {}) })
+    migrateMode(() => by)
+    expect([...s.kept]).toEqual([...by.kept])
+  })
+
+  it('leaves storage alone when there is no mode to move, or nothing it can read', () => {
+    for (const value of [JSON.stringify({ palette: 'neutral' }), '{', '[]']) {
+      const s = storage({ [THEME_KEY]: value })
+      migrateMode(() => s)
+      expect([...s.kept]).toEqual([[THEME_KEY, value]])
+    }
+    expect(() => migrateMode(() => { throw new Error('no storage') })).not.toThrow()
   })
 })
 

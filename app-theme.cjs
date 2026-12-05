@@ -1,6 +1,6 @@
 // app-theme.cjs: the page's theme, as the desktop app needs it: for the window's own chrome (title bar, menus, dialogs) and
 // for a new window's background until the page has painted, so a start doesn't flash another theme. The page has the
-// say (theme.ts keeps the choice); this is its copy, in a file beside the app's settings. Apart from main.cjs, for the tests.
+// say (Desk keeps the scheme, theme.ts the palette); this is its copy, in a file beside the app's settings. Apart from main.cjs, for the tests.
 const fs = require('fs');
 const path = require('path');
 

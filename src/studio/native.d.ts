@@ -5,7 +5,7 @@ interface StudioNative {
   showFile(file: string): void
   /** The app's menu bar, for desk's MenuBar to put the page's menus in. */
   readonly menus?: import('@liberation-data/desk/react').MenuHost
-  /** Tells the app the theme the page has (theme.ts), for its own chrome and its next start. */
+  /** Tells the app the theme the page has (Desk's scheme and theme.ts's palette, App.tsx), for its own chrome and its next start. */
   setTheme?(theme: { mode: string; palette: string }): void
   /** What is running (about.cjs), the home folder shortened. */
   about?(): Promise<import('./aboutText').AboutFacts | null>

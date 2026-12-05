@@ -180,27 +180,8 @@ html, body { height: 100%; margin: 0; }
 .desk-button:disabled, .desk-segment:disabled, .desk-popup-button:disabled, .desk-popup-option[aria-disabled] { opacity: 1; color: var(--desk-muted); }
 .desk-button:disabled:not([data-intent="quiet"]) { border-color: var(--desk-rule); background: color-mix(in srgb, var(--desk-ink) 5%, var(--desk-surface)); box-shadow: none; }
 
-/* Settings */
-.studio-settings { display: flex; flex-direction: column; gap: var(--desk-space-5); padding: var(--desk-space-5); overflow: auto; }
-
-/* About: a name and its value to a line, all of it selectable. */
-.studio-about { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: 0; color: var(--desk-ink); font-size: var(--desk-text-body); }
-p.studio-about { padding: var(--desk-space-5); box-sizing: border-box; }
-.studio-about-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--desk-space-5); user-select: text; }
-.studio-about-scroll > * { max-width: 560px; margin-inline: auto; }
-.studio-about-brand { display: flex; flex-direction: column; align-items: center; gap: var(--desk-space-2); padding-bottom: var(--desk-space-4); text-align: center; }
-.studio-about-brand h2 { margin: 0; font-size: var(--desk-text-title); font-weight: 600; }
-.studio-about-brand h2 span { font-weight: 400; color: var(--desk-muted); }
-.studio-about-brand p, .studio-about-none { margin: 0; color: var(--desk-muted); text-align: center; text-wrap: balance; }
-.studio-about h3 { margin: var(--desk-space-4) 0 var(--desk-space-1); font-size: var(--desk-text-small); font-weight: 600; color: var(--desk-muted); }
-.studio-about dl { margin: 0; padding: var(--desk-space-2) 0; border-block: 1px solid var(--desk-rule); }
-.studio-about dl div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--desk-space-3); align-items: baseline; padding: 3px 0; }
-.studio-about dt { color: var(--desk-muted); font-size: var(--desk-text-small); }
-.studio-about dd { margin: 0; overflow-wrap: anywhere; }
-.studio-about dd[data-unknown] { color: var(--desk-muted); }
-.studio-about-note { display: block; margin-top: 2px; color: var(--desk-muted); font-size: var(--desk-text-small); }
-.studio-about-copy { margin-block: var(--desk-space-4) 0; color: var(--desk-muted); font-size: var(--desk-text-small); text-align: center; }
-.studio-about-foot { display: flex; align-items: center; gap: var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-5); border-top: 1px solid var(--desk-rule); }
+/* A window's word that what it shows is the desktop app's, in a browser. */
+.studio-browser-note { margin: 0; padding: var(--desk-space-5); color: var(--desk-ink); font-size: var(--desk-text-body); }
 
 /* Logs */
 .studio-logs { display: flex; flex-direction: column; height: 100%; min-height: 0; }
