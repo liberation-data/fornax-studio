@@ -2,7 +2,7 @@ import { applyTheme, findDeskHost } from '@liberation-data/desk'
 import type { DeskTheme } from '@liberation-data/desk'
 
 /*
- * Studio as a workspace in a Desk host (Embabel Worlds, say): the host draws one menu bar and dock for every app, wears one
+ * Studio as a workspace in a Desk host: the host draws one menu bar and dock for every app, wears one
  * theme, and starts Studio's server with the host's Fornax4j server to use, not one of its own (FORNAX_LOCAL=off). So hosted,
  * Studio shows the work that server does for it and leaves out what belongs to the machine: the models' memory, getting
  * models, loading and unloading them (another app may be using them), and the long renders (song, video) that would want the whole
