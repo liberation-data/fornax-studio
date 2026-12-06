@@ -1,4 +1,4 @@
-// Puts what desk-server.cjs needs beside Next's standalone server, where a Desk host (Embabel Worlds) runs it: the entry,
+// Puts what desk-server.cjs needs beside Next's standalone server, where a Desk host runs it: the entry,
 // its helpers, and @liberation-data/desk/backend, which Next's file tracing leaves out because no page imports it.
 // Run by `npm run build`, after Next's build.
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

@@ -1,5 +1,5 @@
-// hosted-server.cjs: the parts of desk-server.cjs a test can drive without starting Next or Java. Studio hosted in a Desk host
-// (Embabel Worlds): the launch message the host writes on stdin, and the gate in front of Next's handler that proves each
+// hosted-server.cjs: the parts of desk-server.cjs a test can drive without starting Next or Java. Studio hosted in a Desk host:
+// the launch message the host writes on stdin, and the gate in front of Next's handler that proves each
 // response came from this server (attestation v1, Desk's README, "A hosted app's backend"), trades the host's one-time token
 // for a session cookie, and keeps /api for a signed-in page.
 'use strict';

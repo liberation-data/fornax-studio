@@ -1,4 +1,4 @@
-// desk-server.cjs: Studio hosted in a Desk host (Embabel Worlds). The host runs it with its own Node, from Studio's
+// desk-server.cjs: Studio hosted in a Desk host. The host runs it with its own Node, from Studio's
 // .next/standalone (the build copies it there), and writes one line of JSON on stdin: the secret for this launch, the port
 // to listen on, the host's Fornax4j server and its key (or null), and a private data folder. stdin then stays open as the
 // lease: when it closes, the host has gone, and so does Studio.
