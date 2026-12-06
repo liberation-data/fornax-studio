@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
 import { ModelLists, Models, NoMatches } from './Models'
+import type { ModelsProps } from './Models'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -101,5 +102,32 @@ describe('NoMatches', () => {
     expect(clear?.props.children).toBe('Clear the search')
     clear?.props.onClick()
     expect(onClear).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Load and Unload', () => {
+  beforeEach(() => given(status(model('here', 'here'), model('there', 'there', { loaded: true }))))
+  const drawn = (props: ModelsProps) => renderToStaticMarkup(createElement(Models, props))
+  const buttons = (html: string) =>
+    [...html.matchAll(/(<span title="([^"]*)">)?(<button[^>]*>)(Load|Unload)</g)].map(m => `${m[4]}${/\bdisabled\b/.test(m[3] ?? '') ? ' disabled' : ''}${m[2] ? ` (${m[2]})` : ''}`)
+
+  it('loads and unloads each model, unless one says why it can’t', () => {
+    expect(buttons(drawn({ readOnly: false }))).toEqual(['Load', 'Unload'])
+    const managed = buttons(drawn({ readOnly: false, rowDisabled: m => (m.id === 'there' ? 'Managed by the server' : null) }))
+    expect(managed).toEqual(['Load', 'Unload disabled (Managed by the server)'])
+  })
+
+  it('has no Load or Unload, and nothing to get, read-only', () => {
+    const html = drawn({ readOnly: true })
+    expect(buttons(html)).toEqual([])
+    expect(html).not.toContain('Get models')
+  })
+
+  it('counts no models to get, read-only, so a search that matches nothing says so', () => {
+    given(status())
+    const html = renderToStaticMarkup(createElement(ModelLists, { query: 'whisper', onQuery: () => {}, readOnly: true }))
+    expect(html).toContain('No models match')
+    expect(html).toContain('Nothing in the cache that Fornax can run yet.')
+    expect(html).not.toContain('Get one above')
   })
 })

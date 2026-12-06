@@ -7,13 +7,15 @@ import {
   useOpenSettings,
 } from '@liberation-data/desk/react'
 import type { DeskApp } from '@liberation-data/desk/react'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { version } from '../../package.json'
 import { useAbout, useStudioFacts } from './About'
 import { Chat } from './Chat'
 import { Colours, usePalette } from './Colours'
 import { ImageWindow } from './Image'
+import { HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
+import type { SignIn } from './hosted'
 import { InspectWindow } from './Inspect'
 import { Logs } from './Logs'
 import { Models } from './Models'
@@ -24,6 +26,7 @@ import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
+import { DOCK_ICONS, dockImage } from './dockIcons'
 import { roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
 import { migrateMode } from './theme'
@@ -54,14 +57,14 @@ if (typeof window !== 'undefined') migrateMode()
  * Fornax4j Studio" and "Settings…" (⌘,) at the top of the app menu, and draws both windows. What is running comes from the
  * desktop app; in a browser there are no facts, so no Copy, and the note says why.
  */
-export const studioApp = (desktop = typeof window !== 'undefined' && typeof window.studioNative?.about === 'function'): DeskApp => ({
+export const studioApp = (desktop = typeof window !== 'undefined' && typeof window.studioNative?.about === 'function', hosted = isHosted()): DeskApp => ({
   name: STUDIO_NAME,
   // eslint-disable-next-line @next/next/no-img-element -- the app's own icon
   icon: <img src="/icon.svg" alt="" width={96} height={96} />,
   version,
   description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
   links: HELP_LINKS,
-  ...(desktop ? { facts: useStudioFacts } : { note: 'What is running is told by the desktop app, and this is a browser.' }),
+  ...(desktop ? { facts: useStudioFacts } : { note: hosted ? HOSTED_NOTE : 'What is running is told by the desktop app, and this is a browser.' }),
   legal: 'Fornax is open source, under the Apache License 2.0. © Liberation Data',
   settings: { appearance: { scheme: true, theme: <Colours /> } },
 })
@@ -99,20 +102,21 @@ const icon = (path: string) => (
 )
 
 const DOCK = [
-  dockItem({ id: 'models', label: 'Models', description: 'What is in the cache, what is loaded, the memory in use, and models to get', icon: icon('M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5') }),
-  dockItem({ id: 'chat', label: 'Chat', description: 'Chat with a GGUF model, and watch it call tools', icon: icon('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8 12h.01M12 12h.01M16 12h.01') }),
-  dockItem({ id: 'image', label: 'Image', description: 'A prompt in, an image out', icon: icon('M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM20 15l-5-5L5 20') }),
-  dockItem({ id: 'song', label: 'Song', description: 'A style and lyrics in, a song out', icon: icon('M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z') }),
-  dockItem({ id: 'video', label: 'Video', description: 'A prompt in, a clip with sound out', icon: icon('M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM16 10l5-3v10l-5-3') }),
-  dockItem({ id: 'inspect', label: 'Inspect', description: 'An image and a question in, an answer or JSON out', icon: icon('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6M11 8v6') }),
-  dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M15 21H9') }),
+  dockItem({ id: 'models', label: 'Models', description: 'What is in the cache, what is loaded, the memory in use, and models to get', icon: icon(DOCK_ICONS.models), image: dockImage('models') }),
+  dockItem({ id: 'chat', label: 'Chat', description: 'Chat with a GGUF model, and watch it call tools', icon: icon(DOCK_ICONS.chat), image: dockImage('chat') }),
+  dockItem({ id: 'image', label: 'Image', description: 'A prompt in, an image out', icon: icon(DOCK_ICONS.image), image: dockImage('image') }),
+  dockItem({ id: 'song', label: 'Song', description: 'A style and lyrics in, a song out', icon: icon(DOCK_ICONS.song), image: dockImage('song') }),
+  dockItem({ id: 'video', label: 'Video', description: 'A prompt in, a clip with sound out', icon: icon(DOCK_ICONS.video), image: dockImage('video') }),
+  dockItem({ id: 'inspect', label: 'Inspect', description: 'An image and a question in, an answer or JSON out', icon: icon(DOCK_ICONS.inspect), image: dockImage('inspect') }),
+  dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon(DOCK_ICONS.transcribe), image: dockImage('transcribe') }),
   dockSeparator('system'),
-  dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon('M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4') }),
+  dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon(DOCK_ICONS.memory), image: dockImage('memory') }),
   // Desk adds the gear and About after Memory, from the app's declaration.
 ]
 
-function Studio() {
+function Studio({ hosted }: { hosted: boolean }) {
   const { refresh, problem, unseen } = useStudio()
+  const shown = useMemo(() => shownWhen(hosted), [hosted])
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
   const openSettings = useOpenSettings()
@@ -126,12 +130,12 @@ function Studio() {
   useEffect(() => window.studioNative?.setTheme?.({ mode: scheme, palette }), [scheme, palette])
 
   const openMemory = useCallback(() => desk.open('memory'), [])
-  const memoryWidget = useMemoryWidget(openMemory, about?.backend ?? null)
+  const memoryWidget = useMemoryWidget(hosted ? null : openMemory, hosted ? null : about?.backend ?? null)
   const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
 
-  const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets }), [refresh, widgets])
-  // Each kind of work's results not yet seen, on its item.
-  const dock = useMemo(() => badged(DOCK, unseen), [unseen])
+  const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets, hosted }), [refresh, widgets, hosted])
+  // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio.
+  const dock = useMemo(() => badged(dockFor(hosted), unseen), [unseen, hosted])
 
   return (
     <div className="studio">
@@ -140,21 +144,17 @@ function Studio() {
         <Desktop
           widgets={widgets}
           title={title}
-          renderWindow={renderWindow}
+          renderWindow={hosted ? renderHostedWindow : renderWindow}
           info={infoOf}
           limits={id => LIMITS[id] ?? null}
           empty={
             <div className="studio-hint studio-welcome">
               <h2>{STUDIO_NAME}</h2>
-              <p>Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.</p>
+              <p>{hosted
+                ? 'Open-weight models as plain Java calls, on this machine’s Fornax4j server. Try a chat model, an image model, a vision model or a speech-to-text model.'
+                : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
               <div className="studio-hint-actions">
-                <Button onClick={() => desk.open('models')}>Models</Button>
-                <Button onClick={() => desk.open('chat')}>Chat</Button>
-                <Button onClick={() => desk.open('image')}>Image</Button>
-                <Button onClick={() => desk.open('song')}>Song</Button>
-                <Button onClick={() => desk.open('video')}>Video</Button>
-                <Button onClick={() => desk.open('inspect')}>Inspect</Button>
-                <Button onClick={() => desk.open('transcribe')}>Transcribe</Button>
+                {WORK.filter(shown).map(id => <Button key={id} onClick={() => desk.open(id)}>{title(id)}</Button>)}
               </div>
             </div>
           }
@@ -165,20 +165,44 @@ function Studio() {
   )
 }
 
+/** The buttons on an empty desk, in their order. */
+const WORK = ['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe']
+
+/** Hosted, a window Studio has no place for is never drawn, even asked for by a link (openFromQuery) or a kept layout. */
+export function renderHostedWindow(id: string): ReactNode {
+  return shownWhen(true)(id) ? renderWindow(id) : null
+}
+
+/** The dock, hosted or not: hosted, without the work it has no place for. */
+export const dockFor = (hosted: boolean) => (hosted ? DOCK.filter(entry => entry.type !== 'item' || shownWhen(true)(entry.id)) : DOCK)
+
 export function App() {
-  const app = useMemo(() => studioApp(), [])
+  const hosted = useMemo(isHosted, [])
+  const app = useMemo(() => studioApp(undefined, hosted), [hosted])
+  // Hosted, every /api call needs the session cookie, so the page signs in with the host's token before it asks for anything.
+  const [session, setSession] = useState<SignIn | null>(hosted ? null : 'signed in')
+  useEffect(() => {
+    if (hosted) void signIn().then(setSession)
+  }, [hosted])
   return (
-    <DeskShell desk={desk} app={app}>
-      <StudioProvider>
-        <Studio />
-      </StudioProvider>
+    <DeskShell desk={desk} app={app} onTheme={hosted ? wearHostTheme : undefined}>
+      {session === 'signed in' ? (
+        <StudioProvider>
+          <Studio hosted={hosted} />
+        </StudioProvider>
+      ) : (
+        <div className="studio-hint studio-welcome">
+          <h2>{STUDIO_NAME}</h2>
+          <p>{session === null ? 'Signing in to this workspace…' : 'This workspace did not let Studio sign in. Close it and open it again.'}</p>
+        </div>
+      )}
     </DeskShell>
   )
 }
 
 /** For a screenshot or a link: the windows to open at start, from ?open=chat,models (the last is in front). */
 export function openFromQuery(search: string, desk: Desk, openSettings: () => void) {
-  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => Object.hasOwn(TITLES, id) || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
+  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => (Object.hasOwn(TITLES, id) && shownWhen(isHosted())(id)) || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
   // Desk's own panels open as its dock and menu open them.
   for (const id of ids) {
     if (id === SETTINGS_WINDOW) openSettings()

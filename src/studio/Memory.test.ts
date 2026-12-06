@@ -42,7 +42,7 @@ describe('the Memory window', () => {
 
 describe('the Memory widget', () => {
   const text = (engine: string | null) => renderToStaticMarkup(createElement(WidgetText, { engine }))
-  const widgetOf = (open: () => void, engine: string | null = 'Vulkan') => {
+  const widgetOf = (open: (() => void) | null, engine: string | null = 'Vulkan') => {
     let made: ReturnType<typeof useMemoryWidget> = null
     renderToStaticMarkup(createElement(() => ((made = useMemoryWidget(open, engine)), null)))
     return made as ReturnType<typeof useMemoryWidget>
@@ -68,6 +68,10 @@ describe('the Memory widget', () => {
     const html = renderToStaticMarkup(createElement(() => memory.content))
     expect(html).toContain('studio-widget-lines')
     expect(html).toContain('1 loaded')
+  })
+  it('opens nothing when given nothing to open, as hosted, where there is no Memory window', () => {
+    given({ status: status(model('one')) })
+    expect(widgetOf(null)).not.toHaveProperty('onSelect')
   })
   it('says aloud that the backend stopped answering', () => {
     given({ problem: 'HTTP 502' })

@@ -57,9 +57,10 @@ export function Memory() {
 /**
  * The desk's widget in its top right corner, behind the windows unless the person keeps it in front (Window menu): what Fornax
  * holds, the GPU's memory and the engine it runs on. Choosing it opens Memory. There only once the backend has answered, or
- * failed to; it says so aloud when the backend stops answering, and nothing else.
+ * failed to; it says so aloud when the backend stops answering, and nothing else. With no `open` (hosted, where there is no
+ * Memory window) it only shows.
  */
-export function useMemoryWidget(open: () => void, engine: string | null): Widget | null {
+export function useMemoryWidget(open: (() => void) | null, engine: string | null): Widget | null {
   const { status, problem } = useStudio()
   // The content reads the status itself: a new widget only when it comes or goes, the backend goes down or comes back, or the engine is known.
   const shown = Boolean(status || problem)
@@ -68,7 +69,7 @@ export function useMemoryWidget(open: () => void, engine: string | null): Widget
     id: 'status',
     label: 'Status',
     content: <span className="studio-widget-lines"><WidgetText engine={engine} /></span>,
-    onSelect: open,
+    ...(open ? { onSelect: open } : {}),
     ...(down ? { announce: 'Fornax backend not answering' } : {}),
   }), [shown, down, engine, open])
 }
