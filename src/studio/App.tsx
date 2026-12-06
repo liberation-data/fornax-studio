@@ -130,7 +130,7 @@ function Studio({ hosted }: { hosted: boolean }) {
   useEffect(() => window.studioNative?.setTheme?.({ mode: scheme, palette }), [scheme, palette])
 
   const openMemory = useCallback(() => desk.open('memory'), [])
-  const memoryWidget = useMemoryWidget(openMemory, hosted ? null : about?.backend ?? null)
+  const memoryWidget = useMemoryWidget(hosted ? null : openMemory, hosted ? null : about?.backend ?? null)
   const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
 
   const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets, hosted }), [refresh, widgets, hosted])

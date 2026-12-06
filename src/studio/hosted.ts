@@ -5,7 +5,7 @@ import type { DeskTheme } from '@liberation-data/desk'
  * Studio as a workspace in a Desk host (Embabel Worlds, say): the host draws one menu bar and dock for every app, wears one
  * theme, and starts Studio's server with the host's Fornax4j server to use, not one of its own (FORNAX_LOCAL=off). So hosted,
  * Studio shows the work that server does for it and leaves out what belongs to the machine: the models' memory, getting
- * models, loading and unloading them (Me may be holding them), and the long renders (song, video) that would want the whole
+ * models, loading and unloading them (another app may be using them), and the long renders (song, video) that would want the whole
  * GPU. They stay in the desktop app.
  */
 
@@ -43,7 +43,13 @@ export type SignIn = 'signed in' | 'no token' | 'refused'
  * a second call gets none.
  */
 export async function signIn(bridge: unknown = findDeskHost(), post: typeof fetch = fetch): Promise<SignIn> {
-  const token = await (bridge as TokenBridge | null)?.token?.()
+  // A bridge that fails to give a token is refused like a backend that says no, so the page never waits on it for ever.
+  let token
+  try {
+    token = await (bridge as TokenBridge | null)?.token?.()
+  } catch {
+    return 'refused'
+  }
   if (typeof token !== 'string' || token === '') return 'no token'
   try {
     const response = await post('/desk/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })

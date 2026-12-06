@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
 import { DeskProvider } from '@liberation-data/desk/react'
-import { App, dockFor, studioApp } from './App'
+import { App, dockFor, openFromQuery, studioApp } from './App'
 import { DOCK_ICONS, dockImage } from './dockIcons'
 import { HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
@@ -55,6 +55,14 @@ describe('hosted', () => {
     expect(labels(window?.items).some((label: string) => ['song', 'video', 'memory'].includes(label))).toBe(false)
   })
 
+  it('opens from ?open= only the windows it has, so a link can’t bring back songs, video or Memory', () => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('deskHost', bridge())
+    const desk = createDesk()
+    openFromQuery('?open=song,video,memory,chat', desk, () => {})
+    expect(desk.getState().windows.map(w => w.id)).toEqual(['chat'])
+  })
+
   it('says in About what a workspace leaves out', () => {
     expect(studioApp(false, true).note).toBe(HOSTED_NOTE)
     expect(studioApp(false, false).note).not.toBe(HOSTED_NOTE)
@@ -98,6 +106,12 @@ describe('signing in', () => {
   it('is refused when the backend refuses, or can’t be reached', async () => {
     expect(await signIn(bridge(), async () => new Response(null, { status: 403 }))).toBe('refused')
     expect(await signIn(bridge(), async () => { throw new TypeError('offline') })).toBe('refused')
+  })
+
+  it('is refused, not left signing in for ever, when the host fails to give a token', async () => {
+    const post = vi.fn()
+    expect(await signIn(bridge(async () => { throw new Error('bridge gone') }), post)).toBe('refused')
+    expect(post).not.toHaveBeenCalled()
   })
 })
 
