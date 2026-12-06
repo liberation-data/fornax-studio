@@ -197,6 +197,12 @@ npm test                                   # the page's helpers, the proxy, how 
 ./gradlew :fornax-studio-server:test         # in the Fornax checkout: every route, over HTTP, with the engines stubbed
 ```
 
+To start the app for a test or a check, use `npm run electron:test`, not `npm run electron`. On Linux it runs under
+Xvfb (`xorg-x11-server-Xvfb` on Fedora, `xvfb` on Ubuntu), so no window appears on anyone's screen. Without Xvfb, as on
+macOS, it warns and sets `FORNAX_STUDIO_TEST_WINDOWS=background`: the window opens without taking focus, small, at the
+bottom right, and a second launch doesn't bring it forward. Only an unpackaged build reads that flag. A run that's meant
+to be seen uses `npm run electron`.
+
 `checks.yml` runs `npm run typecheck` and `npm test` on every pull request and on main. Among them, `file-names.test.mjs`
 fails on tracked paths that differ only in case (such as `Inspect.tsx` and `inspect.ts`), which a case-blind file system,
 macOS's, takes for one.
