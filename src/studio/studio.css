@@ -166,17 +166,6 @@ html, body { height: 100%; margin: 0; }
 .studio-transcript-head { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-2); }
 .studio-transcript-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--desk-text-body); line-height: 1.55; user-select: text; }
 
-/*
- * The (i) sits on the far side from the window controls: the end of the bar on a Mac (desk already
- * does that), the start on GNOME and Windows. desk's base rule gives it margin-left: auto for the Mac
- * look, which on GNOME combines with its margin-right: auto and centres it beside the title.
- * Remove once desk scopes that rule to the Mac look.
- */
-[data-look="gnome"] .desk-titlebar > .desk-popover-anchor:has(> .desk-window-info),
-[data-look="windows"] .desk-titlebar > .desk-popover-anchor:has(> .desk-window-info) {
-  margin-left: 0;
-}
-
 /* Getting a model: the sheet before a download, and the token for a gated repo. */
 .studio-get-sheet { display: flex; flex-direction: column; gap: var(--desk-space-3); max-width: 36rem; }
 .studio-get-token { display: flex; flex-direction: column; gap: var(--desk-space-2); }

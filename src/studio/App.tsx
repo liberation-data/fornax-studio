@@ -1,6 +1,6 @@
 'use client'
 
-import { createDesk, windowType } from '@liberation-data/desk'
+import { createDesk } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
@@ -27,7 +27,7 @@ import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS, dockImage } from './dockIcons'
-import { roomyDesk } from './placement'
+import { limitsOfKind, roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
 import { migrateMode } from './theme'
 import { badged } from './unseen'
@@ -47,11 +47,8 @@ const LIMITS: Record<string, WindowLimits> = {
   memory: { minWidth: 480, minHeight: 320 },
 }
 
-/** A window's limits, by its kind (`chat#2` is a chat), from LIMITS' own keys only: `constructor` is no kind. */
-export function limitsOf(id: string): WindowLimits | null {
-  const type = windowType(id)
-  return Object.hasOwn(LIMITS, type) ? (LIMITS[type] ?? null) : null
-}
+/** A window's limits, a second one's too (`chat#2` is a chat). */
+export const limitsOf = (id: string): WindowLimits | null => limitsOfKind(LIMITS, id)
 
 const desk = roomyDesk(createDesk, LIMITS)
 

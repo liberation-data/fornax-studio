@@ -23,6 +23,9 @@ const MIDDLE = 2
 
 export type Limits = Readonly<Record<string, WindowLimits>>
 
+/** A window's limits, by its kind (`chat#2` is a chat), from the table's own keys only: `constructor` is no kind. */
+export const limitsOfKind = (limits: Limits, id: WindowId): WindowLimits | null => new Map(Object.entries(limits)).get(windowType(id)) ?? null
+
 export const isRoomy = (room: Frame): boolean => room.width > OPENING.width || room.height > OPENING.height
 
 /** The area windows open in: in the middle of the desk's room, and no larger than OPENING. */
@@ -36,7 +39,7 @@ export function openingArea(room: Frame): Frame {
 export function openingFrame(id: WindowId, step: number, room: Frame, limits: Limits): Frame {
   const area = openingArea(room)
   const type = windowType(id)
-  const min = new Map(Object.entries(limits)).get(type)
+  const min = limitsOfKind(limits, id)
   // Its preferred length or what the cascade leaves of the area, but no less than its minimum, nor more than the area.
   const fit = (wanted: number, length: number, steps: number, least = 0) => Math.min(length, Math.max(least, Math.min(wanted, length - steps)))
   const fall = (STEPS - 1) * STEP.y
@@ -95,7 +98,7 @@ export function roomyDesk(
   return {
     ...desk,
     open: (id, options = {}) => desk.open(id, opening(id, options)),
-    // Desk's own openInstance opens through its own open, not this one (since 0.52), so a second window is placed here too.
+    // Desk's own openInstance opens through its own open, not this one (since 0.51), so a second window is placed here too.
     openInstance: (type, options = {}) => desk.openInstance(type, opening(type, options)),
   }
 }
