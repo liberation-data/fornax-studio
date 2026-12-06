@@ -1,6 +1,6 @@
 'use client'
 
-import { createDesk } from '@liberation-data/desk'
+import { createDesk, windowType } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
@@ -45,6 +45,12 @@ const LIMITS: Record<string, WindowLimits> = {
   transcribe: { minWidth: 720, minHeight: 440 },
   logs: { minWidth: 480, minHeight: 320 },
   memory: { minWidth: 480, minHeight: 320 },
+}
+
+/** A window's limits, by its kind (`chat#2` is a chat), from LIMITS' own keys only: `constructor` is no kind. */
+export function limitsOf(id: string): WindowLimits | null {
+  const type = windowType(id)
+  return Object.hasOwn(LIMITS, type) ? (LIMITS[type] ?? null) : null
 }
 
 const desk = roomyDesk(createDesk, LIMITS)
@@ -146,7 +152,7 @@ function Studio({ hosted }: { hosted: boolean }) {
           title={title}
           renderWindow={hosted ? renderHostedWindow : renderWindow}
           info={infoOf}
-          limits={id => LIMITS[id] ?? null}
+          limits={limitsOf}
           empty={
             <div className="studio-hint studio-welcome">
               <h2>{STUDIO_NAME}</h2>

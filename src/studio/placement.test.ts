@@ -190,6 +190,30 @@ describe('the cascade', () => {
     const [a, b] = framesOf(desk)
     expect([(b?.x ?? 0) - (a?.x ?? 0), (b?.y ?? 0) - (a?.y ?? 0)]).toEqual([32, 28])
   })
+
+  it('fills the desk with a second window on a desk no larger than the area, as with the first', () => {
+    const desk = deskIn(room(1366, 768))
+    desk.open('chat')
+    expect(desk.openInstance('chat')).toBe('chat#2')
+    expect(desk.getState().windows).toEqual([{ id: 'chat', mode: 'filled' }, { id: 'chat#2', mode: 'filled' }])
+  })
+
+  it('opens a second window where its kind was kept, a step on, and as asked: a mode, a frame, a route', () => {
+    const { store } = memory()
+    const kept = { x: 1600, y: 800, width: 900, height: 500 }
+    store.save('chat', { mode: 'floating', frame: kept })
+    const desk = deskIn(r, store)
+    desk.setStage(() => ({ width: 2560, height: 1380 }))
+    desk.open('chat')
+    desk.openInstance('chat')
+    expect(framesOf(desk)).toEqual([kept, { ...kept, x: kept.x + 32, y: kept.y + 28 }])
+    const asked = deskIn(r)
+    const frame = { x: 1, y: 2, width: 800, height: 400 }
+    asked.openInstance('models', { frame })
+    asked.openInstance('models', { mode: 'filled', route: 'get' })
+    expect(asked.getState().windows).toEqual([{ id: 'models', mode: 'floating', frame }, { id: 'models#2', mode: 'filled' }])
+    expect(asked.getState().routes?.['models#2']).toBe('get')
+  })
 })
 
 describe('stageRoom', () => {
