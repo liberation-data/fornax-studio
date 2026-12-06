@@ -352,7 +352,7 @@ export function VideoWindow() {
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
       </div>
       {model && !model.loaded && !busy && (
-        <p className="desk-text-small desk-text-muted">The first clip loads {model.name} ({bytes(model.sizeBytes)}) onto the GPU first. A clip takes minutes.</p>
+        <p className="desk-text-small desk-text-muted">A clip takes minutes.</p>
       )}
     </Pane>
   )

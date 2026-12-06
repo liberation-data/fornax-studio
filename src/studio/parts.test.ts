@@ -1,0 +1,108 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Kind, Model, Status } from './api'
+import { ModelPicker, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder } from './parts'
+
+const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
+vi.mock('./state', () => ({ useStudio: () => studio.current }))
+
+const model = (id: string, more: Partial<Model> = {}): Model => ({
+  id, kind: 'chat', name: id, engine: 'llama.cpp', available: true, sizeBytes: 4.1 * 2 ** 30, parts: [], defaults: {}, loaded: false,
+  inUse: false, loading: false, lastUsed: null, loadSeconds: null, stub: false, license: null, ...more,
+})
+
+describe('modelState', () => {
+  it('reads loaded, loading, or neither, and a load asked for as loading', () => {
+    expect(modelState(model('a', { loaded: true }))).toBe('loaded')
+    expect(modelState(model('a', { loading: true }))).toBe('loading')
+    expect(modelState(model('a'))).toBe('unloaded')
+    expect(modelState(model('a'), true)).toBe('loading')
+    expect(modelState(model('a', { loaded: true }), true)).toBe('loaded')
+  })
+})
+
+describe('pickerOrder', () => {
+  it('puts the loaded first, then those loading, then the rest, each in its own order', () => {
+    const models = [model('a'), model('b', { loading: true }), model('c', { loaded: true }), model('d'), model('e', { loaded: true }), model('f')]
+    expect(pickerOrder(models, new Set(['f'])).map(m => m.id)).toEqual(['c', 'e', 'b', 'f', 'a', 'd'])
+    expect(pickerOrder([model('a'), model('b')]).map(m => m.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('pickerDetail', () => {
+  it('says the size, then loaded, loading, or that it loads when used and about how long that took', () => {
+    expect(pickerDetail(model('a', { loaded: true }))).toBe('4.10 GB · loaded')
+    expect(pickerDetail(model('a', { loading: true, loadSeconds: 8 }))).toBe('4.10 GB · loading…')
+    expect(pickerDetail(model('a'), true)).toBe('4.10 GB · loading…')
+    expect(pickerDetail(model('a', { loadSeconds: 7.6 }))).toBe('4.10 GB · loads when used, about 8 s')
+    expect(pickerDetail(model('a', { loadSeconds: 0.3 }))).toBe('4.10 GB · loads when used, about 1 s')
+    expect(pickerDetail(model('a', { loadSeconds: 150 }))).toBe('4.10 GB · loads when used, about 3 min')
+    expect(pickerDetail(model('a'))).toBe('4.10 GB · loads when used')
+  })
+
+  it('then says a stub, its licence and its traits', () => {
+    expect(pickerDetail(model('a', { loaded: true, stub: true, license: 'CC BY-NC 4.0: no commercial use' }))).toBe('4.10 GB · loaded · stub · CC BY-NC 4.0')
+  })
+})
+
+describe('chosenWords', () => {
+  it('says loaded, loading with the time it took before, or when it loads', () => {
+    expect(loadEstimate(null)).toBeNull()
+    expect(chosenWords(model('a', { loaded: true, loadSeconds: 8 }), 'chat')).toBe('Loaded')
+    expect(chosenWords(model('a', { loading: true, loadSeconds: 8 }), 'chat')).toBe('Loading… (about 8 s)')
+    expect(chosenWords(model('a', { loading: true }), 'chat')).toBe('Loading…')
+    expect(chosenWords(model('a'), 'chat', true)).toBe('Loading…')
+    expect(chosenWords(model('a'), 'chat')).toBe('Not loaded: it loads with your next message')
+    expect(chosenWords(model('a', { loadSeconds: 8 }), 'chat')).toBe('Not loaded: it loads with your next message, about 8 s')
+  })
+
+  it('names what each window asks for', () => {
+    const asked: Record<Kind, string> = { chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript' }
+    for (const [kind, words] of Object.entries(asked)) expect(chosenWords(model('a'), kind as Kind)).toBe(`Not loaded: it loads with your next ${words}`)
+  })
+})
+
+describe('ModelPicker', () => {
+  const given = (models: Model[], chosen: Model | null, pending: string[] = []) => {
+    studio.current = { status: { models } as unknown as Status, chosen: () => chosen, choose: () => {}, pending: new Set(pending) }
+  }
+  const draw = (kind: Kind = 'chat') => renderToStaticMarkup(createElement(ModelPicker, { kind }))
+  const state = (html: string) => /<span class="studio-picker-state[^"]*" role="status">(.*?)<\/span>$/.exec(html.replace(/<\/div>$/, ''))?.[1]
+
+  beforeEach(() => given([], null))
+
+  it('shows the chosen model\'s light on the picker, and its state in words beside it', () => {
+    const loaded = model('qwen', { loaded: true })
+    given([model('big'), loaded], loaded)
+    const html = draw()
+    expect(html).toMatch(/<button[^>]*class="desk-popup-button"[^>]*><span class="desk-popup-icon" aria-hidden="true"><span[^>]*data-color="green"/)
+    expect(state(html)).toBe('Loaded')
+  })
+
+  it('gives a model loading an amber light, and one only on disk none, with when it loads', () => {
+    const loading = model('qwen', { loading: true, loadSeconds: 8 })
+    given([loading], loading)
+    const amber = draw()
+    expect(amber).toMatch(/<span class="desk-popup-icon" aria-hidden="true"><span[^>]*data-color="amber"/)
+    expect(state(amber)).toBe('Loading… (about 8 s)')
+
+    const idle = model('qwen', { loadSeconds: 8 })
+    given([idle], idle)
+    const html = draw('chat')
+    expect(html).not.toContain('desk-popup-icon')
+    expect(state(html)).toBe('Not loaded: it loads with your next message, about 8 s')
+  })
+
+  it('counts a load asked for in the Models window as loading', () => {
+    const asked = model('qwen')
+    given([asked], asked, ['qwen'])
+    const html = draw()
+    expect(html).toContain('data-color="amber"')
+    expect(state(html)).toBe('Loading…')
+  })
+
+  it('says nothing beside an empty picker', () => {
+    expect(draw()).not.toContain('role="status"')
+  })
+})

@@ -75,6 +75,10 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
   backend fails to start, this window opens with the reason.
 
+Each window's model picker lists the models of its kind in the cache, the loaded ones first, then those loading. One not
+loaded says it loads when used, and about how long its last load took. The chosen model's light is on the picker (green loaded,
+amber loading), and its state is said in words beside it.
+
 An image, song, clip or transcript that finishes while its window is behind another or minimised, or Studio is hidden or behind another app,
 puts a count on that window's dock item ("Image, 2 new images" to a screen reader), until the window is in front again.
 Closing the window lets its results go, and the count with them.

@@ -54,6 +54,12 @@ html, body { height: 100%; margin: 0; }
 .studio-meter-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--studio-ember-soft), var(--studio-ember)); transition: width 300ms var(--desk-ease); }
 .studio-meter-fill[data-high] { background: var(--desk-bad); }
 .studio-state { display: inline-flex; align-items: center; gap: var(--desk-space-2); }
+/* The model picker, and the chosen model's state beside it. */
+.studio-picker { display: flex; align-items: center; flex-wrap: wrap; gap: var(--desk-space-2) var(--desk-space-3); }
+/* A long name ends in an ellipsis rather than pushing out of a narrow pane, and in a toolbar the words wrap below. */
+.studio-picker > * { min-width: 0; }
+.desk-toolbar > .studio-picker { flex: 0 1 auto; min-width: 0; }
+.studio-picker-state { color: var(--desk-muted); }
 .studio-model-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .studio-footnote { margin: 0; padding: var(--desk-space-2) var(--desk-space-4); border-top: 1px solid var(--desk-rule); overflow-wrap: anywhere; }
 

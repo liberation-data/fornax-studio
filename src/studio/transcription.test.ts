@@ -36,8 +36,8 @@ describe('the model picker', () => {
     expect(transcriptionTraits(asr)).toBe('text only')
     expect(transcriptionTraits(turbo)).toBeNull()
     expect(transcriptionTraits({ kind: 'vision', defaults: { fast: true } })).toBeNull()
-    expect(pickerDetail(asrFast)).toBe('954 MB · fast, text only')
-    expect(pickerDetail(turbo)).toBe('1.49 GB')
+    expect(pickerDetail(asrFast)).toBe('954 MB · loads when used · fast, text only')
+    expect(pickerDetail(turbo)).toBe('1.49 GB · loads when used')
   })
 
   it('takes word times and a language from Whisper only', () => {

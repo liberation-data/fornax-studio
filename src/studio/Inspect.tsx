@@ -4,7 +4,7 @@ import { Button, CodeBlock, Disclosure, Pane, SegmentedControl, Split, Table, Ta
 import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { InspectDone, LoadStatus } from './api'
-import { bytes, rate, seconds } from './format'
+import { rate, seconds } from './format'
 import { PRESETS, SAMPLES, cell, contain, fieldsOf, findBoxes, humanize, inspectPhase, inspectRequest, ownPrompt, parseSchema, readOf } from './inspectPresets'
 import type { Box, Preset, PresetId, Read } from './inspectPresets'
 import { Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
@@ -295,9 +295,6 @@ export function InspectWindow() {
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
       </div>
-      {model && !model.loaded && !busy && (
-        <p className="desk-text-small desk-text-muted">The first look loads {model.name} ({bytes(model.sizeBytes)}) onto the GPU first.</p>
-      )}
     </Pane>
   )
 

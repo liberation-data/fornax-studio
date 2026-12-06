@@ -4,7 +4,7 @@ import { Button, Checkbox, Pane, Split, Table, TextField, useWindowProgress } fr
 import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TranscriptWord } from './api'
-import { bytes, seconds } from './format'
+import { seconds } from './format'
 import { Figures, LicenseNote, ModelPicker, StubNotice } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
@@ -225,9 +225,6 @@ export function TranscribeWindow() {
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
       </div>
-      {model && !model.loaded && !busy && (
-        <p className="desk-text-small desk-text-muted">The first transcript loads {model.name} ({bytes(model.sizeBytes)}) onto the GPU first.</p>
-      )}
     </Pane>
   )
 
