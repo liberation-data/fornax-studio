@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
 import { DeskProvider } from '@liberation-data/desk/react'
-import { App, dockFor, openFromQuery, studioApp } from './App'
+import { App, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS, dockImage } from './dockIcons'
 import { HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
@@ -61,6 +61,11 @@ describe('hosted', () => {
     const desk = createDesk()
     openFromQuery('?open=song,video,memory,chat', desk, () => {})
     expect(desk.getState().windows.map(w => w.id)).toEqual(['chat'])
+  })
+
+  it('draws nothing for a window it has no place for, however it was opened', () => {
+    for (const id of ['song', 'video', 'memory']) expect(renderHostedWindow(id)).toBeNull()
+    for (const id of ['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
   })
 
   it('says in About what a workspace leaves out', () => {

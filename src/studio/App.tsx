@@ -169,7 +169,7 @@ function Studio({ hosted }: { hosted: boolean }) {
 const WORK = ['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe']
 
 /** Hosted, a window Studio has no place for is never drawn, even asked for by a link (openFromQuery) or a kept layout. */
-function renderHostedWindow(id: string): ReactNode {
+export function renderHostedWindow(id: string): ReactNode {
   return shownWhen(true)(id) ? renderWindow(id) : null
 }
 
