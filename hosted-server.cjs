@@ -122,7 +122,7 @@ function send(res, status, body) {
 /**
  * The gate in front of Next's handler: `await gate(req, res)` is true when Next should answer the request, false when the
  * gate has answered it. In the spec's order: Host and Origin (refused unanswered), the challenge's answer set before
- * anything writes, then /desk/session, and /api only with a session.
+ * anything writes, then /desk/session, and /api (and Next's image optimizer, which reaches it) only with a session.
  *
  * `desk` is @liberation-data/desk/backend; `log` gets a line per refusal, never a token, cookie or secret.
  */
@@ -170,7 +170,9 @@ function createGate({ desk, secret, origin, workspace = WORKSPACE, cookie = SESS
       send(res, 204);
       return false;
     }
-    if (path === '/api' || path.startsWith('/api/')) {
+    // Next's image optimizer (any path it takes, /_next/image*) fetches a local url such as /api/outputs/… through Next's
+    // own handler, never through this gate, so it needs the session /api does.
+    if (path === '/api' || path.startsWith('/api/') || path.startsWith('/_next/image')) {
       if (!cookieValues(req.headers.cookie, cookie).some(value => sessions.has(value))) {
         send(res, 401, { error: 'Sign in first.' });
         return false;

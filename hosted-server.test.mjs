@@ -243,6 +243,11 @@ describe('the gate', () => {
     // Any copy that is good lets it in; a stray one alone doesn't.
     expect((await ask('/api/status', { headers: { Cookie: `${SESSION_COOKIE}=stray; ${session}` } })).text).toBe('next')
     expect((await ask('/api/status', { headers: { Cookie: `${SESSION_COOKIE}=stray` } })).status).toBe(401)
+    // Next's image optimizer fetches its url through Next's own handler, behind the gate, so it is kept for a session too.
+    for (const image of ['/_next/image?url=%2Fapi%2Foutputs%2Fa.png&w=64&q=75', '/_next/image/?url=/api/outputs/a.png&w=64&q=75']) {
+      expect((await ask(image)).status).toBe(401)
+      expect((await ask(image, { headers: { Cookie: session } })).text).toBe('next')
+    }
     // The token is spent; and the page itself is Next's, signed in or not.
     expect((await signIn(JSON.stringify({ token: t }))).status).toBe(403)
     expect((await ask('/')).text).toBe('next')
