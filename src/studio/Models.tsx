@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Model } from './api'
 import { bytes, partsWords, seconds } from './format'
 import { GetModels } from './GetModels'
+import { isHosted } from './hosted'
 import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import { licenseName } from './parts'
 import { useStudio } from './state'
@@ -23,16 +24,30 @@ function state(m: Model, pending: boolean): { color: 'green' | 'amber' | 'off' |
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
  * One search filters both lists; it lasts while the window is open and is not kept.
+ *
+ * Hosted, the list is the host's server's and read-only: no getting, loading or unloading, which could pull a model out from
+ * under another app using that server.
  */
-export function Models() {
+export interface ModelsProps {
+  /** No Get models, and no Load or Unload column. Hosted, by default. */
+  readonly readOnly?: boolean
+  /** Why a row's Load or Unload can't be used, or null when it can: the button is off, with the reason as its title. */
+  readonly rowDisabled?: (model: Model) => string | null
+}
+
+const noReason = (): null => null
+
+export function Models({ readOnly = isHosted(), rowDisabled = noReason }: ModelsProps) {
   const [query, setQuery] = useState('')
-  return <ModelLists query={query} onQuery={setQuery} />
+  return <ModelLists query={query} onQuery={setQuery} readOnly={readOnly} rowDisabled={rowDisabled} />
 }
 
 /** The Models window with its search as given: `onQuery` is told what is typed, and '' to clear it. */
-export function ModelLists({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
+export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noReason }: { query: string; onQuery: (query: string) => void } & ModelsProps) {
   const { status, problem, refresh, load, unload, pending } = useStudio()
-  const [offeredCount, setOfferedCount] = useState<number | null>(null)
+  // Read-only, there is nothing to get, so none of the matches can be.
+  const [gettable, setOfferedCount] = useState<number | null>(null)
+  const offeredCount = readOnly ? 0 : gettable
   const searching = searchWords(query).length > 0
   const cached = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
   const cachedCount = status ? cached.length : null
@@ -45,7 +60,8 @@ export function ModelLists({ query, onQuery }: { query: string; onQuery: (query:
     input.current?.focus()
   }
 
-  const columns = useMemo<Column<Model>[]>(() => [
+  const columns = useMemo(() => {
+    const all: Column<Model>[] = [
     {
       key: 'state', header: 'State', width: '8rem',
       render: m => {
@@ -83,7 +99,9 @@ export function ModelLists({ query, onQuery }: { query: string; onQuery: (query:
         ? <Button size="small" disabled={m.inUse || pending.has(m.id)} onClick={() => void unload(m.id)}>Unload</Button>
         : <Button size="small" disabled={!m.available || m.loading || pending.has(m.id)} onClick={() => void load(m.id)}>Load</Button>,
     },
-  ], [load, unload, pending])
+    ]
+    return readOnly ? all.filter(column => column.key !== 'action') : all
+  }, [load, unload, pending, readOnly])
 
   return (
     <Pane
@@ -109,14 +127,14 @@ export function ModelLists({ query, onQuery }: { query: string; onQuery: (query:
           <p className="studio-sr" role="status">{announced}</p>
           {nothing && <NoMatches query={query} onClear={clear} />}
         </div>
-        <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} />
+        {!readOnly && <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} />}
         <Section title="In the cache">
           <Table
             label="Models in the cache"
             rows={cached}
             columns={columns}
             rowId={m => m.id}
-            empty={emptyWords(status?.models.length ?? 0, status ? 'Nothing in the cache that Fornax can run yet. Get one above.' : 'Reading the cache…')}
+            empty={emptyWords(status?.models.length ?? 0, status ? readOnly ? 'Nothing in the cache that Fornax can run yet.' : 'Nothing in the cache that Fornax can run yet. Get one above.' : 'Reading the cache…')}
           />
         </Section>
       </div>

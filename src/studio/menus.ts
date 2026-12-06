@@ -3,6 +3,7 @@ import type { Desk } from '@liberation-data/desk'
 import { menuAction, menuCommand, menuSeparator, widgetMenuItems, windowMenuItems } from '@liberation-data/desk/react'
 import type { Menu, Widget } from '@liberation-data/desk/react'
 import { STUDIO_NAME } from './aboutText'
+import { shownWhen } from './hosted'
 
 /** The windows the Window menu opens, in its order. */
 const WINDOWS = ['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe', 'logs', 'memory']
@@ -32,15 +33,19 @@ export interface StudioMenuDeps {
   readonly title: (id: string) => string
   readonly refresh: () => void
   readonly widgets: readonly Widget[]
+  /** In a Desk host: no Memory, no unloading (the host's server is shared), and only the windows hosted Studio has. */
+  readonly hosted?: boolean
 }
 
 /**
  * The studio's own menus: its app menu and Window. Desk puts "About Fornax4j Studio" and "Settings…" at the top of the app
  * menu (the one with emphasis), from the app's declaration. Help is added by the bar that draws them (StudioMenuBar), after any others.
  */
-export function studioMenus({ desk, title, refresh, widgets }: StudioMenuDeps): Menu[] {
+export function studioMenus({ desk, title, refresh, widgets, hosted = false }: StudioMenuDeps): Menu[] {
   return [
-    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: [
+    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: hosted
+      ? [menuAction('Models…', () => desk.open('models')), menuAction('Reload the Cache', refresh)]
+      : [
         menuAction('Models…', () => desk.open('models')),
         menuAction('Memory…', () => desk.open('memory')),
         menuAction('Reload the Cache', refresh),
@@ -48,7 +53,7 @@ export function studioMenus({ desk, title, refresh, widgets }: StudioMenuDeps): 
         menuAction('Unload Every Model', () => void fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id: '*' }) }).then(refresh)),
       ] },
     { id: 'window', label: 'Window', items: () => [
-        ...WINDOWS.map(id => menuAction(title(id), () => desk.open(id))),
+        ...WINDOWS.filter(shownWhen(hosted)).map(id => menuAction(title(id), () => desk.open(id))),
         menuSeparator(),
         menuCommand('Arrange', DeskCommands.arrange, { shortcut: 'mod+alt+a' }),
         menuSeparator(),

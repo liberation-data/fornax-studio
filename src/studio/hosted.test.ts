@@ -1,0 +1,117 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createDesk } from '@liberation-data/desk'
+import { DeskProvider } from '@liberation-data/desk/react'
+import { App, dockFor, studioApp } from './App'
+import { DOCK_ICONS, dockImage } from './dockIcons'
+import { HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
+import { studioMenus } from './menus'
+import { Models } from './Models'
+import { StudioProvider } from './state'
+
+afterEach(() => vi.unstubAllGlobals())
+
+/** A bridge as a host puts on the page: Desk's protocol, and the login token the host adds. */
+const bridge = (token: () => string | null | Promise<string | null> = () => 'v1.payload.mac') => ({ version: 1, send: () => {}, onMessage: () => () => {}, token })
+
+describe('hosted', () => {
+  it('is told by the host’s bridge on the page', () => {
+    vi.stubGlobal('window', {})
+    expect(isHosted()).toBe(false)
+    vi.stubGlobal('deskHost', bridge())
+    expect(isHosted()).toBe(true)
+  })
+
+  it('leaves out songs, video and Memory, and keeps the rest; unhosted, everything', () => {
+    expect(['models', 'chat', 'image', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
+    expect(['song', 'video', 'memory'].some(shownWhen(true))).toBe(false)
+    expect(['song', 'video', 'memory'].every(shownWhen(false))).toBe(true)
+  })
+
+  it('has a dock of the work the host’s server does, each with a PNG on Studio’s origin for the host to draw', () => {
+    const items = dockFor(true).filter(entry => entry.type === 'item')
+    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'inspect', 'transcribe'])
+    for (const item of items) expect(item.type === 'item' && item.image).toBe(`/dock/${item.id}.png`)
+    expect(dockFor(false)).toHaveLength(dockFor(true).length + 3)
+  })
+
+  it('has a PNG in public/dock for every glyph, as scripts/dock-images.ts makes them', () => {
+    for (const id of Object.keys(DOCK_ICONS) as (keyof typeof DOCK_ICONS)[]) {
+      const file = `public${dockImage(id)}`
+      expect(existsSync(file), file).toBe(true)
+      expect(readFileSync(file).subarray(1, 4).toString()).toBe('PNG')
+    }
+  })
+
+  it('offers no Memory and no unloading in its menus, and only its windows under Window', () => {
+    const titles = (id: string) => id
+    const [app, window] = studioMenus({ desk: createDesk(), title: titles, refresh: () => {}, widgets: [], hosted: true })
+    const labels = (items: unknown) => (typeof items === 'function' ? items() : items).map((item: { label?: string }) => item.label).filter(Boolean)
+    expect(labels(app?.items)).toEqual(['Models…', 'Reload the Cache'])
+    expect(labels(window?.items)).toEqual(expect.arrayContaining(['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']))
+    expect(labels(window?.items)).not.toEqual(expect.arrayContaining(['song']))
+    expect(labels(window?.items).some((label: string) => ['song', 'video', 'memory'].includes(label))).toBe(false)
+  })
+
+  it('says in About what a workspace leaves out', () => {
+    expect(studioApp(false, true).note).toBe(HOSTED_NOTE)
+    expect(studioApp(false, false).note).not.toBe(HOSTED_NOTE)
+  })
+
+  it('lists the models read-only: no getting, loading or unloading', () => {
+    vi.stubGlobal('window', {})
+    const draw = (readOnly: boolean) => renderToStaticMarkup(createElement(DeskProvider, { desk: createDesk(), children: createElement(StudioProvider, null, createElement(Models as (props: { readOnly?: boolean }) => ReturnType<typeof Models>, { readOnly })) }))
+    expect(draw(false)).toContain('Get models')
+    expect(draw(true)).not.toContain('Get models')
+  })
+
+  it('signs in before it shows the studio', () => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('deskHost', bridge())
+    const html = renderToStaticMarkup(createElement(App))
+    expect(html).toContain('Signing in to this workspace')
+    expect(html).not.toContain('desk-dock-item')
+  })
+})
+
+describe('signing in', () => {
+  it('trades the host’s token for the session cookie at /desk/session', async () => {
+    const post = vi.fn(async () => new Response(null, { status: 204 }))
+    expect(await signIn(bridge(), post)).toBe('signed in')
+    expect(post).toHaveBeenCalledWith('/desk/session', expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'v1.payload.mac' }) }))
+  })
+
+  it('takes a token given as a promise', async () => {
+    expect(await signIn(bridge(async () => 'v1.a.b'), async () => new Response(null, { status: 204 }))).toBe('signed in')
+  })
+
+  it('has nothing to send without a token, or with one already given', async () => {
+    const post = vi.fn()
+    expect(await signIn(bridge(() => null), post)).toBe('no token')
+    expect(await signIn({ version: 1 }, post)).toBe('no token')
+    expect(await signIn(null, post)).toBe('no token')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('is refused when the backend refuses, or can’t be reached', async () => {
+    expect(await signIn(bridge(), async () => new Response(null, { status: 403 }))).toBe('refused')
+    expect(await signIn(bridge(), async () => { throw new TypeError('offline') })).toBe('refused')
+  })
+})
+
+describe('the host’s theme', () => {
+  it('is worn with Studio’s own accent: every token but the accent is the host’s', () => {
+    const set = new Map<string, string>()
+    const root = {
+      ownerDocument: {},
+      style: { cssText: '', setProperty: (name: string, value: string) => set.set(name, value), removeProperty: (name: string) => set.delete(name), getPropertyValue: (name: string) => set.get(name) ?? '' },
+      setAttribute: () => {}, removeAttribute: () => {}, getAttribute: () => null, dataset: {},
+    } as unknown as HTMLElement
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff', '--desk-surface': '#111' } }, root)
+    expect(set.get('--desk-surface')).toBe('#111')
+    expect(set.has('--desk-accent')).toBe(false)
+    expect(set.has('--desk-on-accent')).toBe(false)
+  })
+})
