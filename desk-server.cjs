@@ -125,7 +125,8 @@ async function main() {
   if (stopping) return;
   const handle = app.getRequestHandler();
 
-  const desk = require('@liberation-data/desk/backend');
+  // An ES module: imported, so no Node with require(esm) is needed.
+  const desk = await import('@liberation-data/desk/backend');
   const gate = createGate({ desk, secret: launch.secret, origin: launch.origin, log: say });
   // Large headers, so Studio's own checks answer what Node's parser would otherwise refuse unanswered.
   server = http.createServer({ maxHeaderSize: 64 * 1024 }, (req, res) => {

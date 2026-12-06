@@ -220,6 +220,14 @@ describe('the gate', () => {
     }
   })
 
+  it('answers, attested, an address it can’t read, rather than leaving it to Next', async () => {
+    await serve()
+    const response = await ask('//[', { headers: { 'X-Desk-Challenge': CHALLENGE } })
+    expect(response.status).toBe(400)
+    expect(response.headers['x-desk-attestation']).toBe(ANSWER)
+    expect(response.text).not.toBe('next')
+  })
+
   it('keeps /api for a page that has signed in, with the host’s token traded once for a session cookie', async () => {
     await serve()
     expect((await ask('/api/status')).status).toBe(401)
@@ -247,6 +255,8 @@ describe('the gate', () => {
     const tokens = [token({ w: 'console' }), token({ o: 'http://127.0.0.1:1' }), token({ e: Date.now() - 1 }), 'v1.x.y']
     for (const t of tokens) expect((await post(JSON.stringify({ token: t }))).status).toBe(403)
     expect((await post('not json')).status).toBe(403)
+    // A token sent with no Origin at all is refused too: the gate lets such a POST through, so checkToken must.
+    expect((await ask('/desk/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token() }) })).status).toBe(403)
     expect((await post('x'.repeat(5000))).status).toBe(403)
     expect((await ask('/desk/session')).status).toBe(405)
     for (const line of logged) for (const t of tokens) expect(line).not.toContain(t)
