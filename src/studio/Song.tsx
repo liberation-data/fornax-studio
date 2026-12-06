@@ -128,9 +128,6 @@ export function Song() {
         <Button intent="default" disabled={!model || busy || !caption.trim()} onClick={() => void generate()}>{busy ? 'Generating…' : 'Generate'}</Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop waiting</Button>}
       </div>
-      {model && !model.loaded && !busy && (
-        <p className="desk-text-small desk-text-muted">The first song loads {model.name} ({bytes(model.sizeBytes)}) onto the GPU first.</p>
-      )}
     </Pane>
   )
 

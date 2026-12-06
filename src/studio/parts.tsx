@@ -1,43 +1,105 @@
 'use client'
 
-import { PopUpButton } from '@liberation-data/desk/react'
+import { Led, PopUpButton } from '@liberation-data/desk/react'
 import { useId } from 'react'
 import type { TextareaHTMLAttributes } from 'react'
 import type { Kind, Model } from './api'
+import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
 import { useStudio } from './state'
 import { transcriptionTraits } from './transcription'
 
-/** The model a window uses, chosen from those of its kind in the cache; one not downloaded in full is listed, dimmed. */
+/**
+ * The model a window uses, chosen from those of its kind in the cache: the loaded ones first, lit green (amber while
+ * loading), then the rest in their order; one not downloaded in full is listed, dimmed. The chosen model's light is on
+ * the button, and beside it its state in words: loaded, loading, or that it loads when the window next asks it for
+ * something.
+ */
 export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean }) {
-  const { status, chosen, choose } = useStudio()
-  const models = (status?.models ?? []).filter(m => m.kind === kind)
+  const { status, chosen, choose, pending } = useStudio()
+  const models = pickerOrder((status?.models ?? []).filter(m => m.kind === kind), pending)
   const current = chosen(kind)
   return (
-    <PopUpButton
-      label="Model"
-      labelHidden
-      size="small"
-      disabled={disabled || models.length === 0}
-      placeholder={status ? 'No models in the cache' : 'Reading the cache…'}
-      value={current?.id ?? null}
-      onChange={id => choose(kind, id)}
-      options={models.map(m => ({
-        value: m.id,
-        label: m.name,
-        description: m.available
-          ? pickerDetail(m)
-          : 'Missing files: see Models',
-        disabled: !m.available,
-      }))}
-    />
+    <div className="studio-picker">
+      <PopUpButton
+        label="Model"
+        labelHidden
+        size="small"
+        disabled={disabled || models.length === 0}
+        placeholder={status ? 'No models in the cache' : 'Reading the cache…'}
+        value={current?.id ?? null}
+        onChange={id => choose(kind, id)}
+        options={models.map(m => {
+          const light = LIGHT[modelState(m, pending.has(m.id))]
+          return {
+            value: m.id,
+            label: m.name,
+            description: m.available ? pickerDetail(m, pending.has(m.id)) : 'Missing files: see Models',
+            icon: light && <Led color={light} />,
+            disabled: !m.available,
+          }
+        })}
+      />
+      {current && <ChosenState model={current} pending={pending.has(current.id)} kind={kind} />}
+    </div>
   )
 }
 
-/** What the model picker says under a model's name: its size, then whether it is loaded, a stub, licensed, fast or text only. */
-export function pickerDetail(m: Pick<Model, 'kind' | 'sizeBytes' | 'loaded' | 'stub' | 'license' | 'defaults'>): string {
+/** Where a model stands, for the picker: in memory, on its way, or only on disk. */
+export type ModelState = 'loaded' | 'loading' | 'unloaded'
+
+/** The light each state has in the picker: none for a model only on disk. */
+const LIGHT: Record<ModelState, 'green' | 'amber' | null> = { loaded: 'green', loading: 'amber', unloaded: null }
+
+/** A model's state, as the Models window reads it: one asked to load (`pending`) is loading until it is loaded. */
+export function modelState(m: Pick<Model, 'loaded' | 'loading'>, pending = false): ModelState {
+  if (m.loading || (pending && !m.loaded)) return 'loading'
+  return m.loaded ? 'loaded' : 'unloaded'
+}
+
+/** The picker's models: the loaded ones, then those loading, then the rest, each group in the order it came. */
+export function pickerOrder<M extends Pick<Model, 'id' | 'loaded' | 'loading'>>(models: readonly M[], pending: ReadonlySet<string> = new Set()): M[] {
+  const rank: Record<ModelState, number> = { loaded: 0, loading: 1, unloaded: 2 }
+  return models.map((m, i) => ({ m, i, r: rank[modelState(m, pending.has(m.id))] }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map(({ m }) => m)
+}
+
+/** How long a load took last time, as an estimate: "about 8 s". Null when it hasn't been timed. */
+export const loadEstimate = (loadSeconds: number | null): string | null => (loadSeconds == null ? null : `about ${timeLeft(loadSeconds)}`)
+
+/** What the window asks a model for, to say when it loads: "it loads with your next message". */
+const ASKED_FOR: Record<Kind, string> = {
+  chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript',
+}
+
+/** The chosen model's state, said beside the picker: "Loaded", "Loading… (about 8 s)", or when it will load. */
+export function chosenWords(m: Pick<Model, 'loaded' | 'loading' | 'loadSeconds'>, kind: Kind, pending = false): string {
+  const estimate = loadEstimate(m.loadSeconds)
+  switch (modelState(m, pending)) {
+    case 'loaded': return 'Loaded'
+    case 'loading': return estimate ? `Loading… (${estimate})` : 'Loading…'
+    case 'unloaded': return `Not loaded: it loads with your next ${ASKED_FOR[kind]}${estimate ? `, ${estimate}` : ''}`
+  }
+}
+
+/**
+ * The chosen model's state in words, read out as it changes. Its light is the option's icon, which the picker draws on
+ * its button, just before these words.
+ */
+function ChosenState({ model, pending, kind }: { model: Model; pending: boolean; kind: Kind }) {
+  return <span className="studio-picker-state desk-text-small" role="status">{chosenWords(model, kind, pending)}</span>
+}
+
+/**
+ * What the model picker says under a model's name: its size, then whether it is loaded or loading, or that it loads
+ * when used and about how long that took last time; then whether it is a stub, licensed, fast or text only.
+ */
+export function pickerDetail(m: Pick<Model, 'kind' | 'sizeBytes' | 'loaded' | 'loading' | 'loadSeconds' | 'stub' | 'license' | 'defaults'>, pending = false): string {
   const traits = transcriptionTraits(m)
-  return `${bytes(m.sizeBytes)}${m.loaded ? ' · loaded' : ''}${m.stub ? ' · stub' : ''}${m.license ? ` · ${licenseName(m.license)}` : ''}${traits ? ` · ${traits}` : ''}`
+  const estimate = loadEstimate(m.loadSeconds)
+  const state = { loaded: 'loaded', loading: 'loading…', unloaded: `loads when used${estimate ? `, ${estimate}` : ''}` }[modelState(m, pending)]
+  return `${bytes(m.sizeBytes)} · ${state}${m.stub ? ' · stub' : ''}${m.license ? ` · ${licenseName(m.license)}` : ''}${traits ? ` · ${traits}` : ''}`
 }
 
 /** The license's name, before what it says of it: "CC BY-NC 4.0". */
