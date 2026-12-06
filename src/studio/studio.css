@@ -47,6 +47,9 @@ html, body { height: 100%; margin: 0; }
 
 /* Models */
 .studio-models { display: flex; flex-direction: column; gap: var(--desk-space-4); padding: var(--desk-space-3) var(--desk-space-4); }
+/* The search: one field over both lists, and what it says when nothing matches. */
+.studio-models-search { display: flex; flex-direction: column; gap: var(--desk-space-2); max-width: 32rem; }
+.studio-models-none { display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin: 0; }
 .studio-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--desk-space-3) var(--desk-space-5); }
 .studio-meter { display: flex; flex-direction: column; gap: var(--desk-space-1); font-size: var(--desk-text-small); }
 .studio-meter-head { display: flex; justify-content: space-between; gap: var(--desk-space-2); }

@@ -7,6 +7,7 @@ import { cancelPull, hubStatus, loadCatalogue, planPull } from './api'
 import type { CatalogueSet, PullFailure, PullPlan, PullProgress } from './api'
 import { catalogueEmpty, latest, offered, progressWords, refusal, setState, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
+import { catalogueSearchable, emptyWords, matching } from './modelSearch'
 import { licenseName } from './parts'
 import { postStream } from './sse'
 
@@ -25,9 +26,10 @@ interface Asking {
  * Fornax's catalogue, to get from inside the studio: each set's state, a Get button, and while it downloads its progress
  * (MB/s, time left) and Cancel. The download belongs to the backend: closing the window doesn't stop it, and opening the
  * window again shows it. Before a download, a sheet says what it is: its licence, its size against the free disk, and for
- * a repo the Hub refuses, its reason, the terms to accept and the token to give.
+ * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` is the Models window's search: only
+ * the sets it matches are listed, and `onMatches` is told how many (null until the catalogue is read).
  */
-export function GetModels({ onGot }: { onGot: () => void }) {
+export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void; query?: string; onMatches?: (count: number | null) => void }) {
   const [sets, setSets] = useState<CatalogueSet[] | null>(null)
   const [progress, setProgress] = useState<Record<string, PullProgress>>({})
   const [failures, setFailures] = useState<Record<string, PullFailure>>({})
@@ -156,14 +158,19 @@ export function GetModels({ onGot }: { onGot: () => void }) {
     },
   ], [progress, failures, ask, refresh])
 
+  const all = useMemo(() => offered(sets ?? [], got), [sets, got])
+  const rows = useMemo(() => matching(all, query, catalogueSearchable), [all, query])
+  const read = sets != null
+  useEffect(() => onMatches?.(read ? rows.length : null), [onMatches, read, rows.length])
+
   return (
     <Section title="Get models">
       <Table
         label="Models Fornax knows by name"
-        rows={offered(sets ?? [], got)}
+        rows={rows}
         columns={columns}
         rowId={s => s.id}
-        empty={catalogueEmpty(sets, problem)}
+        empty={emptyWords(all.length, catalogueEmpty(sets, problem))}
       />
       {asking && (
         <BeforeDownload
