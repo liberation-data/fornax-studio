@@ -1,11 +1,13 @@
 import { localLayoutStore, windowType } from '@liberation-data/desk'
-import type { Desk, DeskOptions, DeskState, Frame, LayoutStore, WindowId, WindowLimits } from '@liberation-data/desk'
+import type { Desk, DeskOptions, DeskState, Frame, LayoutStore, OpenOptions, WindowId, WindowLimits } from '@liberation-data/desk'
 
 /*
- * A stopgap until Desk has preferred sizes and a place for them (fornax-studio#30): then this file goes, and App.tsx's
- * desk is createDesk()'s again. Desk opens a window filling the desk, which on a large screen is too spread out. So on a
- * desk larger than OPENING, a window the person hasn't placed opens free, at its preferred size, stepping as Desk's
- * cascade does inside an area of that size in the middle. No maximum: it still moves, resizes and fills the whole desk.
+ * Where Studio's windows open (fornax-studio#30). Desk opens a window filling the desk, which on a large screen is too
+ * spread out. So on a desk larger than OPENING, a window the person hasn't placed opens free, at its preferred size,
+ * stepping as Desk's cascade does inside an area of that size in the middle. No maximum: it still moves, resizes and
+ * fills the whole desk. Desk 0.52's preferred sizes place differently: in the unused space nearest the middle of the
+ * whole desk (side by side on an ultrawide), and free on a desk below OPENING too, so #30 still needs this file. Studio
+ * declares no preferredWidth or preferredHeight, which would have Desk place its windows as well.
  */
 
 /** The largest area windows open in. */
@@ -85,13 +87,15 @@ export function roomyDesk(
     },
   }
   const desk = create({ layouts })
+  // What a window of this kind opens with: as asked, as kept, or free at the next step. The frame depends only on the kind.
+  const opening = (id: WindowId, options: OpenOptions): OpenOptions => {
+    const placed = options.mode !== undefined || options.frame !== undefined || layouts.load(windowType(id)) !== undefined
+    return placed || !isRoomy(room()) ? options : { ...options, mode: 'floating', frame: nextFrame(desk.getState(), id, room(), limits) }
+  }
   return {
     ...desk,
-    open(id, options = {}) {
-      const state = desk.getState()
-      const placed = options.mode !== undefined || options.frame !== undefined || layouts.load(windowType(id)) !== undefined
-      if (placed || !isRoomy(room())) desk.open(id, options)
-      else desk.open(id, { ...options, mode: 'floating', frame: nextFrame(state, id, room(), limits) })
-    },
+    open: (id, options = {}) => desk.open(id, opening(id, options)),
+    // Desk's own openInstance opens through its own open, not this one (since 0.52), so a second window is placed here too.
+    openInstance: (type, options = {}) => desk.openInstance(type, opening(type, options)),
   }
 }
