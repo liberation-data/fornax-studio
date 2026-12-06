@@ -1,5 +1,9 @@
+import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
+import fs from 'node:fs'
 import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -86,6 +90,70 @@ describe('the backend’s environment', () => {
     const off = backendEnv(parseLaunch(JSON.stringify(launch({ fornax: null }))), { PATH: '/bin' })
     expect(off).toEqual({ PATH: '/bin', HOME: '/data/fornax-studio', FORNAX_STUDIO_HOME: '/data/fornax-studio', FORNAX_LOCAL: 'off' })
   })
+})
+
+describe('the lease', () => {
+  const alive = pid => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  it('ends with stdin even while the backend is still starting, and takes the backend with it', async () => {
+    // A backend (a stand-in for java on the PATH) that starts and never answers, so desk-server is still waiting for it.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
+    fs.writeFileSync(path.join(dir, 'java'), '#!/bin/sh\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
+    const child = spawn(process.execPath, ['desk-server.cjs'], {
+      env: { PATH: `${dir}${path.delimiter}${process.env.PATH}`, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    const exited = new Promise(resolve => child.on('exit', resolve))
+    const port = 40000 + Math.floor(Math.random() * 20000)
+    child.stdin.write(`${JSON.stringify(launch({
+      deskSession: { secret: SECRET, workspace: 'fornax-studio', origin: `http://127.0.0.1:${port}` }, listen: { host: '127.0.0.1', port }, fornax: null, dataDir: dir,
+    }))}\n`)
+    const pidFile = path.join(dir, 'backend.pid')
+    for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise(resolve => setTimeout(resolve, 50))
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'))
+    try {
+      child.stdin.end()
+      const code = await Promise.race([exited, new Promise(resolve => setTimeout(() => resolve('still running'), 6000))])
+      expect(code).not.toBe('still running')
+      await new Promise(resolve => setTimeout(resolve, 200))
+      expect(alive(pid)).toBe(false)
+    } finally {
+      child.kill('SIGKILL')
+      if (alive(pid)) process.kill(pid, 'SIGKILL')
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }, 10_000)
+
+  it('takes the backend with it when Studio fails to start', async () => {
+    // desk-server alone, without the Next build beside it, fails just after starting the backend.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
+    for (const file of ['desk-server.cjs', 'hosted-server.cjs', 'server-start.cjs']) fs.copyFileSync(file, path.join(dir, file))
+    fs.writeFileSync(path.join(dir, 'java'), '#!/bin/sh\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
+    const child = spawn(process.execPath, [path.join(dir, 'desk-server.cjs')], {
+      env: { PATH: `${dir}${path.delimiter}${process.env.PATH}`, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    const exited = new Promise(resolve => child.on('exit', resolve))
+    child.stdin.write(`${JSON.stringify(launch({ fornax: null, dataDir: dir }))}\n`)
+    const pidFile = path.join(dir, 'backend.pid')
+    try {
+      expect(await exited).toBe(1)
+      // A backend killed before it wrote its pid never runs; one that wrote it must be gone.
+      await new Promise(resolve => setTimeout(resolve, 500))
+      if (fs.existsSync(pidFile)) expect(alive(Number(fs.readFileSync(pidFile, 'utf8')))).toBe(false)
+    } finally {
+      child.kill('SIGKILL')
+      if (fs.existsSync(pidFile) && alive(Number(fs.readFileSync(pidFile, 'utf8')))) process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGKILL')
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }, 10_000)
 })
 
 describe('the gate', () => {
