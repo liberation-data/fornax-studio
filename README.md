@@ -18,7 +18,8 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
-  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. **Get models** lists the models Fornax knows by name that aren't all on
+  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. A search at the top
+  filters both lists by name, engine, kind, repo and licence (every word must match; Esc clears it); it lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
