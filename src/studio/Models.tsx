@@ -29,9 +29,9 @@ function state(m: Model, pending: boolean): { color: 'green' | 'amber' | 'off' |
  * under another app using that server.
  */
 export interface ModelsProps {
-  /** No Get models, and no Load or Unload column. Hosted, by default. */
+  /** No getting, loading or unloading at all: hosted, by default. */
   readonly readOnly?: boolean
-  /** Why a row's Load or Unload can't be used, or null when it can: the button is off, with the reason as its title. */
+  /** Why one model can't be loaded or unloaded here (a server that manages its own, a computer's models with FORNAX_LOCAL off), or null when it can. */
   readonly rowDisabled?: (model: Model) => string | null
 }
 
@@ -95,13 +95,17 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
     { key: 'loadSeconds', header: 'Load', numeric: true, width: '5rem', render: m => (m.loadSeconds == null ? '—' : seconds(m.loadSeconds)) },
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6rem', align: 'end',
-      render: m => m.loaded
-        ? <Button size="small" disabled={m.inUse || pending.has(m.id)} onClick={() => void unload(m.id)}>Unload</Button>
-        : <Button size="small" disabled={!m.available || m.loading || pending.has(m.id)} onClick={() => void load(m.id)}>Load</Button>,
+      render: m => {
+        const reason = rowDisabled(m)
+        const button = m.loaded
+          ? <Button size="small" disabled={reason !== null || m.inUse || pending.has(m.id)} onClick={() => void unload(m.id)}>Unload</Button>
+          : <Button size="small" disabled={reason !== null || !m.available || m.loading || pending.has(m.id)} onClick={() => void load(m.id)}>Load</Button>
+        return reason === null ? button : <span title={reason}>{button}</span>
+      },
     },
     ]
     return readOnly ? all.filter(column => column.key !== 'action') : all
-  }, [load, unload, pending, readOnly])
+  }, [load, unload, pending, readOnly, rowDisabled])
 
   return (
     <Pane

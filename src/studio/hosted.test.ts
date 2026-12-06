@@ -62,7 +62,7 @@ describe('hosted', () => {
 
   it('lists the models read-only: no getting, loading or unloading', () => {
     vi.stubGlobal('window', {})
-    const draw = (readOnly: boolean) => renderToStaticMarkup(createElement(DeskProvider, { desk: createDesk(), children: createElement(StudioProvider, null, createElement(Models as (props: { readOnly?: boolean }) => ReturnType<typeof Models>, { readOnly })) }))
+    const draw = (readOnly: boolean) => renderToStaticMarkup(createElement(DeskProvider, { desk: createDesk(), children: createElement(StudioProvider, null, createElement(Models, { readOnly })) }))
     expect(draw(false)).toContain('Get models')
     expect(draw(true)).not.toContain('Get models')
   })
