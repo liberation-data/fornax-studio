@@ -53,7 +53,7 @@
     --desk-on-accent: #1b0f09;
     --desk-field-bg: rgb(0 0 0 / 28%);
     --desk-dock-glass: rgb(22 14 11 / 62%);
-    --desk-dock-icon: linear-gradient(160deg, #3a2619, #1d120c);
+    --desk-dock-icon: linear-gradient(160deg, #4a3020, #281810);
     --desk-shadow: 0 12px 32px rgb(0 0 0 / 50%);
     --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 72%);
     --studio-glow: rgb(242 107 29 / 42%);
@@ -75,7 +75,7 @@
   --desk-on-accent: #1b0f09;
   --desk-field-bg: rgb(0 0 0 / 28%);
   --desk-dock-glass: rgb(22 14 11 / 62%);
-  --desk-dock-icon: linear-gradient(160deg, #3a2619, #1d120c);
+  --desk-dock-icon: linear-gradient(160deg, #4a3020, #281810);
   --desk-shadow: 0 12px 32px rgb(0 0 0 / 50%);
   --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 72%);
   --studio-glow: rgb(242 107 29 / 42%);
