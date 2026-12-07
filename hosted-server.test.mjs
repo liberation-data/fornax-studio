@@ -62,6 +62,20 @@ describe('the launch message', () => {
     }
   })
 
+  it('names the host’s Java, if it gives one', () => {
+    expect(parseLaunch(JSON.stringify(launch()))).not.toHaveProperty('java')
+    expect(parseLaunch(JSON.stringify(launch({ java: null })))).not.toHaveProperty('java')
+    expect(parseLaunch(JSON.stringify(launch({ java: '/opt/jdk-25/bin/java' }))).java).toBe('/opt/jdk-25/bin/java')
+  })
+
+  it('refuses a java that isn’t an absolute path, saying what it must be', () => {
+    const { feature } = JSON.parse(fs.readFileSync('package.json', 'utf8')).deskHost.hostJava
+    for (const java of ['bin/java', 'java', '', 25, true, {}, ['/opt/jdk/bin/java'], '/opt/jdk\u0000/bin/java']) {
+      expect(() => parseLaunch(JSON.stringify(launch({ java }))), JSON.stringify(java))
+        .toThrow(new LaunchError(`java must be an absolute path to a Java of at least ${feature}.`))
+    }
+  })
+
   it('is read as one line, leaving the stream open, and no longer than the limit', async () => {
     const stream = new PassThrough()
     const line = readLine(stream)
@@ -89,6 +103,14 @@ describe('the backend’s environment', () => {
     })
     const off = backendEnv(parseLaunch(JSON.stringify(launch({ fornax: null }))), { PATH: '/bin' })
     expect(off).toEqual({ PATH: '/bin', HOME: '/data/fornax-studio', FORNAX_STUDIO_HOME: '/data/fornax-studio', FORNAX_LOCAL: 'off' })
+  })
+
+  it('runs it on the host’s Java when the launch names one, and never on one from the host’s environment', () => {
+    const base = { PATH: '/bin', FORNAX_STUDIO_JAVA: '/elsewhere/java', JAVA_HOME: '/elsewhere' }
+    expect(backendEnv(parseLaunch(JSON.stringify(launch({ java: '/opt/jdk-25/bin/java' }))), base).FORNAX_STUDIO_JAVA).toBe('/opt/jdk-25/bin/java')
+    const own = backendEnv(parseLaunch(JSON.stringify(launch())), base)
+    expect(own).not.toHaveProperty('FORNAX_STUDIO_JAVA')
+    expect(own).not.toHaveProperty('JAVA_HOME')
   })
 })
 

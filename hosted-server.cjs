@@ -2,9 +2,14 @@
 // the launch message the host writes on stdin, and the gate in front of Next's handler that proves each
 // response came from this server (attestation v1, Desk's README, "A hosted app's backend"), trades the host's one-time token
 // for a session cookie, and keeps /api for a signed-in page.
+//
+// The launch may name the host's own Java (`java`, an absolute path to a Java of at least package.json's
+// deskHost.hostJava.feature, with its modules), for a host that leaves out Studio's server/jre; without it the backend runs on
+// server/jre, as in the desktop app.
 'use strict';
 
 const crypto = require('node:crypto');
+const path = require('node:path');
 
 /** The workspace id the host gives Studio, and the session cookie's name in its registration. */
 const WORKSPACE = 'fornax-studio';
@@ -20,7 +25,8 @@ class LaunchError extends Error {}
 
 /**
  * The launch message, checked, or a LaunchError saying what is wrong (never echoing a secret). Its shape, from the host:
- * { schema: 1, deskSession: { secret, workspace, origin }, listen: { host, port }, fornax: { origin, key } | null, dataDir }.
+ * { schema: 1, deskSession: { secret, workspace, origin }, listen: { host, port }, fornax: { origin, key } | null, dataDir,
+ * java? }, where `java`, if given and not null, is the absolute path of the host's Java to run the backend on.
  */
 function parseLaunch(line) {
   let message;
@@ -31,7 +37,7 @@ function parseLaunch(line) {
   }
   if (typeof message !== 'object' || message === null) throw new LaunchError('The launch message is not an object.');
   if (message.schema !== 1) throw new LaunchError(`Unknown launch schema ${JSON.stringify(message.schema)}; this Studio speaks 1.`);
-  const { deskSession: session, listen, fornax, dataDir } = message;
+  const { deskSession: session, listen, fornax, dataDir, java = null } = message;
   if (typeof listen !== 'object' || listen === null || listen.host !== '127.0.0.1' || !Number.isInteger(listen.port) || listen.port < 1 || listen.port > 65535) {
     throw new LaunchError('listen must be { host: "127.0.0.1", port } with a port from 1 to 65535.');
   }
@@ -53,8 +59,12 @@ function parseLaunch(line) {
     }
     if (typeof fornax.key !== 'string' || !KEY.test(fornax.key)) throw new LaunchError('fornax.key must be 43 characters of base64url.');
   }
-  if (typeof dataDir !== 'string' || !require('node:path').isAbsolute(dataDir)) throw new LaunchError('dataDir must be an absolute path.');
-  return { secret: session.secret, origin, port: listen.port, fornax: fornax && { origin: fornax.origin, key: fornax.key }, dataDir };
+  if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new LaunchError('dataDir must be an absolute path.');
+  // A NUL can't be in a path: spawn would throw on it rather than report it.
+  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || java.includes('\0'))) {
+    throw new LaunchError('java must be an absolute path to a Java of at least 25.');
+  }
+  return { secret: session.secret, origin, port: listen.port, fornax: fornax && { origin: fornax.origin, key: fornax.key }, dataDir, ...(java === null ? {} : { java }) };
 }
 
 /** The first line of a stream, at most MAX_LAUNCH bytes; the stream stays open, as the host's lease. */

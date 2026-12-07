@@ -4,8 +4,11 @@
 # fornax command it installs need no Java installed. Run it
 # after npm run server:build; electron-builder packs server/jre beside the jar, and the app runs server/jre/bin/java.
 #
+# The modules it links are package.json's deskHost.hostJava.modules, which tells a Desk host what its own Java must have to
+# run the backend in place of server/jre. jdeps' list must be the same, or this fails, printing both: update package.json.
+#
 #   JAVA_HOME                  the JDK to link from (default: the one java on the PATH belongs to)
-#   FORNAX_STUDIO_JRE_MODULES    the modules, comma-separated, instead of what jdeps finds
+#   FORNAX_STUDIO_JRE_MODULES    the modules, comma-separated, instead of package.json's (and with no check against jdeps)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 jar="$here/server/fornax-studio-server.jar"
@@ -17,7 +20,19 @@ jdk="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}
 # The fornax command's jars too, when server:build put them in server/fornax-cli/lib.
 jars=("$jar")
 for cli in "$here"/server/fornax-cli/lib/*.jar; do [ -f "$cli" ] && jars+=("$cli"); done
-modules="${FORNAX_STUDIO_JRE_MODULES:-$("$jdk/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "${jars[@]}")}"
+if [ -n "${FORNAX_STUDIO_JRE_MODULES:-}" ]; then
+  modules="$FORNAX_STUDIO_JRE_MODULES"
+else
+  found="$("$jdk/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "${jars[@]}" | tr ',' '\n' | LC_ALL=C sort -u | paste -sd, -)"
+  modules="$(node -p "require(process.argv[1]).deskHost.hostJava.modules.join(',')" "$here/package.json")"
+  if [ "$found" != "$modules" ]; then
+    echo "The jars use other modules than package.json's deskHost.hostJava.modules, which a Desk host's Java is checked against:" >&2
+    echo "  jdeps finds:  $found" >&2
+    echo "  package.json: $modules" >&2
+    echo "Update deskHost.hostJava.modules in package.json to jdeps' list, sorted." >&2
+    exit 1
+  fi
+fi
 rm -rf "$out"
 "$jdk/bin/jlink" --add-modules "$modules" --strip-debug --no-man-pages --no-header-files --compress zip-6 --output "$out"
 echo "A Java runtime with $modules is in server/jre ($(du -sh "$out" | cut -f1))"

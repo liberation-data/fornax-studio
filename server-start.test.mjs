@@ -53,6 +53,12 @@ describe('backendCommand', () => {
     expect(relativeLibs.env.FORNAX_LIBRARY_PATH).toBe(full)
   })
 
+  it('runs FORNAX_STUDIO_JAVA before its own Java, as a Desk host’s Java is given', () => {
+    const c = backendCommand({ env: { FORNAX_STUDIO_JAVA: '/host/jdk/bin/java', JAVA_HOME: '/jdk' }, roots: ['/res', '/app'], port: 1, parentPid: 1, exists: () => true })
+    expect(c.command).toBe('/host/jdk/bin/java')
+    expect(c.args.at(-1)).toBe('/res/server/fornax-studio-server.jar')
+  })
+
   it('runs java from the PATH when there is no Java of its own or JAVA_HOME', () => {
     const c = backendCommand({ env: {}, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar') })
     expect(c.command).toBe('java')
