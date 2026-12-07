@@ -213,6 +213,6 @@ html, body { height: 100%; margin: 0; }
 .studio-added-actions { display: inline-flex; gap: 0.25rem; }
 
 /* A download the server's access can't get: what to do, the admin's command to copy, and what is missing. */
-.studio-server-access { display: flex; flex-direction: column; gap: 0.25rem; }
-.studio-command { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; }
+.studio-server-access { display: flex; flex-direction: column; gap: var(--desk-space-1); }
+.studio-command { display: inline-flex; align-items: center; gap: var(--desk-space-2); max-width: 100%; }
 .studio-command code { padding: 0.15rem 0.4rem; border: 1px solid var(--desk-rule); border-radius: var(--desk-control-radius); font-family: var(--desk-font-mono); overflow-wrap: anywhere; user-select: all; }

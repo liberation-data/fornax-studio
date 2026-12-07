@@ -156,7 +156,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
                 <span className="desk-text-caption desk-text-muted">{progressWords(p)}</span>
               </>
             ) : failure?.reason === SERVER_ACCESS ? (
-              <ServerCantDownload model={s.title} ref={s.id} />
+              <ServerCantDownload model={s.title} reference={s.id} />
             ) : failure ? (
               <span className="desk-text-caption studio-failure">
                 {failure.message}

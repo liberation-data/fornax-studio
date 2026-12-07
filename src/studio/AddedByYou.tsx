@@ -56,7 +56,7 @@ export function AddedByYou({ models, progress, failures, downloaded, onGet, onCa
                 <span className="desk-text-caption desk-text-muted">{progressWords(p)}</span>
               </>
             ) : failure?.reason === SERVER_ACCESS ? (
-              <ServerCantDownload model={m.ref.split(/[@:]/)[0] ?? m.ref} ref={m.ref} />
+              <ServerCantDownload model={m.ref.split(/[@:]/)[0] ?? m.ref} reference={m.ref} />
             ) : failure ? (
               <span className="desk-text-caption studio-failure">{failure.message}</span>
             ) : (

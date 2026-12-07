@@ -30,10 +30,10 @@ export async function copyCommand(command: string, onCopied: (words: string) => 
 }
 
 /**
- * What the live region holds next: `words`, or, when it already holds them, `words` with a space toggled on
- * the end, so a second copy changes the text and is said again.
+ * What the live region holds next: `words`, or, when it already holds them, `words` with a no-break space toggled on
+ * the end, so a second copy changes the text and is said again (a plain space at the end would collapse, unseen).
  */
-export const saidAgain = (held: string, words: string): string => (held === words ? `${words} ` : words)
+export const saidAgain = (held: string, words: string): string => (held === words ? `${words}\u00A0` : words)
 
 /** The command, and a button that copies it, named for the model. */
 export function CommandToCopy({ command, model, onCopied }: { command: string; model: string; onCopied: (words: string) => void }) {
@@ -49,13 +49,13 @@ export function CommandToCopy({ command, model, onCopied }: { command: string; m
  * A download the server's Hugging Face access can't get: what to do (ask the admin), the command that does it, pinned
  * to the revision that was shown, and what is missing. What copying did is shown, in a live region so it is said too.
  */
-export function ServerCantDownload({ model, ref }: { model: string; ref: string }) {
+export function ServerCantDownload({ model, reference }: { model: string; reference: string }) {
   const [said, setSaid] = useState('')
   const words = serverAccessWords(model)
   return (
     <span className="desk-text-caption studio-server-access">
       <span className="studio-failure">{words.main}</span>
-      <CommandToCopy command={adminCommand(ref)} model={model} onCopied={w => setSaid(held => saidAgain(held, w))} />
+      <CommandToCopy command={adminCommand(reference)} model={model} onCopied={w => setSaid(held => saidAgain(held, w))} />
       <span className="desk-text-muted">{words.details}</span>
       <span className="desk-text-muted" role="status">{said}</span>
     </span>
