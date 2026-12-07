@@ -3,13 +3,14 @@
 import { Button, Led, Section, Sheet, Table, TextField } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { cancelPull, hubStatus, loadCatalogue, planPull } from './api'
+import { hubStatus } from './api'
 import type { CatalogueSet, PullFailure, PullPlan, PullProgress } from './api'
 import { catalogueEmpty, latest, offered, progressWords, refusal, setState, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
+import { localDownloads } from './modelDownloads'
+import type { ModelDownloads } from './modelDownloads'
 import { catalogueSearchable, emptyWords, matching } from './modelSearch'
 import { licenseName } from './parts'
-import { postStream } from './sse'
 
 const KIND: Record<CatalogueSet['kind'], string> = {
   chat: 'Chat', vision: 'Vision', speech: 'Speech', transcription: 'Transcription', image: 'Image', song: 'Song', video: 'Video',
@@ -27,9 +28,15 @@ interface Asking {
  * (MB/s, time left) and Cancel. The download belongs to the backend: closing the window doesn't stop it, and opening the
  * window again shows it. Before a download, a sheet says what it is: its licence, its size against the free disk, and for
  * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` is the Models window's search: only
- * the sets it matches are listed, and `onMatches` is told how many (null until the catalogue is read).
+ * the sets it matches are listed, and `onMatches` is told how many (null until the catalogue is read). `downloads` is where
+ * the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
-export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void; query?: string; onMatches?: (count: number | null) => void }) {
+export function GetModels({ onGot, query = '', onMatches, downloads = localDownloads }: {
+  onGot: () => void
+  query?: string
+  onMatches?: (count: number | null) => void
+  downloads?: ModelDownloads
+}) {
   const [sets, setSets] = useState<CatalogueSet[] | null>(null)
   const [progress, setProgress] = useState<Record<string, PullProgress>>({})
   const [failures, setFailures] = useState<Record<string, PullFailure>>({})
@@ -45,14 +52,14 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
   const plans = useMemo(latest, [])
 
   const refresh = useCallback(() => {
-    catalogue(loadCatalogue(), c => {
-      setSets(c.models)
+    catalogue(downloads.catalogue(), models => {
+      setSets(models)
       setProblem(null)
     }, (e: unknown) => {
       setProblem(e instanceof Error ? e.message : String(e))
       setSets(s => s ?? [])
     })
-  }, [catalogue])
+  }, [catalogue, downloads])
 
   /** Starts the set's download, or watches the one under way, until it ends. */
   const watch = useCallback((id: string) => {
@@ -63,7 +70,7 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
       const { [id]: _, ...rest } = f
       return rest
     })
-    postStream('/api/models/pull', { id }, e => {
+    downloads.start(id, e => {
       if (e.event === 'progress') setProgress(p => ({ ...p, [id]: e.data as PullProgress }))
       else if (e.event === 'error') setFailures(f => ({ ...f, [id]: e.data as PullFailure }))
       else if (e.event === 'done') {
@@ -82,7 +89,7 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
         })
         refresh()
       })
-  }, [onGot, refresh])
+  }, [onGot, refresh, downloads])
 
   useEffect(refresh, [refresh])
   // A download the backend has under way (started before this window opened) is watched again.
@@ -96,14 +103,14 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
 
   const ask = useCallback((set: CatalogueSet) => {
     setAsking({ set, plan: null, failure: null })
-    plans(planPull(set.id),
+    plans(downloads.plan(set.id),
       plan => setAsking(a => (a?.set.id === set.id ? { ...a, plan } : a)),
       (e: unknown) => {
         const { failure, message } = e as Error & { failure?: PullFailure }
         setAsking(a => (a?.set.id === set.id ? { ...a, failure: failure ?? { id: set.id, reason: 'IO', message } } : a))
       },
     )
-  }, [plans])
+  }, [plans, downloads])
 
   const columns = useMemo<Column<CatalogueSet>[]>(() => [
     {
@@ -152,11 +159,11 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6.5rem', align: 'end',
       render: s => s.downloading || progress[s.id]
-        ? <Button size="small" onClick={() => void cancelPull(s.id).finally(refresh)}>Cancel</Button>
+        ? <Button size="small" onClick={() => void downloads.cancel(s.id).finally(refresh)}>Cancel</Button>
         : s.state === 'PRESENT' ? null
         : <Button size="small" onClick={() => ask(s)}>{s.state === 'PARTIAL' ? 'Resume' : 'Get'}</Button>,
     },
-  ], [progress, failures, ask, refresh])
+  ], [progress, failures, ask, refresh, downloads])
 
   const all = useMemo(() => offered(sets ?? [], got), [sets, got])
   const rows = useMemo(() => matching(all, query, catalogueSearchable), [all, query])
@@ -175,6 +182,7 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
       {asking && (
         <BeforeDownload
           asking={asking}
+          downloads={downloads}
           lastDownload={failures[asking.set.id]}
           onCancel={() => setAsking(null)}
           onGet={() => {
@@ -193,22 +201,24 @@ export function GetModels({ onGot, query = '', onMatches }: { onGot: () => void;
 }
 
 /** What a download is before it starts: licence, size against free disk, and when the Hub has refused it, why, its terms and the token. */
-function BeforeDownload({ asking, lastDownload, onCancel, onGet, onTokenChanged }: {
+function BeforeDownload({ asking, downloads, lastDownload, onCancel, onGet, onTokenChanged }: {
   asking: Asking
+  downloads: ModelDownloads
   lastDownload: PullFailure | undefined
   onCancel: () => void
   onGet: () => void
   onTokenChanged: () => void
 }) {
   const { set, plan, failure } = asking
-  const tooBig = plan != null && plan.bytesToDownload > plan.freeBytes
-  const refused = refusal(failure, lastDownload)
+  const tooBig = plan != null && downloads.tooBig(plan)
+  // A server's Hub refusal is of its own token, which nothing here can change.
+  const refused = downloads.hubToken ? refusal(failure, lastDownload) : null
   return (
     <Sheet
       open
       onDismiss={onCancel}
       title={`Get ${set.title}`}
-      description={plan ? `${bytes(plan.bytesToDownload)} to download, ${bytes(plan.freeBytes)} free.` : failure ? null : 'Asking Hugging Face for its size…'}
+      description={plan ? downloads.sizeWords(plan) : failure ? null : downloads.server ? `Asking ${downloads.server}…` : 'Asking Hugging Face for its size…'}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={!plan || tooBig} onClick={onGet}>Download</Button>
@@ -220,7 +230,10 @@ function BeforeDownload({ asking, lastDownload, onCancel, onGet, onTokenChanged 
         )}
         {tooBig && <p className="studio-failure">There isn&apos;t room: free some disk, or point HF_HUB_CACHE at a bigger one.</p>}
         {failure && !refused && <p className="studio-failure">{failure.message}</p>}
-        {(refused || set.gated) && <HubToken message={refused?.message ?? null} termsUrl={refused?.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
+        {!downloads.hubToken && set.gated && (
+          <p>Its repo is gated: the server downloads it with its own Hugging Face token, which must be able to read it.</p>
+        )}
+        {downloads.hubToken && (refused || set.gated) && <HubToken message={refused?.message ?? null} termsUrl={refused?.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
       </div>
     </Sheet>
   )

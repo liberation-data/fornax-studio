@@ -25,7 +25,12 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
   refuses, the sheet says which token was sent, links the terms and asks for a token. The app keeps that one in the
   system's keychain and gives it to the backend, never to the page (with no keychain, or in a browser, set `HF_TOKEN`
-  instead). A kept token is sent before the others, until you forget it in a gated model's sheet.
+  instead). A kept token is sent before the others, until you forget it in a gated model's sheet. With a Fornax4j
+  server (`FORNAX_SERVER`, or the host's when Studio is hosted), Get models downloads to the server's disk through its
+  download route, never to this computer: the list says what the server has, the progress and Cancel are the server's,
+  the server checks its own free disk and uses its own Hugging Face token, and a refusal (no room, a name it hasn't, a
+  model it can't run) names the server. A server that doesn't download on request (`--no-download-route`) turns Get
+  models off, and the window says who manages the models.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   **Thinking** shows the model's reasoning (off asks it to answer without, where its chat template can). **Tools**
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
