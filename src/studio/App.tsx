@@ -120,7 +120,8 @@ const DOCK = [
 
 function Studio({ hosted }: { hosted: boolean }) {
   const { refresh, problem, unseen, status } = useStudio()
-  const onServer = listedOn(status) !== null
+  // Until the models are first read, as if they were a server's: Unload Every Model mustn't reach a shared server unasked.
+  const onServer = status === null || listedOn(status) !== null
   const shown = useMemo(() => shownWhen(hosted), [hosted])
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })

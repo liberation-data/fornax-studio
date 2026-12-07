@@ -53,8 +53,11 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
   const placement = usePlacement()
-  const mode = getModels === undefined ? getModelsWhile(placement, hosted) : getModels
-  const actions = givenActions ?? modelActions(placement, hosted, server)
+  // Memoized: a server's downloads are a new object each time, and Get models reads the catalogue again when they change.
+  const placed = useMemo(() => getModelsWhile(placement, hosted), [placement, hosted])
+  const mode = getModels === undefined ? placed : getModels
+  const placedActions = useMemo(() => modelActions(placement, hosted, server), [placement, hosted, server])
+  const actions = givenActions ?? placedActions
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
   const [gettable, setOfferedCount] = useState<number | null>(null)
   const getting = mode != null && 'on' in mode
