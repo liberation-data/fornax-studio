@@ -153,6 +153,30 @@ describe('the lease', () => {
     }
   }, 10_000)
 
+  it('starts the backend on the launch’s java, which isn’t on the PATH', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
+    const java = path.join(dir, 'host-jdk', 'bin', 'java')
+    fs.mkdirSync(path.dirname(java), { recursive: true })
+    fs.writeFileSync(java, '#!/bin/sh\necho "$0" > "$FORNAX_STUDIO_HOME/backend.java"\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
+    const child = spawn(process.execPath, ['desk-server.cjs'], {
+      env: { PATH: process.env.PATH, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    const port = 40000 + Math.floor(Math.random() * 20000)
+    child.stdin.write(`${JSON.stringify(launch({
+      deskSession: { secret: SECRET, workspace: 'fornax-studio', origin: `http://127.0.0.1:${port}` }, listen: { host: '127.0.0.1', port }, fornax: null, dataDir: dir, java,
+    }))}\n`)
+    const pidFile = path.join(dir, 'backend.pid')
+    for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise(resolve => setTimeout(resolve, 50))
+    try {
+      expect(fs.readFileSync(path.join(dir, 'backend.java'), 'utf8').trim()).toBe(java)
+    } finally {
+      child.kill('SIGKILL')
+      if (fs.existsSync(pidFile) && alive(Number(fs.readFileSync(pidFile, 'utf8')))) process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGKILL')
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }, 10_000)
+
   it('takes the backend with it when Studio fails to start', async () => {
     // desk-server alone, without the Next build beside it, fails just after starting the backend.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))

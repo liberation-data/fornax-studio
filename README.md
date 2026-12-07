@@ -191,7 +191,7 @@ gate. The launch line:
 | `listen` | `{ host: "127.0.0.1", port }` |
 | `fornax` | `{ origin, key }`, the host's Fornax4j server and its key, or `null` |
 | `dataDir` | an absolute path: Studio's own folder (`FORNAX_STUDIO_HOME`) |
-| `java` | optional: an absolute path to the host's Java, of at least `deskHost.hostJava.feature` and with its `modules`. The backend runs on it, as `FORNAX_STUDIO_JAVA`. Absent or `null`, it runs on Studio's `server/jre` |
+| `java` | optional: the absolute path of the host's `java` executable (`<java home>/bin/java`, not the Java home), a Java of at least `deskHost.hostJava.feature` and with its `modules`. The backend runs on it, as `FORNAX_STUDIO_JAVA`. Absent or `null`, it runs on Studio's `server/jre` |
 
 `deskHost` in `package.json` tells the host what it may leave out of what it packs:
 

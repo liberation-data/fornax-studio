@@ -3,9 +3,9 @@
 // response came from this server (attestation v1, Desk's README, "A hosted app's backend"), trades the host's one-time token
 // for a session cookie, and keeps /api for a signed-in page.
 //
-// The launch may name the host's own Java (`java`, an absolute path to a Java of at least package.json's
-// deskHost.hostJava.feature, with its modules), for a host that leaves out Studio's server/jre; without it the backend runs on
-// server/jre, as in the desktop app.
+// The launch may name the host's own Java (`java`, the absolute path of its java executable, <java home>/bin/java), of at
+// least package.json's deskHost.hostJava.feature and with its modules, for a host that leaves out Studio's server/jre;
+// without it the backend runs on server/jre, as in the desktop app.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -26,7 +26,8 @@ class LaunchError extends Error {}
 /**
  * The launch message, checked, or a LaunchError saying what is wrong (never echoing a secret). Its shape, from the host:
  * { schema: 1, deskSession: { secret, workspace, origin }, listen: { host, port }, fornax: { origin, key } | null, dataDir,
- * java? }, where `java`, if given and not null, is the absolute path of the host's Java to run the backend on.
+ * java? }, where `java`, if given and not null, is the absolute path of the host's java executable (not its Java home) to run
+ * the backend on.
  */
 function parseLaunch(line) {
   let message;
