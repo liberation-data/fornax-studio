@@ -8,7 +8,7 @@ import { AddedByYou } from './AddedByYou'
 import { addModel, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, setState, withoutRefusals } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, setFailure, setState, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { HubToken } from './HubToken'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
@@ -141,7 +141,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       key: 'title', header: 'Model', width: '50%',
       render: s => {
         const p = progress[s.id]
-        const failure = failures[s.id]
+        const failure = setFailure(s, failures[s.id])
         return (
           <div className="studio-model-name">
             <span>

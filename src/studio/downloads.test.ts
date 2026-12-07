@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogueSet, PullProgress } from './api'
-import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setState, timeLeft, withoutRefusals } from './downloads'
+import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setFailure, setState, timeLeft, withoutRefusals } from './downloads'
 
 const progress = (p: Partial<PullProgress>): PullProgress => ({
   id: 'flux2-klein', role: 'diffusion_model', file: 'flux.safetensors', index: 0, count: 3, phase: 'DOWNLOADING',
@@ -126,5 +126,16 @@ describe('withoutRefusals', () => {
     const left = withoutRefusals(failures)
     expect(refusal(null, left.gemma)).toBeNull()
     expect(left).toEqual({ flux: failures.flux })
+  })
+})
+
+describe('setFailure', () => {
+  const listed = { id: 'qwen3-4b', reason: 'DISK_SPACE', message: 'no room on the server' }
+  const own = { id: 'qwen3-4b', reason: 'NOT_FOUND', message: 'this page saw it fail' }
+  it('is this page\'s own pull\'s failure first, else the one the server lists, unless it downloads again', () => {
+    expect(setFailure({ downloading: false, failure: listed }, own)).toBe(own)
+    expect(setFailure({ downloading: false, failure: listed }, undefined)).toBe(listed)
+    expect(setFailure({ downloading: true, failure: listed }, undefined)).toBeNull()
+    expect(setFailure({ downloading: false }, undefined)).toBeNull()
   })
 })

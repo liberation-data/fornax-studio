@@ -232,6 +232,8 @@ export interface CatalogueSet {
   parts: { role: string; repo: string; file: string; state: SetState; bytesOnDisk: number; size: number }[]
   downloading: boolean
   progress: PullProgress | null
+  /** With a Fornax4j server, why its last download there failed, as a pull's error says it, whoever started it; else null or absent. */
+  failure?: PullFailure | null
   /** With a Fornax4j server, the server whose disk it is on or goes to (absent here). */
   server?: string | null
 }

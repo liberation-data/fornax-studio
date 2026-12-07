@@ -79,3 +79,11 @@ export const refusal = (planned: PullFailure | null, lastDownload: PullFailure |
 /** The failures left once the token has changed: the Hub's refusals, of any set, were of the token before. */
 export const withoutRefusals = (failures: Record<string, PullFailure>): Record<string, PullFailure> =>
   Object.fromEntries(Object.entries(failures).filter(([, f]) => f.reason !== 'ACCESS_DENIED'))
+
+/**
+ * Why a set's download failed: this page's own pull's failure, else, with a server, the one the server lists for it
+ * (whoever started that download, and before this page opened), unless it is downloading again.
+ */
+export function setFailure(set: Pick<CatalogueSet, 'failure' | 'downloading'>, own: PullFailure | undefined): PullFailure | null {
+  return own ?? (set.downloading ? null : set.failure ?? null)
+}
