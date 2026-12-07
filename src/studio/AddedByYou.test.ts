@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { AddedByYou, addedState } from './AddedByYou'
 import type { AddedModel } from './addedModels'
 import type { PullFailure, Status } from './api'
-import { addedFailure } from './downloads'
+import { addedFailure, addedFailuresOf } from './downloads'
 import { listedFailure } from './modelList'
 
 const SERVER = 'https://fornax.example:8443'
@@ -66,5 +66,23 @@ describe('addedState', () => {
     expect(addedState(added, undefined, undefined, false, true)).toEqual({ color: 'amber', words: 'Downloading…' })
     expect(addedState(added, undefined, undefined, true, true).words).toBe('On the server')
     expect(addedState(added, undefined, disk, false, false)).toEqual({ color: 'red', words: 'Failed' })
+  })
+})
+
+describe('addedFailuresOf', () => {
+  const on = (extra: Partial<Parameters<typeof addedFailuresOf>[1]> = {}) => ({
+    failures: {}, failedOnServer: listedFailure(failedThere), ended: new Set<string>(), pulling: new Set<string>(), downloaded: () => false, ...extra,
+  })
+  it('says the server\'s listed failure of each added reference', () => {
+    expect(addedFailuresOf([added], on())).toEqual({ [REF]: disk })
+  })
+  it('doesn\'t while this page pulls it, nor once its pull here has ended until the status is read again', () => {
+    expect(addedFailuresOf([added], on({ pulling: new Set([REF]) }))).toEqual({})
+    expect(addedFailuresOf([added], on({ ended: new Set([REF]) }))).toEqual({})
+  })
+  it('nor once it is downloaded, while this page\'s own failure comes first', () => {
+    expect(addedFailuresOf([added], on({ downloaded: () => true }))).toEqual({})
+    const own = { id: REF, reason: 'IO', message: 'lost' }
+    expect(addedFailuresOf([added], on({ failures: { [REF]: own }, ended: new Set([REF]) }))).toEqual({ [REF]: own })
   })
 })

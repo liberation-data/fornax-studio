@@ -8,7 +8,7 @@ import { AddedByYou } from './AddedByYou'
 import { addModel, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, addedFailure, setFailure, setStateShown, withoutRefusals } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, addedFailuresOf, setFailure, setStateShown, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { HubToken } from './HubToken'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
@@ -64,7 +64,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
    * the download before (the server clears it when one starts), so it isn't said until the status is read again.
    */
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set())
-  useEffect(() => setEnded(new Set()), [failedOnServer])
+  useEffect(() => setEnded(e => (e.size ? new Set() : e)), [failedOnServer])
   /** Sets this window has got, kept in the list so their row says Downloaded. */
   const [got, setGot] = useState<ReadonlySet<string>>(new Set())
 
@@ -226,10 +226,8 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
   const downloaded = useCallback((m: AddedModel) => got.has(m.ref)
     || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref)), [got, downloads, inCache, onServer])
   // each added reference's failure: this page's own pull's, else the one the server lists, as a set's (setFailure)
-  const addedFailures = useMemo(() => Object.fromEntries(mine.flatMap(m => {
-    const f = addedFailure(failures[m.ref], ended.has(m.ref) ? null : failedOnServer(m.ref), pulling.has(m.ref), downloaded(m))
-    return f ? [[m.ref, f]] : []
-  })), [mine, failures, failedOnServer, ended, pulling, downloaded])
+  const addedFailures = useMemo(() => addedFailuresOf(mine, { failures, failedOnServer, ended, pulling, downloaded }),
+    [mine, failures, failedOnServer, ended, pulling, downloaded])
   // Remove takes its row (and with the last, the list) away, so focus goes to "Add a model…" rather than to nowhere.
   const addButton = useRef<HTMLButtonElement>(null)
 

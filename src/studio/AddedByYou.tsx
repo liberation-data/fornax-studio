@@ -30,7 +30,10 @@ export function addedState(m: AddedModel, p: PullProgress | undefined, failure: 
  * its card; while one downloads, its progress and Cancel; else Get (which asks the Hub and the licence's tick again) and
  * Remove, which forgets it here and leaves its files where they are.
  */
-export function AddedByYou({ models, progress, failures, downloaded, pulling = new Set(), onGet, onCancel, onRemove }: {
+/** Nothing being pulled: one set, so the columns aren't drawn anew each time for want of one. */
+const NONE_PULLING: ReadonlySet<string> = new Set()
+
+export function AddedByYou({ models, progress, failures, downloaded, pulling = NONE_PULLING, onGet, onCancel, onRemove }: {
   models: readonly AddedModel[]
   progress: Readonly<Record<string, PullProgress>>
   failures: Readonly<Record<string, PullFailure>>

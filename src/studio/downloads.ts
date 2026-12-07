@@ -1,4 +1,5 @@
 import type { CatalogueSet, PullFailure, PullProgress } from './api'
+import type { AddedModel } from './addedModels'
 import { bytes } from './format'
 
 /** A rate in words: "38 MB/s". */
@@ -109,4 +110,21 @@ export function addedFailure(own: PullFailure | undefined, listed: PullFailure |
   downloaded: boolean): PullFailure | null {
   if (downloaded) return null
   return own ?? (pulling ? null : listed)
+}
+
+/**
+ * Each added reference's failure, by reference, as {@link addedFailure} says it: the server's listed one isn't said for
+ * a reference in `ended` (its pull here ended since the status was read: the failure was of the download before).
+ */
+export function addedFailuresOf(added: readonly AddedModel[], on: {
+  failures: Readonly<Record<string, PullFailure>>
+  failedOnServer: (ref: string) => PullFailure | null
+  ended: ReadonlySet<string>
+  pulling: ReadonlySet<string>
+  downloaded: (m: AddedModel) => boolean
+}): Record<string, PullFailure> {
+  return Object.fromEntries(added.flatMap(m => {
+    const f = addedFailure(on.failures[m.ref], on.ended.has(m.ref) ? null : on.failedOnServer(m.ref), on.pulling.has(m.ref), on.downloaded(m))
+    return f ? [[m.ref, f]] : []
+  }))
 }
