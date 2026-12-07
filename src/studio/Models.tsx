@@ -122,7 +122,7 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
           : <Button size="small" disabled={reason !== null || m.loading || busy} onClick={() => void load(m.id)}>Load</Button>
         const pinButton = m.pinned
           ? <Button size="small" intent="quiet" disabled={busy} onClick={() => void pin(m.id, false)}>Unpin</Button>
-          : <Button size="small" intent="quiet" disabled={reason !== null || busy} onClick={() => void pin(m.id, true)}>Pin</Button>
+          : <Button size="small" intent="quiet" disabled={reason !== null || m.loading || busy} onClick={() => void pin(m.id, true)}>Pin</Button>
         // The reason is the buttons' title, so a disabled one says why; an unload or unpin doesn't wait on it.
         // The reason is also said to a screen reader, as a disabled button takes no focus and a title isn't read out.
         const titled = (button: ReactElement, held: boolean) => (held && reason !== null ? <span title={reason}>{button}</span> : button)
