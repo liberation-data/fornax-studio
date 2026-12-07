@@ -184,10 +184,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
             ) : failure?.reason === SERVER_ACCESS ? (
               <ServerCantDownload model={s.title} reference={s.id} />
             ) : failure ? (
-              <span className="desk-text-caption studio-failure">
-                {failure.message}
-                {failure.termsUrl && <> <a href={failure.termsUrl} target="_blank" rel="noreferrer">Accept the terms</a></>}
-              </span>
+              <SetFailureWords failure={failure} />
             ) : (
               <span className="desk-text-caption desk-text-muted">
                 {partsWords(s.parts)}
@@ -276,6 +273,17 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       />
     )}
     </>
+  )
+}
+
+/** A set's failure in its row: its words, and the terms to accept when a gated repo was refused (none for a refused token). */
+export function SetFailureWords({ failure }: { failure: PullFailure }) {
+  const terms = refusalTerms(failure, null)
+  return (
+    <span className="desk-text-caption studio-failure">
+      {failure.message}
+      {terms && <> <a href={terms} target="_blank" rel="noreferrer">Accept the terms</a></>}
+    </span>
   )
 }
 
