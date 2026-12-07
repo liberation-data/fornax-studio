@@ -4,7 +4,7 @@ import { Button, Checkbox, Sheet, TextField } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useState } from 'react'
 import { lookupModel } from './api'
 import type { ModelLookup, PullFailure, PullPlan } from './api'
-import { latest, TOKEN_REFUSED } from './downloads'
+import { latest, refusalTerms, TOKEN_REFUSED } from './downloads'
 import { bytes } from './format'
 import { HubToken } from './HubToken'
 import type { ModelDownloads } from './modelDownloads'
@@ -47,12 +47,13 @@ export const totalWords = (lookup: Pick<ModelLookup, 'files' | 'bytesTotal'>): s
  * repo's, or a token Hugging Face refused for a repo that needs none. Where models run decides whose token is needed.
  */
 export function refusalWords(failure: PullFailure, downloads: ModelDownloads): { words: string; gated: boolean; token: boolean } {
-  // Looking a reference up sends only the token Studio keeps, wherever models run: that is the one to replace or forget.
+  // The lookup is this computer's wherever models run: the token sent is Studio's own, or HF_TOKEN or the hf login here,
+  // and the backend's message beneath names which and how to remove it. A token given here replaces either.
   if (failure.reason === TOKEN_REFUSED) {
     return {
       gated: false,
       token: true,
-      words: 'Hugging Face refused the token Studio sent, not the repo: its repo is public and not gated, so it needs no token. Replace the token, or forget it.',
+      words: 'Hugging Face refused the token Studio sent, not the repo: its repo is public and not gated, so it needs no token. Replace the token, or remove it as said below.',
     }
   }
   if (failure.reason === 'ACCESS_DENIED') {
@@ -193,7 +194,7 @@ export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAc
         )}
       </div>
       {at.step === 'refused' && refused?.token && (
-        <HubToken message={at.failure.message} termsUrl={at.failure.termsUrl ?? null} onChanged={onTokenChanged} />
+        <HubToken message={at.failure.message} termsUrl={refusalTerms(at.failure, null)} onChanged={onTokenChanged} />
       )}
       {at.step === 'read' && <Read at={at} accepted={accepted} onAccepted={onAccepted} downloads={downloads} />}
     </div>

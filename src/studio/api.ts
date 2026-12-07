@@ -318,7 +318,7 @@ export async function lookupModel(name: string): Promise<ModelLookup> {
   const res = await fetch('/api/models/lookup', { method: 'POST', body: JSON.stringify({ name }), cache: 'no-store' })
   const body = (await res.json().catch(() => ({}))) as ModelLookup & Partial<PullFailure> & { error?: string; code?: string }
   if (!res.ok) {
-    const message = body.message ?? body.error ?? `${res.status} ${res.statusText}`
+    const message = failureWords(body, res)
     throw Object.assign(new Error(message), { failure: { id: name, message, reason: body.reason ?? (res.status === 400 ? 'INVALID' : 'IO'), termsUrl: body.termsUrl } })
   }
   return body
@@ -328,9 +328,16 @@ export async function lookupModel(name: string): Promise<ModelLookup> {
 export async function planPull(id: string): Promise<PullPlan> {
   const res = await fetch('/api/models/plan', { method: 'POST', body: JSON.stringify({ id }), cache: 'no-store' })
   const body = (await res.json().catch(() => ({}))) as PullPlan & Partial<PullFailure> & { error?: string }
-  if (!res.ok) throw Object.assign(new Error(body.message ?? body.error ?? `${res.status} ${res.statusText}`), { failure: body })
+  if (!res.ok) {
+    const message = failureWords(body, res)
+    throw Object.assign(new Error(message), { failure: { ...body, message } })
+  }
   return body
 }
+
+/** A refusal's words to show: the backend's message, else its error, else the status; never one that isn't a string. */
+const failureWords = (body: { message?: unknown; error?: unknown }, res: Response): string =>
+  typeof body.message === 'string' ? body.message : typeof body.error === 'string' ? body.error : `${res.status} ${res.statusText}`.trim()
 
 export const cancelPull = (id: string) =>
   fetch('/api/models/pull/cancel', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ cancelled: boolean }>(r))
