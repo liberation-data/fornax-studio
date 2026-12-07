@@ -1,7 +1,7 @@
 import { DeskCommands } from '@liberation-data/desk'
 import type { Desk } from '@liberation-data/desk'
-import { menuAction, menuCommand, menuSeparator, widgetMenuItems, windowMenuItems } from '@liberation-data/desk/react'
-import type { Menu, Widget } from '@liberation-data/desk/react'
+import { menuAction, menuCommand, menuHeader, menuSeparator, widgetMenuItems, windowMenuItems } from '@liberation-data/desk/react'
+import type { Menu, MenuItem, Widget } from '@liberation-data/desk/react'
 import { STUDIO_NAME } from './aboutText'
 import { shownWhen } from './hosted'
 
@@ -20,10 +20,10 @@ export const HELP_LINKS: readonly { label: string; url: string }[] = [
 
 const openLink = (url: string) => void window.open(url, '_blank', 'noopener,noreferrer')
 
+const helpItems = (open: (url: string) => void = openLink): MenuItem[] => HELP_LINKS.map(({ label, url }) => menuAction(label, () => open(url)))
+
 /** The page's Help menu, for the bar it draws in a browser; the desktop app has its own. */
-export const helpMenu = (open: (url: string) => void = openLink): Menu => ({
-  id: 'help', label: 'Help', items: HELP_LINKS.map(({ label, url }) => menuAction(label, () => open(url))),
-})
+export const helpMenu = (open: (url: string) => void = openLink): Menu => ({ id: 'help', label: 'Help', items: helpItems(open) })
 
 /** The menus with Help after all of them, whatever they are: Help is always the right-most menu. */
 export const withHelp = (menus: readonly Menu[], help: Menu = helpMenu()): Menu[] => [...menus.filter(menu => menu.id !== 'help'), help]
@@ -45,29 +45,44 @@ export interface StudioMenuDeps {
 /**
  * The studio's own menus: its app menu and Window. Desk puts "About Fornax4j Studio" and "Settings…" at the top of the app
  * menu (the one with emphasis), from the app's declaration. Help is added by the bar that draws them (StudioMenuBar), after any others.
+ * Hosted, the app menu is the only one, holding Window's items and Help's links.
  */
 export function studioMenus({ desk, title, refresh, widgets, hosted = false, onServer = false }: StudioMenuDeps): Menu[] {
+  // A separator only before a section with something in it: hosted, Help's header follows, and no two may meet.
+  const windowItems = (): MenuItem[] => windowSections(windowMenuItems(desk.getState(), id => desk.focus(id), title))
+  const windowSections = (open: MenuItem[]): MenuItem[] => [
+    ...WINDOWS.filter(shownWhen(hosted)).map(id => menuAction(title(id), () => desk.open(id))),
+    menuSeparator(),
+    menuCommand('Arrange', DeskCommands.arrange, { shortcut: 'mod+alt+a' }),
+    ...(open.length ? [menuSeparator(), ...open] : []),
+    // Desk's "Widgets in front": a tick keeps a widget in front of the windows, else it is behind them (Desk's default). Desk
+    // keeps the choice in this browser's storage, as Studio keeps its theme; none while there is no widget.
+    ...(widgets.length ? [menuSeparator(), ...widgetMenuItems(widgets)] : []),
+  ]
+  // Hosted, the host's bar leaves out an app's menu named like one of its own (Desk's shownMenus), and a host's bar has its
+  // own Window and Help. So Studio sends one menu, its app menu, which no host's shares a name with: Window's items and
+  // Help's links go in it, under headers (#114).
+  if (hosted) {
+    return [{ id: 'studio', label: STUDIO_NAME, emphasis: true, items: () => [
+      menuAction('Reload the Cache', refresh),
+      menuSeparator(),
+      menuHeader('Window'),
+      ...windowItems(),
+      menuSeparator(),
+      menuHeader('Help'),
+      ...helpItems(),
+    ] }]
+  }
   return [
-    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: hosted
-      ? [menuAction('Models…', () => desk.open('models')), menuAction('Reload the Cache', refresh)]
-      : [
-        menuAction('Models…', () => desk.open('models')),
-        menuAction('Memory…', () => desk.open('memory')),
-        menuAction('Reload the Cache', refresh),
-        ...(onServer ? [] : [
-          menuSeparator(),
-          menuAction('Unload Every Model', () => void fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id: '*' }) }).then(refresh)),
-        ]),
-      ] },
-    { id: 'window', label: 'Window', items: () => [
-        ...WINDOWS.filter(shownWhen(hosted)).map(id => menuAction(title(id), () => desk.open(id))),
+    { id: 'studio', label: STUDIO_NAME, emphasis: true, items: [
+      menuAction('Models…', () => desk.open('models')),
+      menuAction('Memory…', () => desk.open('memory')),
+      menuAction('Reload the Cache', refresh),
+      ...(onServer ? [] : [
         menuSeparator(),
-        menuCommand('Arrange', DeskCommands.arrange, { shortcut: 'mod+alt+a' }),
-        menuSeparator(),
-        ...windowMenuItems(desk.getState(), id => desk.focus(id), title),
-        // Desk's "Widgets in front": a tick keeps a widget in front of the windows, else it is behind them (Desk's default). Desk
-        // keeps the choice in this browser's storage, as Studio keeps its theme; none while there is no widget.
-        ...(widgets.length ? [menuSeparator(), ...widgetMenuItems(widgets)] : []),
-      ] },
+        menuAction('Unload Every Model', () => void fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id: '*' }) }).then(refresh)),
+      ]),
+    ] },
+    { id: 'window', label: 'Window', items: windowItems },
   ]
 }

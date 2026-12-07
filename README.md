@@ -119,7 +119,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   the GPU engine, and opens this window. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
-- **Help** (always the right-most menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
+- **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
 - **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
   ones; it applies at once and is kept. Desk's standard Settings window.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
@@ -182,7 +182,8 @@ no secret, so it works with a backend and dev server started on their own.
 A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
-gate. The launch line:
+gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. The launch line:
 
 | Field | |
 |---|---|
