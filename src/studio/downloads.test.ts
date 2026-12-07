@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogueSet, PullProgress } from './api'
-import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setFailure, setState, setStateShown, timeLeft, withoutRefusals } from './downloads'
+import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, setFailure, setState, setStateShown, timeLeft, TOKEN_REFUSED, withoutRefusals } from './downloads'
 
 const progress = (p: Partial<PullProgress>): PullProgress => ({
   id: 'flux2-klein', role: 'diffusion_model', file: 'flux.safetensors', index: 0, count: 3, phase: 'DOWNLOADING',
@@ -117,12 +117,29 @@ describe('refusal', () => {
   it('gives way to the size’s own failure, which is later', () =>
     expect(refusal({ id: 'ltx', reason: 'IO', message: 'no network' }, denied)).toBeNull())
   it('is no other failure', () => expect(refusal({ ...denied, reason: 'IO' }, { ...denied, reason: 'DISK_SPACE' })).toBeNull())
+  it('is a token the Hub refused for a repo that needs none, which a token given here answers too', () => {
+    const refused = { id: 'ltx', reason: TOKEN_REFUSED, message: 'the token was refused' }
+    expect(refusal(refused, null)).toBe(refused)
+    expect(refusal(null, refused)).toBe(refused)
+  })
+})
+
+describe('refusalTerms', () => {
+  const terms = 'https://huggingface.co/acme/gated'
+  it('is the refusal’s, else the gated set’s', () => {
+    expect(refusalTerms({ id: 'x', reason: 'ACCESS_DENIED', message: 'no', termsUrl: 'https://huggingface.co/x' }, terms)).toBe('https://huggingface.co/x')
+    expect(refusalTerms({ id: 'x', reason: 'ACCESS_DENIED', message: 'no' }, terms)).toBe(terms)
+    expect(refusalTerms(null, terms)).toBe(terms)
+    expect(refusalTerms(null, null)).toBeNull()
+  })
+  it('is none for a token refused for a repo that needs none, whatever the set says', () =>
+    expect(refusalTerms({ id: 'x', reason: TOKEN_REFUSED, message: 'the token was refused' }, terms)).toBeNull())
 })
 
 describe('withoutRefusals', () => {
   const failure = (id: string, reason: string) => ({ id, reason, message: reason })
   it('drops every set’s refusal, whichever set’s sheet the token was given in, and keeps other failures', () => {
-    const failures = { ltx: failure('ltx', 'ACCESS_DENIED'), gemma: failure('gemma', 'ACCESS_DENIED'), flux: failure('flux', 'DISK_SPACE') }
+    const failures = { ltx: failure('ltx', 'ACCESS_DENIED'), gemma: failure('gemma', TOKEN_REFUSED), flux: failure('flux', 'DISK_SPACE') }
     const left = withoutRefusals(failures)
     expect(refusal(null, left.gemma)).toBeNull()
     expect(left).toEqual({ flux: failures.flux })

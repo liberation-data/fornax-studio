@@ -270,7 +270,7 @@ export interface PullPlan {
 }
 
 /**
- * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...) or IO; with a server,
+ * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...), TOKEN_REFUSED (a plan's token refused for a repo that isn't gated) or IO; with a server,
  * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), SERVER_ACCESS (its Hugging Face access can't get it), INVALID or SERVER, and a message that names the server.
  */
 export interface PullFailure {
@@ -330,14 +330,15 @@ export interface ModelLookup {
 }
 
 /**
- * What the Hub says of the reference; a refusal fails with its failure: ACCESS_DENIED (gated, with termsUrl), NOT_FOUND,
+ * What the Hub says of the reference; a refusal fails with its failure: ACCESS_DENIED (gated, with termsUrl), TOKEN_REFUSED
+ * (a token Hugging Face refused for a repo that isn't gated: no termsUrl), NOT_FOUND,
  * NOT_GGUF, ARCHITECTURE, or INVALID for a reference the backend won't take or a tag that matches several models.
  */
 export async function lookupModel(name: string): Promise<ModelLookup> {
   const res = await fetch('/api/models/lookup', { method: 'POST', body: JSON.stringify({ name }), cache: 'no-store' })
   const body = (await res.json().catch(() => ({}))) as ModelLookup & Partial<PullFailure> & { error?: string; code?: string }
   if (!res.ok) {
-    const message = body.message ?? body.error ?? `${res.status} ${res.statusText}`
+    const message = failureWords(body, res)
     throw Object.assign(new Error(message), { failure: { id: name, message, reason: body.reason ?? (res.status === 400 ? 'INVALID' : 'IO'), termsUrl: body.termsUrl } })
   }
   return body
@@ -347,9 +348,16 @@ export async function lookupModel(name: string): Promise<ModelLookup> {
 export async function planPull(id: string): Promise<PullPlan> {
   const res = await fetch('/api/models/plan', { method: 'POST', body: JSON.stringify({ id }), cache: 'no-store' })
   const body = (await res.json().catch(() => ({}))) as PullPlan & Partial<PullFailure> & { error?: string }
-  if (!res.ok) throw Object.assign(new Error(body.message ?? body.error ?? `${res.status} ${res.statusText}`), { failure: body })
+  if (!res.ok) {
+    const message = failureWords(body, res)
+    throw Object.assign(new Error(message), { failure: { ...body, message } })
+  }
   return body
 }
+
+/** A refusal's words to show: the backend's message, else its error, else the status; never one that isn't a string. */
+const failureWords = (body: { message?: unknown; error?: unknown }, res: Response): string =>
+  typeof body.message === 'string' ? body.message : typeof body.error === 'string' ? body.error : `${res.status} ${res.statusText}`.trim()
 
 export const cancelPull = (id: string) =>
   fetch('/api/models/pull/cancel', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ cancelled: boolean }>(r))

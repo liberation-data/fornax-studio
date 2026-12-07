@@ -12,6 +12,16 @@ describe('planPull', () => {
     expect(e.failure).toMatchObject({ reason: 'ACCESS_DENIED', termsUrl: 'https://huggingface.co/x' })
   })
 
+  it('gives a refusal without words, or with words that aren\'t a string, words to show', async () => {
+    for (const message of [undefined, 42, { html: '<b>x</b>' }]) {
+      vi.stubGlobal('fetch', async () => Response.json({ id: 'x', reason: 'TOKEN_REFUSED', message }, { status: 403 }))
+      const e = (await planPull('x').catch((x: unknown) => x)) as Error & { failure: { reason: string; message: unknown } }
+      expect(e.failure.reason).toBe('TOKEN_REFUSED')
+      expect(typeof e.failure.message).toBe('string')
+      expect(e.failure.message).toBe(e.message)
+    }
+  })
+
   it('throws the status when the reply is not JSON', async () => {
     vi.stubGlobal('fetch', async () => new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' }))
     await expect(planPull('x')).rejects.toThrow('502 Bad Gateway')
@@ -32,6 +42,12 @@ describe('lookupModel', () => {
     const notGguf = await refusal(422, { error: 'org/name has no GGUF model', reason: 'NOT_GGUF' })
     expect(notGguf.message).toBe('org/name has no GGUF model')
     expect(notGguf.failure).toMatchObject({ id: 'org/name:Q4_K_M', reason: 'NOT_GGUF', message: 'org/name has no GGUF model' })
+  })
+
+  it('gives a refusal with words that aren\'t a string its status instead', async () => {
+    const e = await refusal(403, { reason: 'TOKEN_REFUSED', message: { html: '<b>x</b>' } })
+    expect(e.failure).toMatchObject({ reason: 'TOKEN_REFUSED' })
+    expect(e.failure.message).toMatch(/^403/)
   })
 
   it('calls a 400 without a reason INVALID, and a reply that isn\'t JSON IO, by its status', async () => {
