@@ -61,9 +61,10 @@ function parseLaunch(line) {
     if (typeof fornax.key !== 'string' || !KEY.test(fornax.key)) throw new LaunchError('fornax.key must be 43 characters of base64url.');
   }
   if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new LaunchError('dataDir must be an absolute path.');
-  // No control characters: spawn throws on a NUL rather than reporting it, and a line break would put lines of the
-  // launch's own into Studio's log when it says the backend could not start.
-  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || /\p{Cc}/u.test(java))) {
+  // No control characters, nor U+2028/U+2029 (the line breaks that aren't control characters): spawn throws on a NUL
+  // rather than reporting it, and a line break would put lines of the launch's own into Studio's log when it says the
+  // backend could not start.
+  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || /[\p{Cc}\u2028\u2029]/u.test(java))) {
     throw new LaunchError('java must be an absolute path to a Java of at least 25.');
   }
   return { secret: session.secret, origin, port: listen.port, fornax: fornax && { origin: fornax.origin, key: fornax.key }, dataDir, ...(java === null ? {} : { java }) };
