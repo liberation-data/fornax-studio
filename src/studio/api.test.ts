@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lookupModel, planPull } from './api'
+import { estimateContexts, loadModel, lookupModel, pinModel, planPull } from './api'
 
 describe('planPull', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -56,5 +56,40 @@ describe('lookupModel', () => {
     const e = (await lookupModel('org/name').catch((x: unknown) => x)) as Error & { failure: { reason: string } }
     expect(e.message).toBe('502 Bad Gateway')
     expect(e.failure.reason).toBe('IO')
+  })
+})
+
+describe('a load, pin and estimate with a context size', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const sent = (answer: unknown) => {
+    const bodies: [string, unknown][] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      bodies.push([url, JSON.parse(String(init.body))])
+      return Response.json(answer)
+    })
+    return bodies
+  }
+
+  it('sends the size where one is chosen, and none where not, as before', async () => {
+    const bodies = sent({ loadSeconds: 1, pinned: true })
+    await loadModel('chat:q', 32768)
+    await loadModel('chat:q')
+    await pinModel('chat:q', true, 40960)
+    await pinModel('chat:q', true)
+    await pinModel('chat:q', false, 40960)
+    expect(bodies).toEqual([
+      ['/api/models/load', { id: 'chat:q', contextLength: 32768 }],
+      ['/api/models/load', { id: 'chat:q' }],
+      ['/api/models/pin', { id: 'chat:q', contextLength: 40960 }],
+      ['/api/models/pin', { id: 'chat:q' }],
+      ['/api/models/unpin', { id: 'chat:q' }],
+    ])
+  })
+
+  it('asks the estimate for the sizes, and answers its estimates', async () => {
+    const estimate = { contextLength: 8192, memoryBytes: 1, fits: true, budgetBytes: 2, availableBytes: 2, reason: null }
+    const bodies = sent({ estimates: [estimate] })
+    expect(await estimateContexts('chat:q', [8192])).toEqual([estimate])
+    expect(bodies).toEqual([['/api/models/estimate', { id: 'chat:q', contextLengths: [8192] }]])
   })
 })

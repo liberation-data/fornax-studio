@@ -22,10 +22,11 @@ interface Studio {
   refresh: () => void
   chosen: (kind: Kind) => Model | null
   choose: (kind: Kind, id: string) => void
-  load: (id: string) => Promise<void>
+  /** Loads a model, with that context size where one is chosen. */
+  load: (id: string, contextLength?: number) => Promise<void>
   unload: (id: string) => Promise<void>
   /** Pins a model on the server, or unpins it (`pinned` false): a server's alone. */
-  pin: (id: string, pinned: boolean) => Promise<void>
+  pin: (id: string, pinned: boolean, contextLength?: number) => Promise<void>
   /** A load, unload or pin asked for from the Models or Memory window, and not yet answered. */
   pending: ReadonlySet<string>
   /** Why the last load, unload or pin of a model failed, by its id, in the backend's words, until the next is asked. */
@@ -183,9 +184,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     },
     [refresh],
   )
-  const load = useCallback((id: string) => track(id, () => loadModel(id)), [track])
+  const load = useCallback((id: string, contextLength?: number) => track(id, () => loadModel(id, contextLength)), [track])
   const unload = useCallback((id: string) => track(id, () => unloadModel(id)), [track])
-  const pin = useCallback((id: string, pinned: boolean) => track(id, () => pinModel(id, pinned)), [track])
+  const pin = useCallback((id: string, pinned: boolean, contextLength?: number) => track(id, () => pinModel(id, pinned, contextLength)), [track])
 
   const value = useMemo(
     () => ({ status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished }),
