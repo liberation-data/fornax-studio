@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, PullProgress } from './api'
-import { modelDetail, modelState, sizeWords, unavailableWords } from './modelList'
+import { modelDetail, modelState, readyOnServer, sizeWords, unavailableWords } from './modelList'
 
 const SERVER = 'https://fornax.example:8443'
 const m = (extra: Partial<Model> = {}) => ({
@@ -48,5 +48,30 @@ describe('a picker', () => {
   it('gives a size it doesn\'t know as a dash', () => {
     expect(sizeWords(-1)).toBe('—')
     expect(sizeWords(2048)).toBe('2.00 KB')
+  })
+})
+
+describe('a model added by reference, with a server', () => {
+  it('is downloaded when the server lists it ready, case aside; not while it downloads there, nor when that failed', () => {
+    const ready = readyOnServer({ models: [
+      m({ id: 'chat:acme/Ready-GGUF:Q4_K_M' }),
+      m({ id: 'chat:acme/down-GGUF:Q4_K_M', available: false, download: { state: 'downloading', progress: null } }),
+      m({ id: 'chat:acme/fail-GGUF:Q4_K_M', available: false, download: { state: 'failed', code: 'hub_error', message: 'x' } }),
+    ] })
+    expect(ready('acme/Ready-GGUF:Q4_K_M')).toBe(true)
+    expect(ready('acme/ready-gguf:q4_k_m')).toBe(true)
+    expect(ready('acme/down-GGUF:Q4_K_M')).toBe(false)
+    expect(ready('acme/fail-GGUF:Q4_K_M')).toBe(false)
+    expect(ready('acme/other-GGUF:Q4_K_M')).toBe(false)
+    expect(readyOnServer(null)('acme/Ready-GGUF:Q4_K_M')).toBe(false)
+  })
+})
+
+describe('the chat model chosen first, with a server', () => {
+  it('is the smallest the server sizes, before one it doesn\'t (-1)', async () => {
+    const { defaultModel } = await import('./state')
+    const models = [m({ id: 'chat:unsized', sizeBytes: -1 }), m({ id: 'chat:big', sizeBytes: 4096 }), m({ id: 'chat:small', sizeBytes: 1024 })]
+    expect(defaultModel(models, 'chat')?.id).toBe('chat:small')
+    expect(defaultModel([m({ id: 'chat:unsized', sizeBytes: -1 })], 'chat')?.id).toBe('chat:unsized')
   })
 })

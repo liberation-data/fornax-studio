@@ -178,6 +178,17 @@ describe('with a server, the server\'s models', () => {
     expect(shown[1]).toContain('Loaded')
     expect(html).toContain(`Models on ${SERVER}</p>`)
     expect(html).not.toContain('Hugging Face cache')
+    // loaded and unloaded on the server, not from here
+    expect(html).not.toMatch(/<button[^>]*>(Load|Unload)<\/button>/)
+  })
+
+  it('isn\'t this computer\'s cache when the server set can\'t be used, though it has no address to show', () => {
+    given({ ...onServer(), server: null, problem: 'the server set in Settings is not a URL' } as unknown as Status)
+    const html = draw('')
+    expect(html).toContain('>On the server<')
+    expect(html).not.toContain('In the cache')
+    expect(html).toContain('The server serves no model Studio runs yet.')
+    expect(html).toContain('Studio couldn&#x27;t list the server&#x27;s models: the server set in Settings is not a URL')
   })
 
   it('says a download under way, with its progress, and one that failed, in the server\'s words', () => {
@@ -195,7 +206,7 @@ describe('with a server, the server\'s models', () => {
   it('says why it listed nothing when the server couldn\'t be asked', () => {
     given({ ...onServer(), problem: `can't reach the server (${SERVER})` } as Status)
     const html = draw('')
-    expect(html).toContain(`${SERVER} didn&#x27;t list its models: can&#x27;t reach the server (${SERVER})`)
+    expect(html).toContain(`Studio couldn&#x27;t list the server&#x27;s models: can&#x27;t reach the server (${SERVER})`)
     expect(html).toContain(`${SERVER} serves no model Studio runs yet.`)
   })
 })
