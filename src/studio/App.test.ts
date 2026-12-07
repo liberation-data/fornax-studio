@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
 import { AboutContent, DeskProvider, SettingsContent } from '@liberation-data/desk/react'
 import { createDesk } from '@liberation-data/desk'
-import { App, openFromQuery, studioApp } from './App'
+import { App, limitsOf, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
 import { HELP_LINKS } from './menus'
 
@@ -68,4 +68,12 @@ it('opens at start what ?open= names, Desk\'s panels as its dock opens them, and
   expect(desk.getState().stack.at(-1)).toBe('chat')
   openFromQuery('', desk, openSettings)
   expect(desk.getState().windows).toHaveLength(2)
+})
+
+it('gives a window the limits of its kind, a second one too, and none to a name that is no kind', () => {
+  expect(limitsOf('chat')).toEqual({ minWidth: 480, minHeight: 400 })
+  expect(limitsOf('chat#2')).toEqual(limitsOf('chat'))
+  expect(limitsOf('constructor')).toBeNull()
+  expect(limitsOf('toString#2')).toBeNull()
+  expect(limitsOf('nope')).toBeNull()
 })

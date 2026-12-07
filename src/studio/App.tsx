@@ -27,7 +27,7 @@ import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS, dockImage } from './dockIcons'
-import { roomyDesk } from './placement'
+import { limitsOfKind, roomyDesk } from './placement'
 import { StudioProvider, useStudio } from './state'
 import { migrateMode } from './theme'
 import { badged } from './unseen'
@@ -46,6 +46,9 @@ const LIMITS: Record<string, WindowLimits> = {
   logs: { minWidth: 480, minHeight: 320 },
   memory: { minWidth: 480, minHeight: 320 },
 }
+
+/** A window's limits, a second one's too (`chat#2` is a chat). */
+export const limitsOf = (id: string): WindowLimits | null => limitsOfKind(LIMITS, id)
 
 const desk = roomyDesk(createDesk, LIMITS)
 
@@ -146,7 +149,7 @@ function Studio({ hosted }: { hosted: boolean }) {
           title={title}
           renderWindow={hosted ? renderHostedWindow : renderWindow}
           info={infoOf}
-          limits={id => LIMITS[id] ?? null}
+          limits={limitsOf}
           empty={
             <div className="studio-hint studio-welcome">
               <h2>{STUDIO_NAME}</h2>
