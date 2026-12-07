@@ -250,7 +250,7 @@ export interface PullPlan {
 }
 
 /**
- * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...) or IO; with a server,
+ * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...), TOKEN_REFUSED (a plan's token refused for a repo that isn't gated) or IO; with a server,
  * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), SERVER_ACCESS (its Hugging Face access can't get it), INVALID or SERVER, and a message that names the server.
  */
 export interface PullFailure {
@@ -310,7 +310,8 @@ export interface ModelLookup {
 }
 
 /**
- * What the Hub says of the reference; a refusal fails with its failure: ACCESS_DENIED (gated, with termsUrl), NOT_FOUND,
+ * What the Hub says of the reference; a refusal fails with its failure: ACCESS_DENIED (gated, with termsUrl), TOKEN_REFUSED
+ * (a token Hugging Face refused for a repo that isn't gated: no termsUrl), NOT_FOUND,
  * NOT_GGUF, ARCHITECTURE, or INVALID for a reference the backend won't take or a tag that matches several models.
  */
 export async function lookupModel(name: string): Promise<ModelLookup> {
