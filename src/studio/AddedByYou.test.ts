@@ -6,6 +6,7 @@ import type { AddedModel } from './addedModels'
 import type { PullFailure, Status } from './api'
 import { addedFailure, addedFailuresOf } from './downloads'
 import { listedFailure } from './modelList'
+import { SERVER_ACCESS } from './ServerAccess'
 
 const SERVER = 'https://fornax.example:8443'
 const REF = 'acme/thing-GGUF:Q4_K_M'
@@ -47,6 +48,13 @@ describe('listedFailure', () => {
     const also = (extra: object) => ({ models: [...failedThere.models, { id: `chat:${REF.toLowerCase()}`, ...extra }] }) as unknown as Status
     expect(listedFailure(also({ available: true, download: null }))(REF)).toBeNull()
     expect(listedFailure(also({ available: false, download: { state: 'downloading', progress: null } }))(REF)).toBeNull()
+  })
+  it('without the backend\'s failure, says the listing\'s words as the server\'s, and a refusal there as the server\'s access', () => {
+    const bare = (code: string) => ({ server: SERVER, models: [{ id: `chat:${REF}`, available: false, download: { state: 'failed', code, message: 'the Hub said 403' } }] }) as unknown as Status
+    expect(listedFailure(bare('hub_access_denied'))(REF)).toEqual({ id: REF, reason: SERVER_ACCESS, message: `The server (${SERVER}): the Hub said 403` })
+    expect(listedFailure(bare('insufficient_disk'))(REF)).toMatchObject({ reason: 'SERVER', message: `The server (${SERVER}): the Hub said 403` })
+    const html = draw({ [REF]: listedFailure(bare('hub_access_denied'))(REF) as PullFailure })
+    expect(html).not.toContain('the Hub said 403')
   })
 })
 

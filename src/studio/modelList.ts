@@ -1,6 +1,7 @@
 import type { Model, PullFailure, Status } from './api'
 import { progressWords } from './downloads'
 import { bytes, partsWords } from './format'
+import { SERVER_ACCESS } from './ServerAccess'
 
 /**
  * What the Models window and the pickers say of a model, wherever it is: one of this computer's cache, or with a server,
@@ -68,13 +69,19 @@ export function pickerEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null)
  * failed there through another client or an earlier visit. By the reference, case aside, ranked as the server's own
  * rows are: none when a copy is ready or downloading, as the failure was of a download before it.
  */
-export function listedFailure(status: Pick<Status, 'models'> | null): (ref: string) => PullFailure | null {
+export function listedFailure(status: Pick<Status, 'models' | 'server'> | null): (ref: string) => PullFailure | null {
   return ref => {
     const id = `chat:${ref}`.toLowerCase()
     const copies = (status?.models ?? []).filter(m => m.id.toLowerCase() === id)
     if (copies.some(m => m.available || m.download?.state === 'downloading')) return null
     const failed = copies.map(m => m.download).find(d => d?.state === 'failed')
     if (failed?.state !== 'failed') return null
-    return failed.failure ?? { id: ref, reason: 'SERVER', message: failed.message ?? `${ref}'s download failed` }
+    if (failed.failure) return failed.failure
+    // without the backend's failure: its code as the backend maps it, the words under the server's name, as its are
+    return {
+      id: ref,
+      reason: failed.code === 'hub_access_denied' ? SERVER_ACCESS : 'SERVER',
+      message: `The server${status?.server ? ` (${status.server})` : ''}: ${failed.message ?? `${ref}'s download failed`}`,
+    }
   }
 }
