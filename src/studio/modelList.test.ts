@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, PullProgress } from './api'
-import { modelDetail, modelState, readyOnServer, sizeWords, unavailableWords } from './modelList'
+import { listedOn, listState, modelDetail, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
 
 const SERVER = 'https://fornax.example:8443'
 const m = (extra: Partial<Model> = {}) => ({
@@ -11,18 +11,18 @@ const progress = { fraction: 0.5, phase: 'DOWNLOADING', setBytesDone: 512, setBy
 
 describe('a model\'s state', () => {
   it('is its download\'s first: under way (with how far, when known), or failed', () => {
-    expect(modelState(m({ available: false, download: { state: 'downloading', progress } }), false)).toEqual({ color: 'amber', words: 'Downloading 50%' })
-    expect(modelState(m({ available: false, download: { state: 'downloading', progress: null } }), false)).toEqual({ color: 'amber', words: 'Downloading…' })
-    expect(modelState(m({ available: false, download: { state: 'failed', code: 'x', message: null } }), false)).toEqual({ color: 'red', words: 'Download failed' })
+    expect(listState(m({ available: false, download: { state: 'downloading', progress } }), false)).toEqual({ color: 'amber', words: 'Downloading 50%' })
+    expect(listState(m({ available: false, download: { state: 'downloading', progress: null } }), false)).toEqual({ color: 'amber', words: 'Downloading…' })
+    expect(listState(m({ available: false, download: { state: 'failed', code: 'x', message: null } }), false)).toEqual({ color: 'red', words: 'Download failed' })
   })
   it('is otherwise as before: missing files, loading, working, loaded, or in the cache', () => {
-    expect(modelState(m({ available: false }), false).words).toBe('Missing files')
-    expect(modelState(m(), true).words).toBe('Loading…')
-    expect(modelState(m({ loaded: true, inUse: true }), false).words).toBe('Working')
-    expect(modelState(m({ loaded: true }), false).words).toBe('Loaded')
-    expect(modelState(m(), false).words).toBe('In the cache')
+    expect(listState(m({ available: false }), false).words).toBe('Missing files')
+    expect(listState(m(), true).words).toBe('Loading…')
+    expect(listState(m({ loaded: true, inUse: true }), false).words).toBe('Working')
+    expect(listState(m({ loaded: true }), false).words).toBe('Loaded')
+    expect(listState(m(), false).words).toBe('In the cache')
   })
-  it('on a server, not loaded rather than in the cache', () => expect(modelState(m(), false, SERVER).words).toBe('Not loaded'))
+  it('on a server, not loaded rather than in the cache', () => expect(listState(m(), false, SERVER).words).toBe('Not loaded'))
 })
 
 describe('what a row says under its name', () => {
@@ -73,5 +73,17 @@ describe('the chat model chosen first, with a server', () => {
     const models = [m({ id: 'chat:unsized', sizeBytes: -1 }), m({ id: 'chat:big', sizeBytes: 4096 }), m({ id: 'chat:small', sizeBytes: 1024 })]
     expect(defaultModel(models, 'chat')?.id).toBe('chat:small')
     expect(defaultModel([m({ id: 'chat:unsized', sizeBytes: -1 })], 'chat')?.id).toBe('chat:unsized')
+  })
+})
+
+describe('where the list is', () => {
+  it('is the server, by its address, or "the server" when the one set can\'t be used, else this computer\'s cache', () => {
+    expect(listedOn({ server: SERVER, cacheRoot: null })).toBe(SERVER)
+    expect(listedOn({ server: undefined, cacheRoot: null })).toBe('the server')
+    expect(listedOn({ cacheRoot: '/cache' })).toBeNull()
+    expect(pickerEmpty({ server: SERVER, cacheRoot: null })).toBe(`No models on ${SERVER}`)
+    expect(pickerEmpty({ cacheRoot: null })).toBe('No models on the server')
+    expect(pickerEmpty({ cacheRoot: '/cache' })).toBe('No models in the cache')
+    expect(pickerEmpty(null)).toBe('Reading the models…')
   })
 })

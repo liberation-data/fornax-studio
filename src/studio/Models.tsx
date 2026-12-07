@@ -9,7 +9,7 @@ import { seconds } from './format'
 import { GetModels } from './GetModels'
 import { isHosted } from './hosted'
 import { getModelsIn, localDownloads } from './modelDownloads'
-import { modelDetail, modelState, readyOnServer, sizeWords } from './modelList'
+import { listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
 import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import { licenseName } from './parts'
@@ -49,7 +49,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
   const { status, problem, refresh, load, unload, pending } = useStudio()
   // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
   // Settings that can't be used has no address to show, but is still not this computer's cache.
-  const server = status?.server ?? (status && status.cacheRoot == null ? 'the server' : null)
+  const server = listedOn(status)
   const placed = useGetModels(readOnly)
   const mode = getModels === undefined ? placed : getModels
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
@@ -78,7 +78,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
     {
       key: 'state', header: 'State', width: '8rem',
       render: m => {
-        const s = modelState(m, pending.has(m.id), server)
+        const s = listState(m, pending.has(m.id), server)
         return <span className="studio-state"><Led color={s.color} />{s.words}</span>
       },
     },

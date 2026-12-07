@@ -23,7 +23,7 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   (its `GET /v1/models`), not this computer's cache: each the server serves for chat, and for vision too where it sees,
   with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
   and Inspect pick from those, so a model downloaded to the server is picked and chatted with there without being on
-  this computer; one still downloading, or whose download failed, isn't offered. They are loaded on the server, not
+  this computer; one still downloading, or whose download failed, is listed but can't be picked. They are loaded on the server, not
   from this window. A search at the top
   filters both lists by name, engine, kind, repo and licence (every word must match; Esc clears it); it lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its

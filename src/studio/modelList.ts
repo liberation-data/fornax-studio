@@ -9,7 +9,7 @@ import { bytes, partsWords } from './format'
  */
 
 /** A model's state in the list, and its light: its download's, else whether it is loaded (here, or on `server`). */
-export function modelState(m: Model, pending: boolean, server: string | null = null): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
+export function listState(m: Model, pending: boolean, server: string | null = null): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
   if (m.download?.state === 'failed') return { color: 'red', words: 'Download failed' }
   if (m.download?.state === 'downloading') {
     const f = m.download.progress?.fraction ?? -1
@@ -47,4 +47,18 @@ export const sizeWords = (n: number): string => (n >= 0 ? bytes(n) : '—')
 export function readyOnServer(status: Pick<Status, 'models'> | null): (ref: string) => boolean {
   const ready = new Set((status?.models ?? []).filter(m => m.available).map(m => m.id.toLowerCase()))
   return ref => ready.has(`chat:${ref}`.toLowerCase())
+}
+
+/**
+ * Where the listed models are, to say so: the server's address with a server; "the server" for one set in Settings
+ * that can't be used (no address to show, but still not this computer's cache); null for this computer's cache.
+ */
+export function listedOn(status: Pick<Status, 'server' | 'cacheRoot'> | null): string | null {
+  return status?.server ?? (status && status.cacheRoot == null ? 'the server' : null)
+}
+
+/** What a model picker says when it has nothing to offer: no models where they are listed, or that it is reading them. */
+export function pickerEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null): string {
+  const on = listedOn(status)
+  return status ? (on ? `No models on ${on}` : 'No models in the cache') : 'Reading the models…'
 }

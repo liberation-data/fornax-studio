@@ -6,7 +6,7 @@ import type { TextareaHTMLAttributes } from 'react'
 import type { Kind, Model } from './api'
 import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
-import { sizeWords, unavailableWords } from './modelList'
+import { pickerEmpty, sizeWords, unavailableWords } from './modelList'
 import { useStudio } from './state'
 import { transcriptionTraits } from './transcription'
 
@@ -27,7 +27,7 @@ export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean
         labelHidden
         size="small"
         disabled={disabled || models.length === 0}
-        placeholder={status ? status.server ? `No models on ${status.server}` : 'No models in the cache' : 'Reading the cache…'}
+        placeholder={pickerEmpty(status)}
         value={current?.id ?? null}
         onChange={id => choose(kind, id)}
         options={models.map(m => {
