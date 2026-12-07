@@ -67,7 +67,9 @@ async function json<T>(res: Response): Promise<T> {
   return body
 }
 
-export const loadStatus = (): Promise<Status> => fetch('/api/models', { cache: 'no-store' }).then(r => json<Status>(r))
+/** The status, given up on after 15 s: the poll asks again only once this settles, so it always does. */
+export const loadStatus = (): Promise<Status> =>
+  fetch('/api/models', { cache: 'no-store', signal: AbortSignal.timeout(15_000) }).then(r => json<Status>(r))
 
 export const loadModel = (id: string) =>
   fetch('/api/models/load', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ loadSeconds: number | null }>(r))

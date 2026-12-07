@@ -61,7 +61,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
   const cachedCount = status ? cached.length : null
   // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path);
   // with a server, when the server lists the reference, ready (chat:<reference>).
-  const ids = useMemo(() => new Set(status?.models.filter(m => m.available).map(m => m.id)), [status])
+  const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
   const inCache = useMemo(() => (repo: string, path: string) => ids.has(`chat:${repo}/${path}`), [ids])
   const onServer = useMemo(() => readyOnServer(status), [status])
   const nothing = searching && offeredCount === 0 && cachedCount === 0

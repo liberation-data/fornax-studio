@@ -72,7 +72,7 @@ export function defaultModel(models: readonly Model[], kind: Kind, wanted?: stri
 }
 
 /** A size to order by: one not known (a server's model it doesn't size, -1) after every known one. */
-const sized = (n: number): number => (n >= 0 ? n : Number.POSITIVE_INFINITY)
+const sized = (n: number): number => (n >= 0 ? n : Number.MAX_SAFE_INTEGER)
 
 /**
  * Whether a status that couldn't be read means the backend is down. Once it has answered, one request that fails says
