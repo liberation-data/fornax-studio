@@ -11,6 +11,7 @@ import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } f
 import { catalogueEmpty, latest, offered, progressWords, refusal, setState, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { HubToken } from './HubToken'
+import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
 import { localDownloads } from './modelDownloads'
 import type { ModelDownloads } from './modelDownloads'
 import { catalogueSearchable, emptyWords, matching } from './modelSearch'
@@ -154,6 +155,8 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
                 </div>
                 <span className="desk-text-caption desk-text-muted">{progressWords(p)}</span>
               </>
+            ) : failure?.reason === SERVER_ACCESS ? (
+              <ServerCantDownload model={s.title} ref={s.id} />
             ) : failure ? (
               <span className="desk-text-caption studio-failure">
                 {failure.message}

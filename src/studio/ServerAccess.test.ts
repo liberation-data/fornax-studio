@@ -1,0 +1,75 @@
+import { createElement, isValidElement } from 'react'
+import type { ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AddedByYou } from './AddedByYou'
+import type { AddedModel } from './addedModels'
+import { pinned } from './AddModel'
+import type { ModelLookup } from './api'
+import { adminCommand, CommandToCopy, copyCommand, SERVER_ACCESS, serverAccessWords } from './ServerAccess'
+
+const COMMIT = '0123456789abcdef0123456789abcdef01234567'
+const lookup = (id: string): Pick<ModelLookup, 'id' | 'repo' | 'commit'> => ({ id, repo: 'acme/Locked-GGUF', commit: COMMIT })
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the admin\'s command', () => {
+  it('is fornax pull of the pinned reference: the revision shown, and the quant where there is one', () => {
+    expect(adminCommand(pinned(lookup('acme/Locked-GGUF:Q4_K_M')))).toBe(`fornax pull acme/Locked-GGUF@${COMMIT}:Q4_K_M`)
+    expect(adminCommand(pinned(lookup('acme/Locked-GGUF@v2:sub/locked-Q8_0.gguf')))).toBe(`fornax pull acme/Locked-GGUF@${COMMIT}:sub/locked-Q8_0.gguf`)
+    expect(adminCommand(pinned(lookup('acme/Locked-GGUF')))).toBe(`fornax pull acme/Locked-GGUF@${COMMIT}`)
+  })
+})
+
+describe('the words', () => {
+  it('say what to do, and what is missing, without a word about tokens', () => {
+    const w = serverAccessWords('acme/Locked-GGUF')
+    expect(w.main).toBe('This server can\'t download acme/Locked-GGUF: it needs access the server doesn\'t have. Ask your admin to install the model on this server.')
+    expect(w.details).toContain('Hugging Face access')
+    expect(`${w.main} ${w.details}`.toLowerCase()).not.toContain('token')
+  })
+})
+
+describe('copying the command', () => {
+  /** The Copy button the component draws, and its click. */
+  const copy = (command: string, onCopied: (words: string) => void) => {
+    const tree = CommandToCopy({ command, model: 'acme/Locked-GGUF', onCopied }) as ReactElement<{ children: unknown[] }>
+    const button = tree.props.children.find(c => isValidElement(c) && (c.props as { 'aria-label'?: string })['aria-label'] != null) as ReactElement<{ 'aria-label': string; onClick: () => void }>
+    expect(button.props['aria-label']).toBe('Copy command for acme/Locked-GGUF')
+    button.props.onClick()
+  }
+
+  it('writes the command to the clipboard and says so', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const said = vi.fn()
+    copy(`fornax pull acme/Locked-GGUF@${COMMIT}:Q4_K_M`, said)
+    await vi.waitFor(() => expect(said).toHaveBeenCalledWith('Command copied'))
+    expect(writeText).toHaveBeenCalledWith(`fornax pull acme/Locked-GGUF@${COMMIT}:Q4_K_M`)
+  })
+
+  it('says so when the clipboard can\'t be reached', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('denied')) } })
+    const said = vi.fn()
+    await copyCommand('fornax pull x/y', said)
+    expect(said).toHaveBeenCalledWith('Could not reach the clipboard')
+  })
+})
+
+describe('an added model the server can\'t download', () => {
+  it('shows the message, the command to copy and a live region, not the server\'s words', () => {
+    const m: AddedModel = {
+      ref: `acme/Locked-GGUF@${COMMIT}:Q4_K_M`, license: 'other', licenseLink: null, cardUrl: 'https://huggingface.co/acme/Locked-GGUF',
+      files: ['locked-Q4_K_M.gguf'], server: 'https://fornax.example:8443', added: '2026-12-07T10:00:00.000Z',
+    }
+    const html = renderToStaticMarkup(createElement(AddedByYou, {
+      models: [m], progress: {}, downloaded: () => false, onGet: () => {}, onCancel: () => {}, onRemove: () => {},
+      failures: { [m.ref]: { id: m.ref, reason: SERVER_ACCESS, message: 'The server (https://fornax.example:8443): access denied, set HF_TOKEN' } },
+    }))
+    expect(html).toContain('This server can&#x27;t download acme/Locked-GGUF: it needs access the server doesn&#x27;t have. Ask your admin to install the model on this server.')
+    expect(html).toContain(`<code>fornax pull acme/Locked-GGUF@${COMMIT}:Q4_K_M</code>`)
+    expect(html).toContain('aria-label="Copy command for acme/Locked-GGUF"')
+    expect(html).toContain('role="status"')
+    expect(html).not.toContain('HF_TOKEN')
+  })
+})

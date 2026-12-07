@@ -251,7 +251,7 @@ export interface PullPlan {
 
 /**
  * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...) or IO; with a server,
- * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), INVALID or SERVER, and a message that names the server.
+ * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), SERVER_ACCESS (its Hugging Face access can't get it), INVALID or SERVER, and a message that names the server.
  */
 export interface PullFailure {
   id: string

@@ -35,7 +35,9 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   page, and nothing else. Before anything downloads, the sheet shows the files and their size, the licence as the
   model's card states it (or "not stated") and a link to the card, and Download stays off until you tick "I accept
   this model's licence", which is never ticked for you. A gated repo, a repo with no GGUF, an architecture llama.cpp
-  doesn't run, or too little disk is refused in words. The model then downloads like a catalogue one (to the server,
+  doesn't run, or too little disk is refused in words. With a server, a repo the server's own Hugging Face access can't
+  read says so plainly and gives the command for the server's admin to install the model (`fornax pull`, pinned to
+  the revision shown), with a button to copy it. The model then downloads like a catalogue one (to the server,
   with one) and shows in the list as any GGUF chat model does. **Added by you** lists what you added, with each
   licence and card; Remove forgets one there and leaves its files.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
