@@ -6,7 +6,7 @@ import { AddedByYou } from './AddedByYou'
 import type { AddedModel } from './addedModels'
 import { pinned } from './AddModel'
 import type { ModelLookup } from './api'
-import { adminCommand, CommandToCopy, copyCommand, SERVER_ACCESS, serverAccessWords } from './ServerAccess'
+import { adminCommand, CommandToCopy, copyCommand, saidAgain, SERVER_ACCESS, serverAccessWords } from './ServerAccess'
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const lookup = (id: string): Pick<ModelLookup, 'id' | 'repo' | 'commit'> => ({ id, repo: 'acme/Locked-GGUF', commit: COMMIT })
@@ -54,6 +54,17 @@ describe('copying the command', () => {
     await copyCommand('fornax pull x/y', said)
     expect(said).toHaveBeenCalledWith('Could not reach the clipboard')
   })
+
+  it('changes the live region\'s text on a second copy with the same words, so it is said again', () => {
+    const first = saidAgain('', 'Command copied')
+    const second = saidAgain(first, 'Command copied')
+    const third = saidAgain(second, 'Command copied')
+    expect(first).toBe('Command copied')
+    expect(second).not.toBe(first)
+    expect(second.trim()).toBe('Command copied')
+    expect(third).not.toBe(second)
+    expect(saidAgain(first, 'Could not reach the clipboard')).toBe('Could not reach the clipboard')
+  })
 })
 
 describe('an added model the server can\'t download', () => {
@@ -69,7 +80,7 @@ describe('an added model the server can\'t download', () => {
     expect(html).toContain('This server can&#x27;t download acme/Locked-GGUF: it needs access the server doesn&#x27;t have. Ask your admin to install the model on this server.')
     expect(html).toContain(`<code>fornax pull acme/Locked-GGUF@${COMMIT}:Q4_K_M</code>`)
     expect(html).toContain('aria-label="Copy command for acme/Locked-GGUF"')
-    expect(html).toContain('role="status"')
+    expect(html).toContain('<span class="desk-text-muted" role="status">')   // what copying did is shown as well as said: a failed copy isn't silent to the eye
     expect(html).not.toContain('HF_TOKEN')
   })
 })

@@ -29,6 +29,12 @@ export async function copyCommand(command: string, onCopied: (words: string) => 
   }
 }
 
+/**
+ * What the live region holds next: `words`, or, when it already holds them, `words` with a space toggled on
+ * the end, so a second copy changes the text and is said again.
+ */
+export const saidAgain = (held: string, words: string): string => (held === words ? `${words} ` : words)
+
 /** The command, and a button that copies it, named for the model. */
 export function CommandToCopy({ command, model, onCopied }: { command: string; model: string; onCopied: (words: string) => void }) {
   return (
@@ -41,7 +47,7 @@ export function CommandToCopy({ command, model, onCopied }: { command: string; m
 
 /**
  * A download the server's Hugging Face access can't get: what to do (ask the admin), the command that does it, pinned
- * to the revision that was shown, and what is missing. The copy is confirmed in a live region.
+ * to the revision that was shown, and what is missing. What copying did is shown, in a live region so it is said too.
  */
 export function ServerCantDownload({ model, ref }: { model: string; ref: string }) {
   const [said, setSaid] = useState('')
@@ -49,9 +55,9 @@ export function ServerCantDownload({ model, ref }: { model: string; ref: string 
   return (
     <span className="desk-text-caption studio-server-access">
       <span className="studio-failure">{words.main}</span>
-      <CommandToCopy command={adminCommand(ref)} model={model} onCopied={setSaid} />
+      <CommandToCopy command={adminCommand(ref)} model={model} onCopied={w => setSaid(held => saidAgain(held, w))} />
       <span className="desk-text-muted">{words.details}</span>
-      <span className="studio-sr" role="status">{said}</span>
+      <span className="desk-text-muted" role="status">{said}</span>
     </span>
   )
 }
