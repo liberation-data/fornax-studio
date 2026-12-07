@@ -1,0 +1,41 @@
+import type { Model } from './api'
+import { progressWords } from './downloads'
+import { bytes, partsWords } from './format'
+
+/**
+ * What the Models window and the pickers say of a model, wherever it is: one of this computer's cache, or with a server,
+ * one of the server's (the backend's ModelListing lists them in one shape). What differs is said here: a server's model
+ * has no files here, may be downloading there or have failed to, and its size may not be known.
+ */
+
+/** A model's state in the list, and its light: its download's, else whether it is loaded (here, or on `server`). */
+export function modelState(m: Model, pending: boolean, server: string | null = null): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
+  if (m.download?.state === 'failed') return { color: 'red', words: 'Download failed' }
+  if (m.download?.state === 'downloading') {
+    const f = m.download.progress?.fraction ?? -1
+    return { color: 'amber', words: f >= 0 ? `Downloading ${Math.floor(f * 100)}%` : 'Downloading…' }
+  }
+  if (!m.available) return { color: 'red', words: 'Missing files' }
+  if (m.loading || (pending && !m.loaded)) return { color: 'amber', words: 'Loading…' }
+  if (m.inUse) return { color: 'green', words: 'Working' }
+  if (m.loaded) return { color: 'green', words: m.stub ? 'Loaded (stub)' : 'Loaded' }
+  return { color: 'off', words: server ? 'Not loaded' : 'In the cache' }
+}
+
+/** What the list says under a model's name: its download, where it is (the server), or its files here. */
+export function modelDetail(m: Model, server: string | null | undefined): string {
+  if (m.download?.state === 'failed') return `Its download on ${server ?? 'the server'} failed${m.download.message ? `: ${m.download.message}` : ''}`
+  if (m.download?.state === 'downloading') return m.download.progress ? progressWords(m.download.progress) : `Downloading to ${server ?? 'the server'}…`
+  if (server) return `On ${server}`
+  return m.available ? partsWords(m.parts) : `Missing: ${m.parts.filter(p => !p.present).map(p => `${p.repo} ${p.file}`).join('; ')}`
+}
+
+/** Why a picker can't offer a model, pointing to the Models window. */
+export function unavailableWords(m: Pick<Model, 'download'>): string {
+  if (m.download?.state === 'downloading') return 'Still downloading: see Models'
+  if (m.download?.state === 'failed') return 'Its download failed: see Models'
+  return 'Missing files: see Models'
+}
+
+/** A model's size, or a dash where it isn't known (a server's model it doesn't size). */
+export const sizeWords = (n: number): string => (n >= 0 ? bytes(n) : '—')

@@ -36,10 +36,12 @@ interface Asking {
  * the sets it matches are listed, and `onMatches` is told how many (null until the catalogue is read). `downloads` is where
  * the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
-export function GetModels({ onGot, query = '', onMatches, downloads = localDownloads, inCache = () => false }: {
+export function GetModels({ onGot, query = '', onMatches, downloads = localDownloads, inCache = () => false, onServer = () => false }: {
   onGot: () => void
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
+  /** With a server, whether it lists a reference's model, ready to run. */
+  onServer?: (ref: string) => boolean
   query?: string
   onMatches?: (count: number | null) => void
   downloads?: ModelDownloads
@@ -234,7 +236,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
         models={mine}
         progress={progress}
         failures={failures}
-        downloaded={m => got.has(m.ref) || (downloads.server == null && m.files[0] != null && inCache(repoOf(m.ref), m.files[0]))}
+        downloaded={m => got.has(m.ref) || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref))}
         onGet={m => setAdding(m.ref)}
         onCancel={m => void downloads.cancel(m.ref).finally(refresh)}
         onRemove={m => {

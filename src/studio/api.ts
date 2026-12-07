@@ -27,7 +27,16 @@ export interface Model {
   stub: boolean
   /** Where the weights' license limits what may be done with what they make (YuE2's CC BY-NC 4.0), in words. */
   license: string | null
+  /**
+   * With a server, its download, when it has one to say: under way (with its progress while Studio follows it, else
+   * null), or failed, with the server's code and words. Neither is available. Absent for this computer's models.
+   */
+  download?: ModelDownload | null
 }
+
+export type ModelDownload =
+  | { state: 'downloading'; progress: PullProgress | null }
+  | { state: 'failed'; code: string | null; message: string | null }
 
 export interface GpuMemory {
   card: string
@@ -37,8 +46,14 @@ export interface GpuMemory {
   gttTotal: number | null
 }
 
+/**
+ * The models and this computer's memory. With a server (`server`), the models are the server's, as it lists them, and
+ * `cacheRoot` is null; `problem` says why a server listed nothing, when it couldn't be asked.
+ */
 export interface Status {
-  cacheRoot: string
+  cacheRoot: string | null
+  server?: string | null
+  problem?: string | null
   budgetBytes: number
   loadedBytes: number
   gpu: GpuMemory[]

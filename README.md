@@ -18,7 +18,12 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
-  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. A search at the top
+  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here.
+  With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
+  (its `GET /v1/models`), not this computer's cache: each the server serves for chat, and for vision too where it sees,
+  with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
+  and Inspect pick from those, so a model downloaded to the server is picked and chatted with there without being on
+  this computer; one still downloading, or whose download failed, isn't offered. A search at the top
   filters both lists by name, engine, kind, repo and licence (every word must match; Esc clears it); it lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
