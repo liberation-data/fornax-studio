@@ -3,10 +3,13 @@
 import { Button, Led, Pane, PaneHeader, Section, Table, TextField } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Model } from './api'
+import { loadPlacement } from './api'
+import type { Model, Placement } from './api'
 import { bytes, partsWords, seconds } from './format'
 import { GetModels } from './GetModels'
 import { isHosted } from './hosted'
+import { getModelsIn, localDownloads } from './modelDownloads'
+import type { GetModelsMode } from './modelDownloads'
 import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import { licenseName } from './parts'
 import { useStudio } from './state'
@@ -25,11 +28,12 @@ function state(m: Model, pending: boolean): { color: 'green' | 'amber' | 'off' |
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
  * One search filters both lists; it lasts while the window is open and is not kept.
  *
- * Hosted, the list is the host's server's and read-only: no getting, loading or unloading, which could pull a model out from
- * under another app using that server.
+ * Hosted, the list is the host's server's and read-only: no loading or unloading, which could pull a model out from under
+ * another app using that server. Getting models is where models run (getModelsIn): with a server, to its disk when it
+ * downloads on request, hosted too; else a line says who manages them.
  */
 export interface ModelsProps {
-  /** No getting, loading or unloading at all: hosted, by default. */
+  /** No loading or unloading at all, nor getting models but to a server that downloads on request: hosted, by default. */
   readonly readOnly?: boolean
   /** Why one model can't be loaded or unloaded here (a server that manages its own, a computer's models with FORNAX_LOCAL off), or null when it can. */
   readonly rowDisabled?: (model: Model) => string | null
@@ -43,11 +47,19 @@ export function Models({ readOnly = isHosted(), rowDisabled = noReason }: Models
 }
 
 /** The Models window with its search as given: `onQuery` is told what is typed, and '' to clear it. */
-export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noReason }: { query: string; onQuery: (query: string) => void } & ModelsProps) {
+export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noReason, getModels }: {
+  query: string
+  onQuery: (query: string) => void
+  /** Get models as given (a test's), else as the backend's placement says. */
+  getModels?: GetModelsMode | null
+} & ModelsProps) {
   const { status, problem, refresh, load, unload, pending } = useStudio()
-  // Read-only, there is nothing to get, so none of the matches can be.
+  const placed = useGetModels(readOnly)
+  const mode = getModels === undefined ? placed : getModels
+  // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
   const [gettable, setOfferedCount] = useState<number | null>(null)
-  const offeredCount = readOnly ? 0 : gettable
+  const getting = mode != null && 'on' in mode
+  const offeredCount = getting ? gettable : 0
   const searching = searchWords(query).length > 0
   const cached = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
   const cachedCount = status ? cached.length : null
@@ -131,19 +143,35 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
           <p className="studio-sr" role="status">{announced}</p>
           {nothing && <NoMatches query={query} onClear={clear} />}
         </div>
-        {!readOnly && <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} />}
+        {mode && ('on' in mode
+          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} />
+          : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title="In the cache">
           <Table
             label="Models in the cache"
             rows={cached}
             columns={columns}
             rowId={m => m.id}
-            empty={emptyWords(status?.models.length ?? 0, status ? readOnly ? 'Nothing in the cache that Fornax can run yet.' : 'Nothing in the cache that Fornax can run yet. Get one above.' : 'Reading the cache…')}
+            empty={emptyWords(status?.models.length ?? 0, status ? !getting ? 'Nothing in the cache that Fornax can run yet.' : 'Nothing in the cache that Fornax can run yet. Get one above.' : 'Reading the cache…')}
           />
         </Section>
       </div>
     </Pane>
   )
+}
+
+/**
+ * Get models as the backend's placement says, read once as the window opens. Until it answers, it is as it was before
+ * placements (here, this computer's; hosted, nothing yet); one that can't be read (an older backend) leaves it so.
+ */
+function useGetModels(hosted: boolean): GetModelsMode | null {
+  const [placement, setPlacement] = useState<Placement | null | undefined>(undefined)
+  useEffect(() => {
+    let live = true
+    loadPlacement().then(p => live && setPlacement(p), () => live && setPlacement(null))
+    return () => { live = false }
+  }, [])
+  return useMemo(() => (placement === undefined ? (hosted ? null : { on: localDownloads }) : getModelsIn(placement, hosted)), [placement, hosted])
 }
 
 /** `words` once they have stood for half a second: what the live region says, so it isn't read out on every key. */

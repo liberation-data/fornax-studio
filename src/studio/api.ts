@@ -215,6 +215,8 @@ export interface CatalogueSet {
   parts: { role: string; repo: string; file: string; state: SetState; bytesOnDisk: number; size: number }[]
   downloading: boolean
   progress: PullProgress | null
+  /** With a Fornax4j server, the server whose disk it is on or goes to (absent here). */
+  server?: string | null
 }
 
 export interface PullProgress {
@@ -237,20 +239,44 @@ export interface PullProgress {
 export interface PullPlan {
   id: string
   complete: boolean
+  /** -1 where not known here: with a server, which checks its own disk before it downloads anything. */
   bytesToDownload: number
   bytesTotal: number
   freeBytes: number
   license: string | null
   gated: boolean
+  /** With a Fornax4j server, the server it downloads to (absent here). */
+  server?: string | null
 }
 
-/** Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...) or IO. */
+/**
+ * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...) or IO; with a server,
+ * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), INVALID or SERVER, and a message that names the server.
+ */
 export interface PullFailure {
   id: string
   message: string
   reason: string
   termsUrl?: string
+  server?: string | null
 }
+
+/** Where a feature runs: here, on the server, not with a server yet, or turned off by the server. */
+export type FeatureUse = 'local' | 'server' | 'unsupported' | 'off'
+
+/** Where models run (the backend's GET /api/placement), and where each feature does. Never the server's key. */
+export interface Placement {
+  placement: 'local' | 'server'
+  server: string | null
+  provided: boolean
+  valid: boolean
+  problem: string | null
+  local: 'on' | 'off'
+  features: Partial<Record<string, FeatureUse>>
+}
+
+export const loadPlacement = (): Promise<Placement> =>
+  fetch('/api/placement', { cache: 'no-store' }).then(r => json<Placement>(r))
 
 export const loadCatalogue = (): Promise<{ models: CatalogueSet[] }> =>
   fetch('/api/catalogue', { cache: 'no-store' }).then(r => json<{ models: CatalogueSet[] }>(r))

@@ -167,6 +167,7 @@ html, body { height: 100%; margin: 0; }
 .studio-transcript-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--desk-text-body); line-height: 1.55; user-select: text; }
 
 /* Getting a model: the sheet before a download, and the token for a gated repo. */
+.studio-get-off { margin: 0; }
 .studio-get-sheet { display: flex; flex-direction: column; gap: var(--desk-space-3); max-width: 36rem; }
 .studio-get-token { display: flex; flex-direction: column; gap: var(--desk-space-2); }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }

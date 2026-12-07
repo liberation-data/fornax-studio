@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
 import { ModelLists, Models, NoMatches } from './Models'
 import type { ModelsProps } from './Models'
+import { HOST_MANAGES, localDownloads, serverDownloads } from './modelDownloads'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -129,5 +130,32 @@ describe('Load and Unload', () => {
     expect(html).toContain('No models match')
     expect(html).toContain('Nothing in the cache that Fornax can run yet.')
     expect(html).not.toContain('Get one above')
+  })
+})
+
+describe('Get models, where models run', () => {
+  const drawn = (getModels: Parameters<typeof ModelLists>[0]['getModels'], readOnly = false) =>
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, readOnly, getModels }))
+
+  it('is the list to get, wherever the files go', () => {
+    expect(drawn({ on: localDownloads })).toContain('Get models')
+    expect(drawn({ on: serverDownloads('https://fornax.example') }, true)).toContain('Get models')
+  })
+
+  it('is a line saying who manages the models when it is off, and counts nothing to get', () => {
+    const html = drawn({ off: HOST_MANAGES }, true)
+    expect(html).not.toContain('Get models')
+    expect(html).toContain(`<p class="studio-get-off desk-text-small desk-text-muted">${HOST_MANAGES}</p>`)
+  })
+
+  it('points an empty cache at Get models only where it is drawn', () => {
+    given(status())
+    expect(drawn({ on: serverDownloads('https://fornax.example') }, true)).toContain('Get one above')
+    expect(drawn({ off: 'https://fornax.example manages its own models' })).not.toContain('Get one above')
+  })
+
+  it('is nothing while it isn\'t known', () => {
+    expect(drawn(null, true)).not.toContain('Get models')
+    expect(drawn(null, true)).not.toContain('studio-get-off')
   })
 })
