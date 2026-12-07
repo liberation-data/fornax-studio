@@ -8,7 +8,7 @@ import { AddedByYou } from './AddedByYou'
 import { addModel, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, setFailure, setState, withoutRefusals } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, setFailure, setStateShown, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { HubToken } from './HubToken'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
@@ -51,6 +51,8 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
   const [failures, setFailures] = useState<Record<string, PullFailure>>({})
   const [asking, setAsking] = useState<Asking | null>(null)
   const watching = useRef(new Map<string, AbortController>())
+  /** The ids this window is pulling or watching, as state, so a failure the server listed before is hidden at once. */
+  const [pulling, setPulling] = useState<ReadonlySet<string>>(new Set())
   /** Sets this window has got, kept in the list so their row says Downloaded. */
   const [got, setGot] = useState<ReadonlySet<string>>(new Set())
 
@@ -82,6 +84,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
     if (watching.current.has(id)) return
     const abort = new AbortController()
     watching.current.set(id, abort)
+    setPulling(p => new Set(p).add(id))
     setFailures(f => {
       const { [id]: _, ...rest } = f
       return rest
@@ -99,6 +102,11 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       })
       .finally(() => {
         watching.current.delete(id)
+        setPulling(p => {
+          const next = new Set(p)
+          next.delete(id)
+          return next
+        })
         setProgress(p => {
           const { [id]: _, ...rest } = p
           return rest
@@ -133,15 +141,15 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
     {
       key: 'state', header: 'State', width: '9.5rem',
       render: s => {
-        const st = setState(s, progress[s.id] ?? null)
-        return <span className="studio-state"><Led color={failures[s.id] ? 'red' : st.color} />{failures[s.id] ? 'Failed' : st.words}</span>
+        const st = setStateShown(s, progress[s.id] ?? null, failures[s.id], pulling.has(s.id))
+        return <span className="studio-state"><Led color={st.color} />{st.words}</span>
       },
     },
     {
       key: 'title', header: 'Model', width: '50%',
       render: s => {
         const p = progress[s.id]
-        const failure = setFailure(s, failures[s.id])
+        const failure = setFailure(s, failures[s.id], pulling.has(s.id))
         return (
           <div className="studio-model-name">
             <span>

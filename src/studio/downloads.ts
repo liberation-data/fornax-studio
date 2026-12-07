@@ -81,9 +81,22 @@ export const withoutRefusals = (failures: Record<string, PullFailure>): Record<s
   Object.fromEntries(Object.entries(failures).filter(([, f]) => f.reason !== 'ACCESS_DENIED'))
 
 /**
- * Why a set's download failed: this page's own pull's failure, else, with a server, the one the server lists for it
- * (whoever started that download, and before this page opened), unless it is downloading again.
+ * Why a set's download failed, or null: none while this page pulls it or it downloads, nor once it is all there (got by
+ * another client since); else this page's own pull's failure, else, with a server, the one the server lists for it
+ * (whoever started that download, and before this page opened).
  */
-export function setFailure(set: Pick<CatalogueSet, 'failure' | 'downloading'>, own: PullFailure | undefined): PullFailure | null {
+export function setFailure(set: Pick<CatalogueSet, 'failure' | 'downloading' | 'state'>, own: PullFailure | undefined,
+  pulling = false): PullFailure | null {
+  if (set.state === 'PRESENT') return null
+  if (pulling) return own ?? null
   return own ?? (set.downloading ? null : set.failure ?? null)
+}
+
+/**
+ * A set's State cell: Failed (red) when {@link setFailure} says it failed and nothing is coming; Downloading… while this
+ * page has asked for it and no progress has come yet; else {@link setState}.
+ */
+export function setStateShown(set: CatalogueSet, progress: PullProgress | null, own: PullFailure | undefined, pulling: boolean) {
+  if (!progress && setFailure(set, own, pulling)) return { color: 'red' as const, words: 'Failed' }
+  return setState(pulling && set.state !== 'PRESENT' ? { ...set, downloading: true } : set, progress)
 }
