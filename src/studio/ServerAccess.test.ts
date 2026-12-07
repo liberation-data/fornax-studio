@@ -2,7 +2,7 @@ import { createElement, isValidElement } from 'react'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AddedByYou } from './AddedByYou'
+import { AddedByYou, unpinned } from './AddedByYou'
 import type { AddedModel } from './addedModels'
 import { pinned } from './AddModel'
 import type { ModelLookup } from './api'
@@ -68,6 +68,12 @@ describe('copying the command', () => {
 })
 
 describe('an added model the server can\'t download', () => {
+  it('is named by its reference without the commit, so two quants of one repo are told apart', () => {
+    expect(unpinned(`acme/Locked-GGUF@${COMMIT}:Q4_K_M`)).toBe('acme/Locked-GGUF:Q4_K_M')
+    expect(unpinned(`acme/Locked-GGUF@${COMMIT}:sub/locked-Q8_0.gguf`)).toBe('acme/Locked-GGUF:sub/locked-Q8_0.gguf')
+    expect(unpinned(`acme/Locked-GGUF@${COMMIT}`)).toBe('acme/Locked-GGUF')
+  })
+
   it('shows the message, the command to copy and a live region, not the server\'s words', () => {
     const m: AddedModel = {
       ref: `acme/Locked-GGUF@${COMMIT}:Q4_K_M`, license: 'other', licenseLink: null, cardUrl: 'https://huggingface.co/acme/Locked-GGUF',
@@ -77,9 +83,9 @@ describe('an added model the server can\'t download', () => {
       models: [m], progress: {}, downloaded: () => false, onGet: () => {}, onCancel: () => {}, onRemove: () => {},
       failures: { [m.ref]: { id: m.ref, reason: SERVER_ACCESS, message: 'The server (https://fornax.example:8443): access denied, set HF_TOKEN' } },
     }))
-    expect(html).toContain('This server can&#x27;t download acme/Locked-GGUF: it needs access the server doesn&#x27;t have. Ask your admin to install the model on this server.')
+    expect(html).toContain('This server can&#x27;t download acme/Locked-GGUF:Q4_K_M: it needs access the server doesn&#x27;t have. Ask your admin to install the model on this server.')
     expect(html).toContain(`<code>fornax pull acme/Locked-GGUF@${COMMIT}:Q4_K_M</code>`)
-    expect(html).toContain('aria-label="Copy command for acme/Locked-GGUF"')
+    expect(html).toContain('aria-label="Copy command for acme/Locked-GGUF:Q4_K_M"')
     expect(html).toContain('<span class="desk-text-muted" role="status">')   // what copying did is shown as well as said: a failed copy isn't silent to the eye
     expect(html).not.toContain('HF_TOKEN')
   })
