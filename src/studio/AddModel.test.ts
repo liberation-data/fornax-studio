@@ -122,9 +122,26 @@ describe('refusals', () => {
     expect(html).not.toContain('type="checkbox"')
   })
 
+  it('a token Hugging Face refused for a repo that needs none says so, not that the repo is gated, and offers to replace it', () => {
+    const refused = { id: 'acme/x', reason: 'TOKEN_REFUSED', message: 'Hugging Face refused the token sent for acme/x.' }
+    const here = refusalWords(refused, localDownloads)
+    expect(here).toMatchObject({ gated: false, token: true })
+    expect(here.words).toContain('refused the token Studio sent')
+    expect(here.words).toContain('Replace it, or forget it')
+    expect(here.words).not.toContain('Its repo is gated')
+    const html = body({ step: 'refused', ref: 'acme/x', failure: refused })
+    expect(html).toContain('studio-get-token')
+    expect(html).not.toContain('terms')
+    // with a server, the token is this computer's (it reads the files the lookup lists), which nothing on the page changes
+    const there = refusalWords(refused, serverDownloads(SERVER))
+    expect(there).toMatchObject({ gated: false, token: false })
+    expect(there.words).toContain('HF_TOKEN')
+    expect(body({ step: 'refused', ref: 'acme/x', failure: refused }, false, serverDownloads(SERVER))).not.toContain('studio-get-token')
+  })
+
   it('the backend\'s own words for the rest: not GGUF, an architecture, not found, several models', () => {
     for (const reason of ['NOT_GGUF', 'ARCHITECTURE', 'NOT_FOUND', 'INVALID']) {
-      expect(refusalWords(failure(reason), localDownloads)).toEqual({ gated: false, words: `${reason} said` })
+      expect(refusalWords(failure(reason), localDownloads)).toEqual({ gated: false, token: false, words: `${reason} said` })
       expect(body({ step: 'refused', ref: 'acme/x', failure: failure(reason) })).toContain(`${reason} said`)
     }
   })

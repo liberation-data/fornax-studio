@@ -74,8 +74,17 @@ export function latest() {
  * terms and is logged in with hf.
  */
 export const refusal = (planned: PullFailure | null, lastDownload: PullFailure | null | undefined): PullFailure | null =>
-  [planned ?? lastDownload].find(f => f?.reason === 'ACCESS_DENIED') ?? null
+  [planned ?? lastDownload].find(f => f != null && isRefusal(f)) ?? null
+
+/**
+ * The reason the backend gives when Hugging Face refuses the token sent for a repo whose public card says it isn't gated:
+ * the token is mistyped, expired or revoked, and is to be replaced or forgotten. There are no terms to accept.
+ */
+export const TOKEN_REFUSED = 'TOKEN_REFUSED'
+
+/** Whether a failure is the Hub's refusal that a token answers: a gated repo's, or the token's own. */
+const isRefusal = (f: PullFailure): boolean => f.reason === 'ACCESS_DENIED' || f.reason === TOKEN_REFUSED
 
 /** The failures left once the token has changed: the Hub's refusals, of any set, were of the token before. */
 export const withoutRefusals = (failures: Record<string, PullFailure>): Record<string, PullFailure> =>
-  Object.fromEntries(Object.entries(failures).filter(([, f]) => f.reason !== 'ACCESS_DENIED'))
+  Object.fromEntries(Object.entries(failures).filter(([, f]) => !isRefusal(f)))
