@@ -1,0 +1,50 @@
+import type { Model, Placement } from './api'
+
+/**
+ * What the Models window offers on each model: Load and Unload, and Pin and Unpin. Which ones depends on where models
+ * run, as the backend's placement says (its `load` feature), never on whether Studio is hosted:
+ * - here (`local`): Load and Unload, as before; nothing pins on this computer;
+ * - on a server that loads on request (`server`): all four, hosted too. The host's server is the one Studio is meant to
+ *   load models on: the person gets models there and loads them for the apps that use it;
+ * - on a server older than its model routes (`off`), or one that can't load from here: none, and a line says why.
+ */
+export interface ModelActions {
+  /** Load and Unload. */
+  readonly load: boolean
+  /** Pin and Unpin: a server's alone. */
+  readonly pin: boolean
+  /** Said in place of the actions when there are none, or null to say nothing. */
+  readonly note: string | null
+}
+
+const HERE: ModelActions = { load: true, pin: false, note: null }
+const NONE: ModelActions = { load: false, pin: false, note: null }
+
+/**
+ * The actions in a placement (`undefined` while it is read, null where it can't be: an older backend). Until it is
+ * known, and with an older backend, they are as they were before placements said: here, Load and Unload, unless the list
+ * is a server's (`server`) or Studio is hosted, whose loads an older backend refused.
+ */
+export function modelActions(placement: Placement | null | undefined, hosted: boolean, server: string | null): ModelActions {
+  if (!placement) return hosted || server ? NONE : HERE
+  const use = placement.features.load
+  if (placement.placement === 'server') {
+    if (use === 'server') return { load: true, pin: true, note: null }
+    if (use === 'off') return { ...NONE, note: `${placement.server ?? 'The server'} manages its own models: it is older than the routes Studio loads them through.` }
+    return NONE
+  }
+  // hosted with no server, nothing runs here: the host didn't connect Studio to one
+  return hosted || use !== 'local' ? NONE : HERE
+}
+
+/**
+ * Why a model can't be loaded or pinned now, or null when it can: one still downloading to the server, or whose
+ * download failed there, has nothing to load yet; one of this computer's is missing files. Unloading and unpinning
+ * aren't held back by it.
+ */
+export function loadReason(m: Model, server: string | null): string | null {
+  if (m.download?.state === 'downloading') return `Still downloading to ${server ?? 'the server'}: load it once it is there`
+  if (m.download?.state === 'failed') return 'Its download failed: get it again to load it'
+  if (!m.available) return 'Some of its files aren’t here'
+  return null
+}

@@ -11,19 +11,24 @@ import { useStudio } from './state'
 
 /** The Memory window: what Fornax holds, the memory in use, and a way to let go of it. */
 export function Memory() {
-  const { status, problem, unload, pending } = useStudio()
+  const { status, problem, unload, pending, failures } = useStudio()
   const loaded = loadedModels(status)
   const free = unloadable(status, pending)
 
   const columns = useMemo<Column<Model>[]>(() => [
-    { key: 'name', header: 'Model', render: m => m.name },
+    {
+      key: 'name', header: 'Model',
+      render: m => (failures.has(m.id)
+        ? <div className="studio-model-name"><span>{m.name}</span><span className="desk-text-caption studio-failure" role="alert">{failures.get(m.id)}</span></div>
+        : m.name),
+    },
     { key: 'state', header: 'State', width: '8rem', render: m => (m.inUse ? 'Working' : 'Idle') },
     { key: 'sizeBytes', header: 'Size', numeric: true, width: '6rem', render: m => bytes(m.sizeBytes) },
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6rem', align: 'end',
       render: m => <Button size="small" disabled={m.inUse || pending.has(m.id)} onClick={() => void unload(m.id)}>Unload</Button>,
     },
-  ], [unload, pending])
+  ], [unload, pending, failures])
 
   return (
     <Pane

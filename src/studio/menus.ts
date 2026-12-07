@@ -33,15 +33,20 @@ export interface StudioMenuDeps {
   readonly title: (id: string) => string
   readonly refresh: () => void
   readonly widgets: readonly Widget[]
-  /** In a Desk host: no Memory, no unloading (the host's server is shared), and only the windows hosted Studio has. */
+  /** In a Desk host: no Memory, no unloading every model at once (the host's server is shared), and only the windows hosted Studio has. */
   readonly hosted?: boolean
+  /**
+   * Whether the models are a server's: then no unloading every model at once either, as other clients of that server may
+   * be using them; a model is unloaded by name, from its row in Models.
+   */
+  readonly onServer?: boolean
 }
 
 /**
  * The studio's own menus: its app menu and Window. Desk puts "About Fornax4j Studio" and "Settings…" at the top of the app
  * menu (the one with emphasis), from the app's declaration. Help is added by the bar that draws them (StudioMenuBar), after any others.
  */
-export function studioMenus({ desk, title, refresh, widgets, hosted = false }: StudioMenuDeps): Menu[] {
+export function studioMenus({ desk, title, refresh, widgets, hosted = false, onServer = false }: StudioMenuDeps): Menu[] {
   return [
     { id: 'studio', label: STUDIO_NAME, emphasis: true, items: hosted
       ? [menuAction('Models…', () => desk.open('models')), menuAction('Reload the Cache', refresh)]
@@ -49,8 +54,10 @@ export function studioMenus({ desk, title, refresh, widgets, hosted = false }: S
         menuAction('Models…', () => desk.open('models')),
         menuAction('Memory…', () => desk.open('memory')),
         menuAction('Reload the Cache', refresh),
-        menuSeparator(),
-        menuAction('Unload Every Model', () => void fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id: '*' }) }).then(refresh)),
+        ...(onServer ? [] : [
+          menuSeparator(),
+          menuAction('Unload Every Model', () => void fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id: '*' }) }).then(refresh)),
+        ]),
       ] },
     { id: 'window', label: 'Window', items: () => [
         ...WINDOWS.filter(shownWhen(hosted)).map(id => menuAction(title(id), () => desk.open(id))),

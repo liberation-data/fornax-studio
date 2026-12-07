@@ -4,10 +4,11 @@ import type { DeskTheme } from '@liberation-data/desk'
 /*
  * Studio as a workspace in a Desk host: the host draws one menu bar and dock for every app, wears one
  * theme, and starts Studio's server with the host's Fornax4j server to use, not one of its own (FORNAX_LOCAL=off). So hosted,
- * Studio shows the work that server does for it and leaves out what belongs to the machine: the models' memory, loading
- * and unloading them (another app may be using them), and the long renders (song, video) that would want the whole GPU.
- * They stay in the desktop app. Getting models is the server's: shown when it downloads on request, else a line says the
- * host manages them (modelDownloads).
+ * Studio is where the person gets models for that server and loads them: Models lists the server's models, loads, unloads
+ * and pins them there when the server takes those requests (modelActions), and gets them to its disk when it downloads on
+ * request (modelDownloads). What belongs to the machine stays in the desktop app: the models' memory meters, and the long
+ * renders (song, video) that would want the whole GPU. Unloading every model at once stays out of the menus too: the
+ * host's other apps may be using them, so a model is unloaded by name, from its row.
  */
 
 /** Whether this page runs in a Desk host: the host puts its bridge on the page before Studio's code runs. */
@@ -20,7 +21,7 @@ export const HOSTED_HIDDEN: ReadonlySet<string> = new Set(['song', 'video', 'mem
 export const shownWhen = (hosted: boolean) => (id: string): boolean => !hosted || !HOSTED_HIDDEN.has(id)
 
 /** The line About adds, hosted, so nobody looks for what isn't there. */
-export const HOSTED_NOTE = 'In this workspace, Studio runs on the host’s Fornax4j server: chat, images, inspect and transcribe, and getting models when the server downloads them on request. Songs, video and the models’ memory are in the desktop app.'
+export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fornax4j server: it chats and inspects with the server’s models, loads, unloads and pins them there, and gets new ones when the server downloads them on request. Songs, video and the models’ memory are in the desktop app.'
 
 /** Desk's tokens that are Studio's own accent, kept when the host's theme is worn. */
 const OWN_TOKENS = new Set(['--desk-accent', '--desk-on-accent'])

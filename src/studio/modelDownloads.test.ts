@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Placement, PullPlan } from './api'
-import { getModelsIn, HOST_MANAGES, localDownloads, serverDownloads } from './modelDownloads'
+import { getModelsIn, localDownloads, serverDownloads } from './modelDownloads'
 
 const SERVER = 'https://fornax.example:8443'
 
@@ -25,14 +25,18 @@ describe('getModelsIn', () => {
     expect(where(getModelsIn(placement(), true))).toBe(SERVER)
   })
 
-  it('is off hosted, saying the host manages the models, where the server doesn\'t download or nothing says it does', () => {
-    expect(getModelsIn(placement({ features: { pull: 'off' } }), true)).toEqual({ off: HOST_MANAGES })
-    expect(getModelsIn(placement({ features: { pull: 'unsupported' } }), true)).toEqual({ off: HOST_MANAGES })
-    expect(getModelsIn(null, true)).toEqual({ off: HOST_MANAGES })
-    expect(getModelsIn(placement({ placement: 'local', server: null, local: 'off', features: { pull: 'local' } }), true)).toEqual({ off: HOST_MANAGES })
+  it('is off hosted where the server doesn\'t download, naming the server as the desktop app does', () => {
+    expect(getModelsIn(placement({ features: { pull: 'off' } }), true))
+      .toEqual({ off: `${SERVER} manages its own models: it doesn't download them on request.` })
+    expect(where(getModelsIn(placement({ features: { pull: 'unsupported' } }), true))).toBe('off: Getting models isn\'t supported with a Fornax4j server yet.')
   })
 
-  it('is off in the desktop app, naming the server, where the server doesn\'t download on request', () => {
+  it('says nothing hosted with no server to download to, or a backend that doesn\'t say', () => {
+    expect(getModelsIn(null, true)).toEqual({ off: null })
+    expect(getModelsIn(placement({ placement: 'local', server: null, local: 'off', features: { pull: 'local' } }), true)).toEqual({ off: null })
+  })
+
+  it('is off in the desktop app too, naming the server, where the server doesn\'t download on request', () => {
     expect(getModelsIn(placement({ features: { pull: 'off' } }), false))
       .toEqual({ off: `${SERVER} manages its own models: it doesn't download them on request.` })
     expect(where(getModelsIn(placement({ features: { pull: 'unsupported' } }), false))).toBe('off: Getting models isn\'t supported with a Fornax4j server yet.')

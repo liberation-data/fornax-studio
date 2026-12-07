@@ -5,8 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
 import { ModelLists, Models, NoMatches } from './Models'
-import type { ModelsProps } from './Models'
-import { HOST_MANAGES, localDownloads, serverDownloads } from './modelDownloads'
+import type { ModelActions } from './modelActions'
+import { localDownloads, serverDownloads } from './modelDownloads'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -25,8 +25,8 @@ const model = (id: string, name: string, extra: Partial<Model> = {}) => ({
   loaded: false, inUse: false, loading: false, stub: false, license: null, loadSeconds: null, ...extra,
 }) as Model
 const status = (...models: Model[]) => ({ cacheRoot: '/cache', models, stubs: [] }) as unknown as Status
-const given = (s: Status | null) => {
-  studio.current = { status: s, problem: null, refresh: () => {}, load: () => {}, unload: () => {}, pending: new Set() }
+const given = (s: Status | null, failures: ReadonlyMap<string, string> = new Map()) => {
+  studio.current = { status: s, problem: null, refresh: () => {}, load: () => {}, unload: () => {}, pin: () => {}, pending: new Set(), failures }
 }
 const draw = (query: string) => renderToStaticMarkup(createElement(ModelLists, { query, onQuery: () => {} }))
 /** The rows of the table with this label. */
@@ -106,27 +106,73 @@ describe('NoMatches', () => {
   })
 })
 
-describe('Load and Unload', () => {
+describe('Load, Unload and Pin', () => {
+  const SERVER = 'https://fornax.example:8443'
+  const HERE: ModelActions = { load: true, pin: false, note: null }
+  const THERE: ModelActions = { load: true, pin: true, note: null }
   beforeEach(() => given(status(model('here', 'here'), model('there', 'there', { loaded: true }))))
-  const drawn = (props: ModelsProps) => renderToStaticMarkup(createElement(Models, props))
+  const drawn = (actions?: ModelActions, hosted = false) =>
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, actions, getModels: null }))
+  /** Each row's buttons, in order: its words, "disabled", and the title that says why. */
   const buttons = (html: string) =>
-    [...html.matchAll(/(<span title="([^"]*)">)?(<button[^>]*>)(Load|Unload)</g)].map(m => `${m[4]}${/\bdisabled\b/.test(m[3] ?? '') ? ' disabled' : ''}${m[2] ? ` (${m[2]})` : ''}`)
+    [...html.matchAll(/(<span title="([^"]*)">)?(<button[^>]*>)(Load|Unload|Pin|Unpin)</g)].map(m => `${m[4]}${/\bdisabled\b/.test(m[3] ?? '') ? ' disabled' : ''}${m[2] ? ` (${m[2]})` : ''}`)
 
-  it('loads and unloads each model, unless one says why it can’t', () => {
-    expect(buttons(drawn({ readOnly: false }))).toEqual(['Load', 'Unload'])
-    const managed = buttons(drawn({ readOnly: false, rowDisabled: m => (m.id === 'there' ? 'Managed by the server' : null) }))
-    expect(managed).toEqual(['Load', 'Unload disabled (Managed by the server)'])
+  it('loads and unloads each of this computer\'s models, with nothing to pin', () => {
+    expect(buttons(drawn(HERE))).toEqual(['Load', 'Unload'])
   })
 
-  it('has no Load or Unload, and nothing to get, read-only', () => {
-    const html = drawn({ readOnly: true })
+  it('loads, unloads, pins and unpins a server\'s models, hosted as not', () => {
+    given({ ...status(model('a', 'a', { parts: [] }), model('b', 'b', { loaded: true }), model('c', 'c', { loaded: true, pinned: true })), cacheRoot: null, server: SERVER } as unknown as Status)
+    for (const hosted of [false, true]) {
+      const html = drawn(THERE, hosted)
+      expect(buttons(html)).toEqual(['Load', 'Pin', 'Unload', 'Pin', 'Unload', 'Unpin'])
+      expect(rows(html, `Models on ${SERVER}`)[2]).toContain('<span class="studio-badge">pinned</span>')
+    }
+  })
+
+  it('holds back Load and Pin, saying why, for a model still downloading or whose download failed; never Unload or Unpin', () => {
+    given({ ...status(
+      model('down', 'down', { available: false, download: { state: 'downloading', progress: null } }),
+      model('fail', 'fail', { available: false, download: { state: 'failed', code: 'x', message: null }, pinned: true }),
+    ), cacheRoot: null, server: SERVER } as unknown as Status)
+    const still = `Still downloading to ${SERVER}: load it once it is there`
+    const html = drawn(THERE)
+    expect(buttons(html)).toEqual([`Load disabled (${still})`, `Pin disabled (${still})`,
+      'Load disabled (Its download failed: get it again to load it)', 'Unpin'])
+    // said to a screen reader too: a disabled button takes no focus, and its title isn't read out
+    expect(html).toContain(`<span class="studio-sr">${still}</span>`)
+  })
+
+  it('holds back Load for one of this computer\'s models missing files', () => {
+    given(status(model('gone', 'gone', { available: false })))
+    expect(buttons(drawn(HERE))).toEqual(['Load disabled (Some of its files aren’t here)'])
+  })
+
+  it('says a failed load on its row, in the backend\'s words', () => {
+    const refused = `the server (${SERVER}): qwen3-4b doesn't fit: it needs 9 GB, 3 GB is free`
+    given(status(model('here', 'here')), new Map([['here', refused]]))
+    const [row] = rows(drawn(THERE), 'Models in the cache')
+    expect(row).toContain('<span class="desk-text-caption studio-failure" role="alert">the server (https://fornax.example:8443): qwen3-4b doesn&#x27;t fit')
+  })
+
+  it('has no actions, and says why when there is something to say, where the placement takes none', () => {
+    expect(buttons(drawn({ load: false, pin: false, note: null }))).toEqual([])
+    const html = drawn({ load: false, pin: false, note: `${SERVER} manages its own models` })
     expect(buttons(html)).toEqual([])
-    expect(html).not.toContain('Get models')
+    expect(html).toContain(`<p class="studio-get-off desk-text-small desk-text-muted">${SERVER} manages its own models</p>`)
   })
 
-  it('counts no models to get, read-only, so a search that matches nothing says so', () => {
+  it('is as it was until the placement is known: here, Load and Unload; hosted, or a server\'s list, none', () => {
+    const unknown = (hosted: boolean) => renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, getModels: null }))
+    expect(buttons(unknown(false))).toEqual(['Load', 'Unload'])
+    expect(buttons(unknown(true))).toEqual([])
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: SERVER } as unknown as Status)
+    expect(buttons(unknown(false))).toEqual([])
+  })
+
+  it('counts no models to get with Get models off, so a search that matches nothing says so', () => {
     given(status())
-    const html = renderToStaticMarkup(createElement(ModelLists, { query: 'whisper', onQuery: () => {}, readOnly: true }))
+    const html = renderToStaticMarkup(createElement(ModelLists, { query: 'whisper', onQuery: () => {}, hosted: true }))
     expect(html).toContain('No models match')
     expect(html).toContain('Nothing in the cache that Fornax can run yet.')
     expect(html).not.toContain('Get one above')
@@ -134,8 +180,8 @@ describe('Load and Unload', () => {
 })
 
 describe('Get models, where models run', () => {
-  const drawn = (getModels: Parameters<typeof ModelLists>[0]['getModels'], readOnly = false) =>
-    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, readOnly, getModels }))
+  const drawn = (getModels: Parameters<typeof ModelLists>[0]['getModels'], hosted = false) =>
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, getModels }))
 
   it('is the list to get, wherever the files go', () => {
     expect(drawn({ on: localDownloads })).toContain('Get models')
@@ -143,9 +189,10 @@ describe('Get models, where models run', () => {
   })
 
   it('is a line saying who manages the models when it is off, and counts nothing to get', () => {
-    const html = drawn({ off: HOST_MANAGES }, true)
+    const off = 'https://fornax.example manages its own models: it doesn\'t download them on request.'
+    const html = drawn({ off }, true)
     expect(html).not.toContain('Get models')
-    expect(html).toContain(`<p class="studio-get-off desk-text-small desk-text-muted">${HOST_MANAGES}</p>`)
+    expect(html).toContain(`<p class="studio-get-off desk-text-small desk-text-muted">${off.replace("'", '&#x27;')}</p>`)
   })
 
   it('points an empty cache at Get models only where it is drawn', () => {
@@ -178,7 +225,7 @@ describe('with a server, the server\'s models', () => {
     expect(shown[1]).toContain('Loaded')
     expect(html).toContain(`Models on ${SERVER}</p>`)
     expect(html).not.toContain('Hugging Face cache')
-    // loaded and unloaded on the server, not from here
+    // no actions until the placement says the server takes them (an older backend refused them)
     expect(html).not.toMatch(/<button[^>]*>(Load|Unload)<\/button>/)
   })
 

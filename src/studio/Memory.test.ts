@@ -12,7 +12,7 @@ const model = (id: string, extra: Partial<Model> = {}) => ({ id, name: id, loade
 const gpu = [{ card: 'card0', vramUsed: 1024, vramTotal: 2048, gttUsed: null, gttTotal: null }]
 const status = (...models: Model[]) => ({ models, loadedBytes: 1024, budgetBytes: 4096, gpu }) as unknown as Status
 const given = (extra: Record<string, unknown>) => {
-  studio.current = { status: null, problem: null, unload: () => {}, pending: new Set(), ...extra }
+  studio.current = { status: null, problem: null, unload: () => {}, pending: new Set(), failures: new Map(), ...extra }
 }
 const draw = () => renderToStaticMarkup(createElement(Memory))
 const button = (html: string, label: string) => [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(m => m[0]).find(b => b.includes(`>${label}<`)) ?? ''

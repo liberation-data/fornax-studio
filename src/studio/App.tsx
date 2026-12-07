@@ -28,6 +28,7 @@ import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS, dockImage } from './dockIcons'
 import { limitsOfKind, roomyDesk } from './placement'
+import { listedOn } from './modelList'
 import { StudioProvider, useStudio } from './state'
 import { migrateMode } from './theme'
 import { badged } from './unseen'
@@ -118,7 +119,9 @@ const DOCK = [
 ]
 
 function Studio({ hosted }: { hosted: boolean }) {
-  const { refresh, problem, unseen } = useStudio()
+  const { refresh, problem, unseen, status } = useStudio()
+  // Until the models are first read, as if they were a server's: Unload Every Model mustn't reach a shared server unasked.
+  const onServer = status === null || listedOn(status) !== null
   const shown = useMemo(() => shownWhen(hosted), [hosted])
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
@@ -136,7 +139,7 @@ function Studio({ hosted }: { hosted: boolean }) {
   const memoryWidget = useMemoryWidget(hosted ? null : openMemory, hosted ? null : about?.backend ?? null)
   const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
 
-  const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets, hosted }), [refresh, widgets, hosted])
+  const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets, hosted, onServer }), [refresh, widgets, hosted, onServer])
   // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio.
   const dock = useMemo(() => badged(dockFor(hosted), unseen), [unseen, hosted])
 

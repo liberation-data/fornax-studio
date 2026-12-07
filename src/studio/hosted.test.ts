@@ -73,9 +73,9 @@ describe('hosted', () => {
     expect(studioApp(false, false).note).not.toBe(HOSTED_NOTE)
   })
 
-  it('lists the models read-only: no getting, loading or unloading', () => {
+  it('offers nothing in Models until the placement says what the host\'s server takes', () => {
     vi.stubGlobal('window', {})
-    const draw = (readOnly: boolean) => renderToStaticMarkup(createElement(DeskProvider, { desk: createDesk(), children: createElement(StudioProvider, null, createElement(Models, { readOnly })) }))
+    const draw = (hosted: boolean) => renderToStaticMarkup(createElement(DeskProvider, { desk: createDesk(), children: createElement(StudioProvider, null, createElement(Models, { hosted })) }))
     expect(draw(false)).toContain('Get models')
     expect(draw(true)).not.toContain('Get models')
   })
