@@ -33,7 +33,7 @@ export interface StudioMenuDeps {
   readonly title: (id: string) => string
   readonly refresh: () => void
   readonly widgets: readonly Widget[]
-  /** In a Desk host: no Memory, no unloading (the host's server is shared), and only the windows hosted Studio has. */
+  /** In a Desk host: no Memory, no unloading every model at once (the host's server is shared), and only the windows hosted Studio has. */
   readonly hosted?: boolean
 }
 

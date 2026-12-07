@@ -64,6 +64,7 @@ html, body { height: 100%; margin: 0; }
 .desk-toolbar > .studio-picker { flex: 0 1 auto; min-width: 0; }
 .studio-picker-state { color: var(--desk-muted); }
 .studio-model-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.studio-model-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
 .studio-footnote { margin: 0; padding: var(--desk-space-2) var(--desk-space-4); border-top: 1px solid var(--desk-rule); overflow-wrap: anywhere; }
 
 /* Figures in a row */

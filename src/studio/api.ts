@@ -27,6 +27,8 @@ export interface Model {
   stub: boolean
   /** Where the weights' license limits what may be done with what they make (YuE2's CC BY-NC 4.0), in words. */
   license: string | null
+  /** With a server, whether it is pinned there: kept loaded until it is unpinned or unloaded. Absent for this computer's models. */
+  pinned?: boolean
   /**
    * With a server, its download, when it has one to say: under way (with its progress while Studio follows it, else
    * null), or failed, with the server's code and words. Neither is available. Absent for this computer's models.
@@ -77,6 +79,10 @@ export const loadModel = (id: string) =>
 
 export const unloadModel = (id: string) =>
   fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ unloaded: boolean }>(r))
+
+/** Pins a model on the server (loading it first), or lets its pin go: a server's alone; refused with none. */
+export const pinModel = (id: string, pinned: boolean) =>
+  fetch(pinned ? '/api/models/pin' : '/api/models/unpin', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ pinned: boolean }>(r))
 
 // ---- what the streams say ----
 

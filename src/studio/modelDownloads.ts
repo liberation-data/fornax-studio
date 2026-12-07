@@ -59,20 +59,18 @@ export const serverDownloads = (server: string): ModelDownloads => ({
 /** What Get models is: on, with where its downloads go, or off, with the line that says why (null: say nothing). */
 export type GetModelsMode = { readonly on: ModelDownloads } | { readonly off: string | null }
 
-/** Said in place of Get models, hosted, where the host's server doesn't download on request. */
-export const HOST_MANAGES = 'The host manages the models here.'
-
 /**
  * Get models in a placement. Here, it is on, as it always was, unless hosted (a host's Studio has no computer of its own
- * to download to). With a server, it is on when the server downloads on request (the backend's `pull` feature is
- * `server`), and otherwise off with a line saying so: the host manages its models, or the server does. With no
- * placement (an older backend that doesn't say), it is as it was: on here, off hosted.
+ * to download to, so it says nothing). With a server, hosted or not, it is on when the server downloads on request (the
+ * backend's `pull` feature is `server`), and otherwise off with a line saying so: the server manages its own models.
+ * With no placement (an older backend that doesn't say), it is as it was: on here, and hosted nothing.
  */
 export function getModelsIn(placement: Placement | null, hosted: boolean): GetModelsMode {
   const pull = placement?.features.pull
-  if (placement?.placement === 'server' && pull === 'server') return { on: serverDownloads(placement.server ?? 'the server') }
-  if (hosted) return { off: HOST_MANAGES }
-  if (placement?.placement !== 'server') return { on: localDownloads }
-  if (pull === 'off') return { off: `${placement.server ?? 'The server'} manages its own models: it doesn't download them on request.` }
-  return { off: 'Getting models isn\'t supported with a Fornax4j server yet.' }
+  if (placement?.placement === 'server') {
+    if (pull === 'server') return { on: serverDownloads(placement.server ?? 'the server') }
+    if (pull === 'off') return { off: `${placement.server ?? 'The server'} manages its own models: it doesn't download them on request.` }
+    return { off: 'Getting models isn\'t supported with a Fornax4j server yet.' }
+  }
+  return hosted ? { off: null } : { on: localDownloads }
 }

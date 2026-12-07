@@ -5,7 +5,7 @@ import { attended, attentionOn, watchAttention } from '@liberation-data/desk'
 import type { WindowId } from '@liberation-data/desk'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { loadModel, loadStatus, unloadModel } from './api'
+import { loadModel, loadStatus, pinModel, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
 import { finished as noteFinished, NONE, seen, settle } from './unseen'
 import type { Unseen } from './unseen'
@@ -24,8 +24,12 @@ interface Studio {
   choose: (kind: Kind, id: string) => void
   load: (id: string) => Promise<void>
   unload: (id: string) => Promise<void>
-  /** A load or unload asked for from the Models or Memory window, and not yet answered. */
+  /** Pins a model on the server, or unpins it (`pinned` false): a server's alone. */
+  pin: (id: string, pinned: boolean) => Promise<void>
+  /** A load, unload or pin asked for from the Models or Memory window, and not yet answered. */
   pending: ReadonlySet<string>
+  /** Why the last load, unload or pin of a model failed, by its id, in the backend's words, until the next is asked. */
+  failures: ReadonlyMap<string, string>
   /** Each window's results the person hasn't looked at yet, counted on its dock item. */
   unseen: Unseen
   /** A window has a result: unseen, unless the window is looked at. Windows call it through useFinished. */
@@ -102,6 +106,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [wanted, setWanted] = useState<Partial<Record<Kind, string>>>({})
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
 
   const [outage] = useState(outages)
 
@@ -162,12 +167,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const chosen = useCallback((kind: Kind) => defaultModel(status?.models ?? [], kind, wanted[kind]), [status, wanted])
 
+  // A failure is kept for its model, to be said on its row (a server's refusal names the server), and never thrown on:
+  // the buttons that ask don't wait for the answer.
   const track = useCallback(
     (id: string, work: () => Promise<unknown>) => {
       setPending(all => new Set([...all, id]))
+      setFailures(all => withFailure(all, id, null))
       refresh()
       return work()
-        .then(() => undefined)
+        .then(() => undefined, (e: unknown) => setFailures(all => withFailure(all, id, e instanceof Error ? e.message : String(e))))
         .finally(() => {
           setPending(all => new Set([...all].filter(p => p !== id)))
           refresh()
@@ -177,10 +185,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   )
   const load = useCallback((id: string) => track(id, () => loadModel(id)), [track])
   const unload = useCallback((id: string) => track(id, () => unloadModel(id)), [track])
+  const pin = useCallback((id: string, pinned: boolean) => track(id, () => pinModel(id, pinned)), [track])
 
   const value = useMemo(
-    () => ({ status, problem, refresh, chosen, choose, load, unload, pending, unseen, finished }),
-    [status, problem, refresh, chosen, choose, load, unload, pending, unseen, finished],
+    () => ({ status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished }),
+    [status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished],
   )
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>
+}
+
+/** `failures` with `id`'s failure set to `why`, or taken away (null); the same map when nothing changes. */
+export function withFailure(failures: ReadonlyMap<string, string>, id: string, why: string | null): ReadonlyMap<string, string> {
+  if (why === null && !failures.has(id)) return failures
+  const next = new Map(failures)
+  if (why === null) next.delete(id)
+  else next.set(id, why)
+  return next
 }
