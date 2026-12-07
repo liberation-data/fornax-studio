@@ -1,5 +1,5 @@
 import { cancelPull, loadCatalogue, planPull } from './api'
-import type { CatalogueSet, Placement, PullPlan } from './api'
+import type { Catalogue, Placement, PullPlan } from './api'
 import { bytes } from './format'
 import { postStream } from './sse'
 import type { StreamEvent } from './sse'
@@ -17,7 +17,8 @@ export interface ModelDownloads {
   readonly server: string | null
   /** Whether a Hugging Face token given here reaches the Hub: here yes; a server uses its own. */
   readonly hubToken: boolean
-  catalogue(): Promise<CatalogueSet[]>
+  /** The catalogue's sets, and the references being downloaded, to watch again. */
+  catalogue(): Promise<Catalogue>
   plan(name: string): Promise<PullPlan>
   /** Starts the download, or watches the one under way, until it ends; aborting stops watching, not downloading. */
   start(name: string, onEvent: (e: StreamEvent) => void, signal: AbortSignal): Promise<void>
@@ -29,7 +30,7 @@ export interface ModelDownloads {
 }
 
 const common = {
-  catalogue: () => loadCatalogue().then(c => c.models),
+  catalogue: loadCatalogue,
   plan: planPull,
   start: (name: string, onEvent: (e: StreamEvent) => void, signal: AbortSignal) => postStream('/api/models/pull', { id: name }, onEvent, signal),
   cancel: cancelPull,

@@ -251,7 +251,7 @@ export interface PullPlan {
 
 /**
  * Why a download or plan failed: a reason the Hub gave (DISK_SPACE, ACCESS_DENIED, NOT_FOUND, ...) or IO; with a server,
- * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), INVALID or SERVER, and a message that names the server.
+ * DISK_SPACE, NOT_FOUND, REFUSED (nothing there runs it), SERVER_ACCESS (its Hugging Face access can't get it), INVALID or SERVER, and a message that names the server.
  */
 export interface PullFailure {
   id: string
@@ -278,8 +278,50 @@ export interface Placement {
 export const loadPlacement = (): Promise<Placement> =>
   fetch('/api/placement', { cache: 'no-store' }).then(r => json<Placement>(r))
 
-export const loadCatalogue = (): Promise<{ models: CatalogueSet[] }> =>
-  fetch('/api/catalogue', { cache: 'no-store' }).then(r => json<{ models: CatalogueSet[] }>(r))
+/** The catalogue's sets, and the Hugging Face references being downloaded (`following`; absent from an older backend). */
+export interface Catalogue {
+  models: CatalogueSet[]
+  following?: string[]
+}
+
+export const loadCatalogue = (): Promise<Catalogue> =>
+  fetch('/api/catalogue', { cache: 'no-store' }).then(r => json<Catalogue>(r))
+
+/** What the Hub says of a model named by reference, before anything is downloaded (the backend's /api/models/lookup). */
+export interface ModelLookup {
+  /** The reference, as written. */
+  id: string
+  repo: string
+  revision: string | null
+  /** The commit the revision is now. */
+  commit: string
+  /** The files the reference picks; a size of -1 is one the Hub didn't give. */
+  files: { path: string; size: number }[]
+  /** Their total, or -1 when a size isn't known. */
+  bytesTotal: number
+  /** The model's card on the Hub. */
+  cardUrl: string
+  /** The licence as the card states it, or null: not stated. */
+  license: string | null
+  licenseLink: string | null
+  gated: boolean
+  /** The model's architecture as the card says (llama, qwen3, ...), or null. */
+  architecture: string | null
+}
+
+/**
+ * What the Hub says of the reference; a refusal fails with its failure: ACCESS_DENIED (gated, with termsUrl), NOT_FOUND,
+ * NOT_GGUF, ARCHITECTURE, or INVALID for a reference the backend won't take or a tag that matches several models.
+ */
+export async function lookupModel(name: string): Promise<ModelLookup> {
+  const res = await fetch('/api/models/lookup', { method: 'POST', body: JSON.stringify({ name }), cache: 'no-store' })
+  const body = (await res.json().catch(() => ({}))) as ModelLookup & Partial<PullFailure> & { error?: string; code?: string }
+  if (!res.ok) {
+    const message = body.message ?? body.error ?? `${res.status} ${res.statusText}`
+    throw Object.assign(new Error(message), { failure: { id: name, message, reason: body.reason ?? (res.status === 400 ? 'INVALID' : 'IO'), termsUrl: body.termsUrl } })
+  }
+  return body
+}
 
 /** What getting the set would download, and the free disk; a gated set the Hub refuses fails with its termsUrl. */
 export async function planPull(id: string): Promise<PullPlan> {

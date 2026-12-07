@@ -1,0 +1,243 @@
+'use client'
+
+import { Button, Checkbox, Sheet, TextField } from '@liberation-data/desk/react'
+import { useEffect, useMemo, useState } from 'react'
+import { lookupModel } from './api'
+import type { ModelLookup, PullFailure, PullPlan } from './api'
+import { latest } from './downloads'
+import { bytes } from './format'
+import { HubToken } from './HubToken'
+import type { ModelDownloads } from './modelDownloads'
+import { parseModel } from './modelReference'
+
+/** Where adding a model is: nothing asked yet, asking the Hub, what it said (and the plan), or its refusal. */
+export type AddStep =
+  | { readonly step: 'idle' }
+  | { readonly step: 'asking'; readonly ref: string }
+  | { readonly step: 'read'; readonly ref: string; readonly lookup: ModelLookup; readonly plan: PullPlan | null; readonly planFailure: string | null }
+  | { readonly step: 'refused'; readonly ref: string; readonly failure: PullFailure }
+
+/**
+ * Whether Download may be pressed: only once the Hub has said what the model is and how big, there is room for it as far
+ * as is known here, and the person has ticked that they accept its licence. Nothing else enables it.
+ */
+export function canDownload(at: AddStep, accepted: boolean, downloads: ModelDownloads): boolean {
+  return at.step === 'read' && accepted && at.plan != null && !downloads.tooBig(at.plan)
+}
+
+/**
+ * The reference to download: the one looked up, pinned to the commit the Hub showed, so the files and the licence
+ * accepted are those of what downloads, even if a branch moves meanwhile.
+ */
+export function pinned(lookup: Pick<ModelLookup, 'id' | 'repo' | 'commit'>): string {
+  const tag = /^[^:]+:(.+)$/.exec(lookup.id)?.[1]
+  return `${lookup.repo}@${lookup.commit}${tag ? `:${tag}` : ''}`
+}
+
+/** The licence as the card states it, in words; "Not stated" when it doesn't, never a guess. */
+export const licenceWords = (lookup: Pick<ModelLookup, 'license'>): string => lookup.license ?? 'Not stated'
+
+/** The files' total, or what is known of it. */
+export const totalWords = (lookup: Pick<ModelLookup, 'files' | 'bytesTotal'>): string =>
+  `${lookup.files.length === 1 ? '1 file' : `${lookup.files.length} files`}, ${lookup.bytesTotal >= 0 ? bytes(lookup.bytesTotal) : 'size not given by Hugging Face'}`
+
+/**
+ * A refusal in words to show, and whether it is a gated repo's (whose terms the person accepts on Hugging Face, signed
+ * in as themselves: Studio links to them and never accepts them). Where models run decides whose token is needed.
+ */
+export function refusalWords(failure: PullFailure, downloads: ModelDownloads): { words: string; gated: boolean } {
+  if (failure.reason === 'ACCESS_DENIED') {
+    return {
+      gated: true,
+      words: downloads.hubToken
+        ? 'Its repo is gated: Hugging Face gives it only to people who have accepted its terms, signed in as themselves. Accept them on its page, then give Studio a token of yours that can read it.'
+        : `Its repo is gated: Hugging Face gives it only to people who have accepted its terms, signed in as themselves. Studio reads its files from this computer, with HF_TOKEN or your hf login here, and ${downloads.server ?? 'the server'} downloads with its own token: both must be able to read it.`,
+    }
+  }
+  return { gated: false, words: failure.message }
+}
+
+/**
+ * "Add a model…": a Hugging Face reference or model page, read strictly (modelReference), then what the Hub says of it
+ * (its files and their size, its licence as its card states it, a link to the card), and a checkbox, never ticked for
+ * the person, that they accept the licence, without which Download stays off. `onAdd` is given what was read, once
+ * Download is pressed; the download itself is the window's, through `downloads`, so it goes where models run.
+ */
+export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
+  downloads: ModelDownloads
+  initial?: string
+  onCancel: () => void
+  onAdd: (lookup: ModelLookup) => void
+}) {
+  const [text, setText] = useState(initial)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [at, setAt] = useState<AddStep>({ step: 'idle' })
+  const [accepted, setAccepted] = useState(false)
+  // Only the latest question is answered: an earlier one answering late would show another model under this one's tick.
+  const asks = useMemo(latest, [])
+
+  const look = (input: string) => {
+    const parsed = parseModel(input)
+    setAccepted(false)
+    if ('problem' in parsed) {
+      setProblem(parsed.problem)
+      setAt({ step: 'idle' })
+      asks(Promise.resolve(null), () => undefined, () => undefined)
+      return
+    }
+    setProblem(null)
+    const { ref } = parsed
+    setAt({ step: 'asking', ref })
+    asks(lookupModel(ref).then(async lookup => {
+      try { return { lookup, plan: await downloads.plan(ref), planFailure: null } }
+      catch (e) { return { lookup, plan: null, planFailure: e instanceof Error ? e.message : String(e) } }
+    }), ({ lookup, plan, planFailure }) => setAt({ step: 'read', ref, lookup, plan, planFailure }), (e: unknown) => {
+      const { failure, message } = e as Error & { failure?: PullFailure }
+      setAt({ step: 'refused', ref, failure: failure ?? { id: ref, reason: 'IO', message } })
+    })
+  }
+
+  // A reference given (Get again, from "Added by you") is looked up at once; its licence is still the person's to tick.
+  useEffect(() => {
+    if (initial) look(initial)
+  }, [])
+
+  const ready = canDownload(at, accepted, downloads)
+  return (
+    <Sheet
+      open
+      onDismiss={onCancel}
+      title="Add a model"
+      description="A GGUF model from Hugging Face, by its reference or its page there."
+      actions={<>
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button intent="default" disabled={!ready} onClick={() => at.step === 'read' && onAdd(at.lookup)}>Download</Button>
+      </>}
+    >
+      <AddModelBody
+        text={text}
+        onText={t => {
+          // what was read was of the text before: it, and the tick given for it, go with it
+          setText(t)
+          setProblem(null)
+          setAccepted(false)
+          setAt({ step: 'idle' })
+          asks(Promise.resolve(null), () => undefined, () => undefined)
+        }}
+        onLook={() => look(text)}
+        problem={problem}
+        at={at}
+        accepted={accepted}
+        onAccepted={setAccepted}
+        downloads={downloads}
+        onTokenChanged={() => look(text)}
+      />
+    </Sheet>
+  )
+}
+
+/** The sheet's content, apart from its buttons: the field, what the Hub said or why not, and the licence's checkbox. */
+export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAccepted, downloads, onTokenChanged }: {
+  text: string
+  onText: (text: string) => void
+  onLook: () => void
+  problem: string | null
+  at: AddStep
+  accepted: boolean
+  onAccepted: (accepted: boolean) => void
+  downloads: ModelDownloads
+  onTokenChanged: () => void
+}) {
+  const refused = at.step === 'refused' ? refusalWords(at.failure, downloads) : null
+  return (
+    <div className="studio-get-sheet studio-add">
+      <form
+        className="studio-add-ask"
+        onSubmit={e => {
+          e.preventDefault()
+          onLook()
+        }}
+      >
+        <TextField
+          label="Hugging Face reference or model page"
+          placeholder="org/name:Q4_K_M"
+          autoComplete="off"
+          spellCheck={false}
+          value={text}
+          onChange={e => onText(e.target.value)}
+          help="org/name:Q4_K_M, org/name@commit:Q4_K_M, or https://huggingface.co/org/name"
+          error={problem ?? undefined}
+        />
+        <Button type="submit" disabled={!text.trim() || at.step === 'asking'}>Look up</Button>
+      </form>
+      <div role="status" className="studio-add-status">
+        {/* the field's error, and that the Hub has answered, are said as well as shown: focus stays in the field */}
+        {problem && <span className="studio-sr">{problem}</span>}
+        {at.step === 'read' && <span className="studio-sr">What Hugging Face has for {at.ref} is below, with its licence to accept.</span>}
+        {at.step === 'asking' && <p className="desk-text-small desk-text-muted">Asking Hugging Face about {at.ref}…</p>}
+        {at.step === 'refused' && refused && (
+          <p className="studio-failure studio-add-refusal">
+            {refused.words}
+            {refused.gated && !downloads.hubToken && at.failure.termsUrl && <> <a href={at.failure.termsUrl} target="_blank" rel="noreferrer">Its page, where its terms are</a></>}
+          </p>
+        )}
+      </div>
+      {at.step === 'refused' && refused?.gated && downloads.hubToken && (
+        <HubToken message={at.failure.message} termsUrl={at.failure.termsUrl ?? null} onChanged={onTokenChanged} />
+      )}
+      {at.step === 'read' && <Read at={at} accepted={accepted} onAccepted={onAccepted} downloads={downloads} />}
+    </div>
+  )
+}
+
+/** What the Hub said: the reference, the files and their size, the licence and the card; then the tick. */
+function Read({ at, accepted, onAccepted, downloads }: {
+  at: Extract<AddStep, { step: 'read' }>
+  accepted: boolean
+  onAccepted: (accepted: boolean) => void
+  downloads: ModelDownloads
+}) {
+  const { lookup, plan, planFailure } = at
+  const tooBig = plan != null && downloads.tooBig(plan)
+  return (
+    <>
+      <dl className="studio-add-facts">
+        <dt>Reference</dt>
+        <dd><code>{lookup.id}</code>{lookup.architecture && <span className="desk-text-muted"> · {lookup.architecture}</span>}</dd>
+        <dt>Files</dt>
+        <dd>
+          {totalWords(lookup)}
+          <ul className="studio-add-files">
+            {lookup.files.map(f => <li key={f.path}><code>{f.path}</code> <span className="desk-text-muted">{f.size >= 0 ? bytes(f.size) : 'size not given'}</span></li>)}
+          </ul>
+        </dd>
+        <dt>Licence</dt>
+        <dd>
+          {licenceWords(lookup)}
+          {lookup.license == null && <span className="desk-text-muted">: its card doesn&apos;t say. Read the card before you use it.</span>}
+          {lookup.licenseLink && <> · <a href={lookup.licenseLink} target="_blank" rel="noreferrer">Read the licence</a></>}
+        </dd>
+        <dt>Card</dt>
+        <dd><a href={lookup.cardUrl} target="_blank" rel="noreferrer">{lookup.repo} on Hugging Face</a></dd>
+      </dl>
+      {lookup.gated && (
+        <p className="desk-text-small">
+          {downloads.hubToken
+            ? 'Its repo is gated: Hugging Face lets the token sent here read it.'
+            : `Its repo is gated: ${downloads.server ?? 'the server'} downloads it with its own Hugging Face token, which must be able to read it.`}
+        </p>
+      )}
+      <p className="desk-text-small">{plan ? downloads.sizeWords(plan) : planFailure ? null : 'Working out what is already here…'}</p>
+      {planFailure && <p className="studio-failure">{planFailure}</p>}
+      {tooBig && <p className="studio-failure">There isn&apos;t room: free some disk, or point HF_HUB_CACHE at a bigger one.</p>}
+      <Checkbox
+        checked={accepted}
+        onChange={onAccepted}
+        label="I accept this model's licence"
+        description={lookup.license == null
+          ? 'Its card states no licence: ticking this says you have read the card and accept its terms. Studio accepts nothing for you.'
+          : `${lookup.license}, as its card states it. Ticking this is your acceptance; Studio accepts nothing for you.`}
+      />
+    </>
+  )
+}

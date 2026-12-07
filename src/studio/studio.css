@@ -200,3 +200,19 @@ html, body { height: 100%; margin: 0; }
 .studio-logs-line .studio-logs-text { margin: 0; color: inherit; }
 .studio-logs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); padding: var(--desk-space-2) var(--desk-space-4); border-top: 1px solid var(--desk-rule); font-size: var(--desk-text-small); color: var(--desk-muted); }
 .studio-logs-foot > :first-child { margin-inline-end: auto; }
+
+/* Add a model: the field and Look up on a line, what the Hub said as a list of facts. */
+.studio-add-ask { display: flex; gap: 0.5rem; align-items: flex-start; }
+.studio-add-ask > :first-child { flex: 1; }
+.studio-add-ask > button { margin-top: 1.4rem; }
+.studio-add-refusal { white-space: pre-line; }
+.studio-add-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+.studio-add-facts dt { font-weight: 600; }
+.studio-add-facts dd { margin: 0; overflow-wrap: anywhere; }
+.studio-add-files { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+.studio-added-actions { display: inline-flex; gap: 0.25rem; }
+
+/* A download the server's access can't get: what to do, the admin's command to copy, and what is missing. */
+.studio-server-access { display: flex; flex-direction: column; gap: var(--desk-space-1); }
+.studio-command { display: inline-flex; align-items: center; gap: var(--desk-space-2); max-width: 100%; }
+.studio-command code { padding: 0.15rem 0.4rem; border: 1px solid var(--desk-rule); border-radius: var(--desk-control-radius); font-family: var(--desk-font-mono); overflow-wrap: anywhere; user-select: all; }
