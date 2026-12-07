@@ -132,11 +132,9 @@ describe('refusals', () => {
     const html = body({ step: 'refused', ref: 'acme/x', failure: refused })
     expect(html).toContain('studio-get-token')
     expect(html).not.toContain('terms')
-    // with a server, the token is this computer's (it reads the files the lookup lists), which nothing on the page changes
-    const there = refusalWords(refused, serverDownloads(SERVER))
-    expect(there).toMatchObject({ gated: false, token: false })
-    expect(there.words).toContain('HF_TOKEN')
-    expect(body({ step: 'refused', ref: 'acme/x', failure: refused }, false, serverDownloads(SERVER))).not.toContain('studio-get-token')
+    // with a server too: the lookup is this computer's, and sends the token Studio keeps, which is what to replace
+    expect(refusalWords(refused, serverDownloads(SERVER))).toEqual(here)
+    expect(body({ step: 'refused', ref: 'acme/x', failure: refused }, false, serverDownloads(SERVER))).toContain('studio-get-token')
   })
 
   it('the backend\'s own words for the rest: not GGUF, an architecture, not found, several models', () => {

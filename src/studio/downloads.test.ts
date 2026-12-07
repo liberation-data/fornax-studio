@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CatalogueSet, PullProgress } from './api'
-import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, setState, timeLeft, TOKEN_REFUSED, withoutRefusals } from './downloads'
+import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, setState, timeLeft, TOKEN_REFUSED, withoutRefusals } from './downloads'
 
 const progress = (p: Partial<PullProgress>): PullProgress => ({
   id: 'flux2-klein', role: 'diffusion_model', file: 'flux.safetensors', index: 0, count: 3, phase: 'DOWNLOADING',
@@ -122,6 +122,18 @@ describe('refusal', () => {
     expect(refusal(refused, null)).toBe(refused)
     expect(refusal(null, refused)).toBe(refused)
   })
+})
+
+describe('refusalTerms', () => {
+  const terms = 'https://huggingface.co/acme/gated'
+  it('is the refusal’s, else the gated set’s', () => {
+    expect(refusalTerms({ id: 'x', reason: 'ACCESS_DENIED', message: 'no', termsUrl: 'https://huggingface.co/x' }, terms)).toBe('https://huggingface.co/x')
+    expect(refusalTerms({ id: 'x', reason: 'ACCESS_DENIED', message: 'no' }, terms)).toBe(terms)
+    expect(refusalTerms(null, terms)).toBe(terms)
+    expect(refusalTerms(null, null)).toBeNull()
+  })
+  it('is none for a token refused for a repo that needs none, whatever the set says', () =>
+    expect(refusalTerms({ id: 'x', reason: TOKEN_REFUSED, message: 'the token was refused' }, terms)).toBeNull())
 })
 
 describe('withoutRefusals', () => {

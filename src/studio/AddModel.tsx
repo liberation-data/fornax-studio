@@ -47,13 +47,12 @@ export const totalWords = (lookup: Pick<ModelLookup, 'files' | 'bytesTotal'>): s
  * repo's, or a token Hugging Face refused for a repo that needs none. Where models run decides whose token is needed.
  */
 export function refusalWords(failure: PullFailure, downloads: ModelDownloads): { words: string; gated: boolean; token: boolean } {
+  // Looking a reference up sends only the token Studio keeps, wherever models run: that is the one to replace or forget.
   if (failure.reason === TOKEN_REFUSED) {
     return {
       gated: false,
-      token: downloads.hubToken,
-      words: downloads.hubToken
-        ? 'Hugging Face refused the token Studio sent. Its repo is public and not gated, so it needs no token: the token itself is mistyped, expired or revoked. Replace it, or forget it.'
-        : 'Hugging Face refused the token this computer sent (HF_TOKEN, or your hf login here). Its repo is public and not gated, so it needs no token: the token itself is mistyped, expired or revoked. Replace it, or unset it.',
+      token: true,
+      words: 'Hugging Face refused the token Studio sent. Its repo is public and not gated, so it needs no token: the token itself is mistyped, expired or revoked. Replace it, or forget it.',
     }
   }
   if (failure.reason === 'ACCESS_DENIED') {

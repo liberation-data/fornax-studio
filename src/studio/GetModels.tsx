@@ -8,7 +8,7 @@ import { AddedByYou } from './AddedByYou'
 import { addModel, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, setState, withoutRefusals } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, setState, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { HubToken } from './HubToken'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
@@ -283,7 +283,7 @@ function BeforeDownload({ asking, downloads, lastDownload, onCancel, onGet, onTo
         {!downloads.hubToken && set.gated && (
           <p>Its repo is gated: the server downloads it with its own Hugging Face token, which must be able to read it.</p>
         )}
-        {downloads.hubToken && (refused || set.gated) && <HubToken message={refused?.message ?? null} termsUrl={refused?.termsUrl ?? set.termsUrl} onChanged={onTokenChanged} />}
+        {downloads.hubToken && (refused || set.gated) && <HubToken message={refused?.message ?? null} termsUrl={refusalTerms(refused, set.termsUrl)} onChanged={onTokenChanged} />}
       </div>
     </Sheet>
   )
