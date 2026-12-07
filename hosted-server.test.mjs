@@ -70,7 +70,7 @@ describe('the launch message', () => {
 
   it('refuses a java that isn’t an absolute path, saying what it must be', () => {
     const { feature } = JSON.parse(fs.readFileSync('package.json', 'utf8')).deskHost.hostJava
-    for (const java of ['bin/java', 'java', '', 25, true, {}, ['/opt/jdk/bin/java'], '/opt/jdk\u0000/bin/java', '/opt/jdk\n/bin/java', '/opt/jdk\u007f/bin/java']) {
+    for (const java of ['bin/java', 'java', '', 25, true, {}, ['/opt/jdk/bin/java'], '/opt/jdk\u0000/bin/java', '/opt/jdk\n/bin/java', '/opt/jdk\u007f/bin/java', '/opt/jdk\u0085/bin/java']) {
       expect(() => parseLaunch(JSON.stringify(launch({ java }))), JSON.stringify(java))
         .toThrow(new LaunchError(`java must be an absolute path to a Java of at least ${feature}.`))
     }

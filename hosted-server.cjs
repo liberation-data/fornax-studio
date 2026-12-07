@@ -63,7 +63,7 @@ function parseLaunch(line) {
   if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new LaunchError('dataDir must be an absolute path.');
   // No control characters: spawn throws on a NUL rather than reporting it, and a line break would put lines of the
   // launch's own into Studio's log when it says the backend could not start.
-  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || /[\u0000-\u001f\u007f]/.test(java))) {
+  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || /\p{Cc}/u.test(java))) {
     throw new LaunchError('java must be an absolute path to a Java of at least 25.');
   }
   return { secret: session.secret, origin, port: listen.port, fornax: fornax && { origin: fornax.origin, key: fornax.key }, dataDir, ...(java === null ? {} : { java }) };
