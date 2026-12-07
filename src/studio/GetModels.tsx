@@ -102,6 +102,9 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       })
       .finally(() => {
         watching.current.delete(id)
+        // the failure the server listed before this pull is of the download before it: the catalogue read next says
+        // the server's word now, and this pull's own failure, if it failed, is in failures
+        setSets(all => all?.map(x => (x.id === id ? { ...x, failure: null } : x)) ?? all)
         setPulling(p => {
           const next = new Set(p)
           next.delete(id)
