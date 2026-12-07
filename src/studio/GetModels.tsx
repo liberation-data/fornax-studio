@@ -193,7 +193,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
         : s.state === 'PRESENT' ? null
         : <Button size="small" onClick={() => ask(s)}>{s.state === 'PARTIAL' ? 'Resume' : 'Get'}</Button>,
     },
-  ], [progress, failures, ask, refresh, downloads])
+  ], [progress, failures, pulling, ask, refresh, downloads])
 
   const all = useMemo(() => offered(sets ?? [], got), [sets, got])
   const rows = useMemo(() => matching(all, query, catalogueSearchable), [all, query])
