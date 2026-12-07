@@ -4,25 +4,18 @@ import { Button, Led, Pane, PaneHeader, Section, Table, TextField } from '@liber
 import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadPlacement } from './api'
-import type { Model, Placement } from './api'
-import { bytes, partsWords, seconds } from './format'
+import type { Model, Placement, Status } from './api'
+import { seconds } from './format'
 import { GetModels } from './GetModels'
 import { isHosted } from './hosted'
 import { getModelsIn, localDownloads } from './modelDownloads'
+import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
 import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import { licenseName } from './parts'
 import { useStudio } from './state'
 
 const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription' } as const
-
-function state(m: Model, pending: boolean): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
-  if (!m.available) return { color: 'red', words: 'Missing files' }
-  if (m.loading || (pending && !m.loaded)) return { color: 'amber', words: 'Loading…' }
-  if (m.inUse) return { color: 'green', words: 'Working' }
-  if (m.loaded) return { color: 'green', words: m.stub ? 'Loaded (stub)' : 'Loaded' }
-  return { color: 'off', words: 'In the cache' }
-}
 
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
@@ -54,6 +47,9 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
   getModels?: GetModelsMode | null
 } & ModelsProps) {
   const { status, problem, refresh, load, unload, pending } = useStudio()
+  // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
+  // Settings that can't be used has no address to show, but is still not this computer's cache.
+  const server = listedOn(status)
   const placed = useGetModels(readOnly)
   const mode = getModels === undefined ? placed : getModels
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
@@ -63,11 +59,12 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
   const searching = searchWords(query).length > 0
   const cached = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
   const cachedCount = status ? cached.length : null
-  // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path).
-  const inCache = useMemo(() => {
-    const ids = new Set(status?.models.map(m => m.id))
-    return (repo: string, path: string) => ids.has(`chat:${repo}/${path}`)
-  }, [status])
+  // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path);
+  // with a server, when the server lists the reference, ready (chat:<reference>).
+  const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
+  const inCache = useMemo(() => (repo: string, path: string) => ids.has(`chat:${repo}/${path}`), [ids])
+  const onServer = useMemo(() => readyOnServer(status), [status])
+  const failedOnServer = useMemo(() => listedFailure(status), [status])
   const nothing = searching && offeredCount === 0 && cachedCount === 0
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
@@ -82,7 +79,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
     {
       key: 'state', header: 'State', width: '8rem',
       render: m => {
-        const s = state(m, pending.has(m.id))
+        const s = listState(m, pending.has(m.id), server)
         return <span className="studio-state"><Led color={s.color} />{s.words}</span>
       },
     },
@@ -91,11 +88,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
       render: m => (
         <div className="studio-model-name">
           <span>{m.name}{m.stub && <span className="studio-badge">stub</span>}{m.license && <span className="studio-badge" title={m.license}>{licenseName(m.license)}</span>}</span>
-          <span className="desk-text-caption desk-text-muted">
-            {m.available
-              ? partsWords(m.parts)
-              : `Missing: ${m.parts.filter(p => !p.present).map(p => `${p.repo} ${p.file}`).join('; ')}`}
-          </span>
+          <span className={`desk-text-caption ${m.download?.state === 'failed' ? 'studio-failure' : 'desk-text-muted'}`}>{modelDetail(m, server)}</span>
         </div>
       ),
     },
@@ -108,7 +101,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
         </div>
       ),
     },
-    { key: 'sizeBytes', header: 'Size', numeric: true, width: '5.5rem', render: m => bytes(m.sizeBytes) },
+    { key: 'sizeBytes', header: 'Size', numeric: true, width: '5.5rem', render: m => sizeWords(m.sizeBytes) },
     { key: 'loadSeconds', header: 'Load', numeric: true, width: '5rem', render: m => (m.loadSeconds == null ? '—' : seconds(m.loadSeconds)) },
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6rem', align: 'end',
@@ -121,17 +114,19 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
       },
     },
     ]
-    return readOnly ? all.filter(column => column.key !== 'action') : all
-  }, [load, unload, pending, readOnly, rowDisabled])
+    // A server's models are loaded and unloaded there, not from here (the backend's load isn't supported with one).
+    return readOnly || server ? all.filter(column => column.key !== 'action') : all
+  }, [load, unload, pending, readOnly, rowDisabled, server])
 
   return (
     <Pane
       label="Models"
       header={<PaneHeader title="Models" actions={<Button size="small" intent="quiet" onClick={refresh}>Refresh</Button>} />}
-      footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">Hugging Face cache: {status.cacheRoot}</p>}
+      footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
       <div className="studio-models">
         {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
+        {!problem && status?.problem && <p className="studio-failure">Studio couldn&apos;t list the server&apos;s models: {status.problem}</p>}
         <div className="studio-models-search">
           <TextField
             ref={input}
@@ -149,20 +144,30 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
           {nothing && <NoMatches query={query} onClear={clear} />}
         </div>
         {mode && ('on' in mode
-          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} inCache={inCache} />
+          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} inCache={inCache} onServer={onServer}
+            failedOnServer={failedOnServer} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
-        <Section title="In the cache">
+        <Section title={server ? `On ${server}` : 'In the cache'}>
           <Table
-            label="Models in the cache"
+            label={server ? `Models on ${server}` : 'Models in the cache'}
             rows={cached}
             columns={columns}
             rowId={m => m.id}
-            empty={emptyWords(status?.models.length ?? 0, status ? !getting ? 'Nothing in the cache that Fornax can run yet.' : 'Nothing in the cache that Fornax can run yet. Get one above.' : 'Reading the cache…')}
+            empty={emptyWords(status?.models.length ?? 0, listEmpty(status, getting))}
           />
         </Section>
       </div>
     </Pane>
   )
+}
+
+/** What the list says when it has no models: what is read, and where; with Get models on, to get one above. */
+export function listEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null, getting: boolean): string {
+  if (!status) return 'Reading the cache…'
+  const none = status.server || status.cacheRoot == null
+    ? `${status.server ?? 'The server'} serves no model Studio runs yet.`
+    : 'Nothing in the cache that Fornax can run yet.'
+  return getting ? `${none} Get one above.` : none
 }
 
 /**

@@ -27,7 +27,17 @@ export interface Model {
   stub: boolean
   /** Where the weights' license limits what may be done with what they make (YuE2's CC BY-NC 4.0), in words. */
   license: string | null
+  /**
+   * With a server, its download, when it has one to say: under way (with its progress while Studio follows it, else
+   * null), or failed, with the server's code and words. Neither is available. Absent for this computer's models.
+   */
+  download?: ModelDownload | null
 }
+
+export type ModelDownload =
+  | { state: 'downloading'; progress: PullProgress | null }
+  /** `failure`: the same, as a download's error event says it (its reason, the words naming the server). */
+  | { state: 'failed'; code: string | null; message: string | null; failure?: PullFailure }
 
 export interface GpuMemory {
   card: string
@@ -37,8 +47,14 @@ export interface GpuMemory {
   gttTotal: number | null
 }
 
+/**
+ * The models and this computer's memory. With a server (`server`), the models are the server's, as it lists them, and
+ * `cacheRoot` is null; `problem` says why a server listed nothing, when it couldn't be asked.
+ */
 export interface Status {
-  cacheRoot: string
+  cacheRoot: string | null
+  server?: string | null
+  problem?: string | null
   budgetBytes: number
   loadedBytes: number
   gpu: GpuMemory[]
@@ -52,7 +68,9 @@ async function json<T>(res: Response): Promise<T> {
   return body
 }
 
-export const loadStatus = (): Promise<Status> => fetch('/api/models', { cache: 'no-store' }).then(r => json<Status>(r))
+/** The status, given up on after 15 s: the poll asks again only once this settles, so it always does. */
+export const loadStatus = (): Promise<Status> =>
+  fetch('/api/models', { cache: 'no-store', signal: AbortSignal.timeout(15_000) }).then(r => json<Status>(r))
 
 export const loadModel = (id: string) =>
   fetch('/api/models/load', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ loadSeconds: number | null }>(r))
@@ -215,6 +233,8 @@ export interface CatalogueSet {
   parts: { role: string; repo: string; file: string; state: SetState; bytesOnDisk: number; size: number }[]
   downloading: boolean
   progress: PullProgress | null
+  /** With a Fornax4j server, why its last download there failed, as a pull's error says it, whoever started it; else null or absent. */
+  failure?: PullFailure | null
   /** With a Fornax4j server, the server whose disk it is on or goes to (absent here). */
   server?: string | null
 }

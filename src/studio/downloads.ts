@@ -1,4 +1,5 @@
 import type { CatalogueSet, PullFailure, PullProgress } from './api'
+import type { AddedModel } from './addedModels'
 import { bytes } from './format'
 
 /** A rate in words: "38 MB/s". */
@@ -95,3 +96,51 @@ export const refusalTerms = (refused: PullFailure | null, setTerms: string | nul
 /** The failures left once the token has changed: the Hub's refusals, of any set, were of the token before. */
 export const withoutRefusals = (failures: Record<string, PullFailure>): Record<string, PullFailure> =>
   Object.fromEntries(Object.entries(failures).filter(([, f]) => !isRefusal(f)))
+
+/**
+ * Why a set's download failed, or null: none while this page pulls it or it downloads, nor once it is all there (got by
+ * another client since); else this page's own pull's failure, else, with a server, the one the server lists for it
+ * (whoever started that download, and before this page opened).
+ */
+export function setFailure(set: Pick<CatalogueSet, 'failure' | 'downloading' | 'state'>, own: PullFailure | undefined,
+  pulling = false): PullFailure | null {
+  if (set.state === 'PRESENT') return null
+  if (pulling) return own ?? null
+  return own ?? (set.downloading ? null : set.failure ?? null)
+}
+
+/**
+ * A set's State cell: Failed (red) when {@link setFailure} says it failed and nothing is coming; Downloading… while this
+ * page has asked for it and no progress has come yet; else {@link setState}.
+ */
+export function setStateShown(set: CatalogueSet, progress: PullProgress | null, own: PullFailure | undefined, pulling: boolean) {
+  if (!progress && setFailure(set, own, pulling)) return { color: 'red' as const, words: 'Failed' }
+  return setState(pulling && set.state !== 'PRESENT' ? { ...set, downloading: true } : set, progress)
+}
+
+/**
+ * Why an added reference's download failed, or null, as {@link setFailure} says it for a set: none once it is
+ * downloaded or while this page pulls it (but this pull's own); else this page's own pull's failure, else the server's.
+ */
+export function addedFailure(own: PullFailure | undefined, listed: PullFailure | null, pulling: boolean,
+  downloaded: boolean): PullFailure | null {
+  if (downloaded) return null
+  return own ?? (pulling ? null : listed)
+}
+
+/**
+ * Each added reference's failure, by reference, as {@link addedFailure} says it: the server's listed one isn't said for
+ * a reference in `ended` (its pull here ended since the status was read: the failure was of the download before).
+ */
+export function addedFailuresOf(added: readonly AddedModel[], on: {
+  failures: Readonly<Record<string, PullFailure>>
+  failedOnServer: (ref: string) => PullFailure | null
+  ended: ReadonlySet<string>
+  pulling: ReadonlySet<string>
+  downloaded: (m: AddedModel) => boolean
+}): Record<string, PullFailure> {
+  return Object.fromEntries(added.flatMap(m => {
+    const f = addedFailure(on.failures[m.ref], on.ended.has(m.ref) ? null : on.failedOnServer(m.ref), on.pulling.has(m.ref), on.downloaded(m))
+    return f ? [[m.ref, f]] : []
+  }))
+}

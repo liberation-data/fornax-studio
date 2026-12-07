@@ -25,3 +25,9 @@ describe('memory', () => {
     expect(gpuText([gpu(null, null, null, null)])).toBeNull()
   })
 })
+
+describe('with a server', () => {
+  it('nothing is loaded on this computer: the models listed are the server\'s', () => {
+    expect(loadedModels({ server: 'https://fornax.example:8443', models: [model('chat:q', true)] } as unknown as Status)).toEqual([])
+  })
+})

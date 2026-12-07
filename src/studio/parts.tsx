@@ -6,6 +6,7 @@ import type { TextareaHTMLAttributes } from 'react'
 import type { Kind, Model } from './api'
 import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
+import { pickerEmpty, sizeWords, unavailableWords } from './modelList'
 import { useStudio } from './state'
 import { transcriptionTraits } from './transcription'
 
@@ -26,7 +27,7 @@ export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean
         labelHidden
         size="small"
         disabled={disabled || models.length === 0}
-        placeholder={status ? 'No models in the cache' : 'Reading the cache…'}
+        placeholder={pickerEmpty(status)}
         value={current?.id ?? null}
         onChange={id => choose(kind, id)}
         options={models.map(m => {
@@ -34,7 +35,7 @@ export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean
           return {
             value: m.id,
             label: m.name,
-            description: m.available ? pickerDetail(m, pending.has(m.id)) : 'Missing files: see Models',
+            description: m.available ? pickerDetail(m, pending.has(m.id)) : unavailableWords(m),
             icon: light && <Led color={light} />,
             disabled: !m.available,
           }
@@ -99,7 +100,7 @@ export function pickerDetail(m: Pick<Model, 'kind' | 'sizeBytes' | 'loaded' | 'l
   const traits = transcriptionTraits(m)
   const estimate = loadEstimate(m.loadSeconds)
   const state = { loaded: 'loaded', loading: 'loading…', unloaded: `loads when used${estimate ? `, ${estimate}` : ''}` }[modelState(m, pending)]
-  return `${bytes(m.sizeBytes)} · ${state}${m.stub ? ' · stub' : ''}${m.license ? ` · ${licenseName(m.license)}` : ''}${traits ? ` · ${traits}` : ''}`
+  return `${sizeWords(m.sizeBytes)} · ${state}${m.stub ? ' · stub' : ''}${m.license ? ` · ${licenseName(m.license)}` : ''}${traits ? ` · ${traits}` : ''}`
 }
 
 /** The license's name, before what it says of it: "CC BY-NC 4.0". */

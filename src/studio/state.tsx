@@ -3,7 +3,7 @@
 import { useDesk, useDeskState, useWindowId } from '@liberation-data/desk/react'
 import { attended, attentionOn, watchAttention } from '@liberation-data/desk'
 import type { WindowId } from '@liberation-data/desk'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadModel, loadStatus, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
@@ -68,8 +68,11 @@ export function defaultModel(models: readonly Model[], kind: Kind, wanted?: stri
   if (asked) return asked
   const usable = ofKind.filter(m => m.available)
   return usable.find(m => m.loaded) ?? usable.find(m => m.id === PREFERRED[kind])
-    ?? [...usable].sort((a, b) => a.sizeBytes - b.sizeBytes)[0] ?? null
+    ?? [...usable].sort((a, b) => sized(a.sizeBytes) - sized(b.sizeBytes))[0] ?? null
 }
+
+/** A size to order by: one not known (a server's model it doesn't size, -1) after every known one. */
+const sized = (n: number): number => (n >= 0 ? n : Number.MAX_SAFE_INTEGER)
 
 /**
  * Whether a status that couldn't be read means the backend is down. Once it has answered, one request that fails says
@@ -119,7 +122,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setUnseen(u => noteFinished(u, id, result, attended(attentionOn(desk, id))))
   }, [desk])
 
+  // How many status requests are under way: the timer asks again only once the last has answered.
+  const asking = useRef(0)
   const refresh = useCallback(() => {
+    asking.current++
     loadStatus().then(
       s => {
         outage.answered()
@@ -130,14 +136,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const why = outage.failed(e instanceof Error ? e.message : String(e))
         if (why !== null) setProblem(why)
       },
-    )
+    ).finally(() => { asking.current-- })
   }, [outage])
 
   useEffect(() => {
     setWanted(remembered())
     refresh()
-    // Often enough to see a load finish or an idle model unloaded; it reads files' sizes, nothing more.
-    const timer = window.setInterval(refresh, 3000)
+    // Often enough to see a load finish or an idle model unloaded. Here it reads files' sizes; with a server, it asks the
+    // server for its models, which may be slow to answer: a request still waiting isn't joined by another.
+    const timer = window.setInterval(() => { if (asking.current === 0) refresh() }, 3000)
     return () => window.clearInterval(timer)
   }, [refresh])
 

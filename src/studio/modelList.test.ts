@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import type { Model, PullProgress } from './api'
+import { listedOn, listState, modelDetail, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
+
+const SERVER = 'https://fornax.example:8443'
+const m = (extra: Partial<Model> = {}) => ({
+  id: 'chat:x', kind: 'chat', name: 'x', engine: 'llama.cpp', available: true, sizeBytes: 2048, loaded: false, inUse: false,
+  loading: false, stub: false, license: null, loadSeconds: null, parts: [{ role: 'gguf', repo: 'org/x', file: 'x.gguf', present: true }], ...extra,
+}) as Model
+const progress = { fraction: 0.5, phase: 'DOWNLOADING', setBytesDone: 512, setBytesTotal: 1024, bytesPerSecond: 0, etaSeconds: null } as PullProgress
+
+describe('a model\'s state', () => {
+  it('is its download\'s first: under way (with how far, when known), or failed', () => {
+    expect(listState(m({ available: false, download: { state: 'downloading', progress } }), false)).toEqual({ color: 'amber', words: 'Downloading 50%' })
+    expect(listState(m({ available: false, download: { state: 'downloading', progress: null } }), false)).toEqual({ color: 'amber', words: 'Downloading…' })
+    expect(listState(m({ available: false, download: { state: 'failed', code: 'x', message: null } }), false)).toEqual({ color: 'red', words: 'Download failed' })
+  })
+  it('is otherwise as before: missing files, loading, working, loaded, or in the cache', () => {
+    expect(listState(m({ available: false }), false).words).toBe('Missing files')
+    expect(listState(m(), true).words).toBe('Loading…')
+    expect(listState(m({ loaded: true, inUse: true }), false).words).toBe('Working')
+    expect(listState(m({ loaded: true }), false).words).toBe('Loaded')
+    expect(listState(m(), false).words).toBe('In the cache')
+  })
+  it('on a server, not loaded rather than in the cache', () => expect(listState(m(), false, SERVER).words).toBe('Not loaded'))
+})
+
+describe('what a row says under its name', () => {
+  it('here: its files, or what is missing', () => {
+    expect(modelDetail(m(), null)).toBe('org/x · x.gguf')
+    expect(modelDetail(m({ available: false, parts: [{ role: 'gguf', repo: 'org/x', file: 'x.gguf', present: false }] }), null)).toBe('Missing: org/x x.gguf')
+  })
+  it('on a server: where it is, its download\'s progress, or its failure in the server\'s words', () => {
+    expect(modelDetail(m({ parts: [] }), SERVER)).toBe(`On ${SERVER}`)
+    expect(modelDetail(m({ download: { state: 'downloading', progress } }), SERVER)).toBe('512 B of 1.00 KB')
+    expect(modelDetail(m({ download: { state: 'downloading', progress: null } }), SERVER)).toBe(`Downloading to ${SERVER}…`)
+    expect(modelDetail(m({ download: { state: 'failed', code: 'hub_access_denied', message: 'no access' } }), SERVER)).toBe(`Its download on ${SERVER} failed: no access`)
+    expect(modelDetail(m({ download: { state: 'failed', code: null, message: null } }), SERVER)).toBe(`Its download on ${SERVER} failed`)
+  })
+})
+
+describe('a picker', () => {
+  it('says why it can\'t offer a model', () => {
+    expect(unavailableWords(m({ download: { state: 'downloading', progress: null } }))).toBe('Still downloading: see Models')
+    expect(unavailableWords(m({ download: { state: 'failed', code: null, message: null } }))).toBe('Its download failed: see Models')
+    expect(unavailableWords(m())).toBe('Missing files: see Models')
+  })
+  it('gives a size it doesn\'t know as a dash', () => {
+    expect(sizeWords(-1)).toBe('—')
+    expect(sizeWords(2048)).toBe('2.00 KB')
+  })
+})
+
+describe('a model added by reference, with a server', () => {
+  it('is downloaded when the server lists it ready, case aside; not while it downloads there, nor when that failed', () => {
+    const ready = readyOnServer({ models: [
+      m({ id: 'chat:acme/Ready-GGUF:Q4_K_M' }),
+      m({ id: 'chat:acme/down-GGUF:Q4_K_M', available: false, download: { state: 'downloading', progress: null } }),
+      m({ id: 'chat:acme/fail-GGUF:Q4_K_M', available: false, download: { state: 'failed', code: 'hub_error', message: 'x' } }),
+    ] })
+    expect(ready('acme/Ready-GGUF:Q4_K_M')).toBe(true)
+    expect(ready('acme/ready-gguf:q4_k_m')).toBe(true)
+    expect(ready('acme/down-GGUF:Q4_K_M')).toBe(false)
+    expect(ready('acme/fail-GGUF:Q4_K_M')).toBe(false)
+    expect(ready('acme/other-GGUF:Q4_K_M')).toBe(false)
+    expect(readyOnServer(null)('acme/Ready-GGUF:Q4_K_M')).toBe(false)
+  })
+})
+
+describe('the chat model chosen first, with a server', () => {
+  it('is the smallest the server sizes, before one it doesn\'t (-1)', async () => {
+    const { defaultModel } = await import('./state')
+    const models = [m({ id: 'chat:unsized', sizeBytes: -1 }), m({ id: 'chat:big', sizeBytes: 4096 }), m({ id: 'chat:small', sizeBytes: 1024 })]
+    expect(defaultModel(models, 'chat')?.id).toBe('chat:small')
+    expect(defaultModel([m({ id: 'chat:unsized', sizeBytes: -1 })], 'chat')?.id).toBe('chat:unsized')
+  })
+})
+
+describe('where the list is', () => {
+  it('is the server, by its address, or "the server" when the one set can\'t be used, else this computer\'s cache', () => {
+    expect(listedOn({ server: SERVER, cacheRoot: null })).toBe(SERVER)
+    expect(listedOn({ server: undefined, cacheRoot: null })).toBe('the server')
+    expect(listedOn({ cacheRoot: '/cache' })).toBeNull()
+    expect(pickerEmpty({ server: SERVER, cacheRoot: null })).toBe(`No models on ${SERVER}`)
+    expect(pickerEmpty({ cacheRoot: null })).toBe('No models on the server')
+    expect(pickerEmpty({ cacheRoot: '/cache' })).toBe('No models in the cache')
+    expect(pickerEmpty(null)).toBe('Reading the models…')
+  })
+})

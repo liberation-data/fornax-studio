@@ -8,7 +8,7 @@ import { AddedByYou } from './AddedByYou'
 import { addModel, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, setState, withoutRefusals } from './downloads'
+import { catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, addedFailuresOf, setFailure, setStateShown, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
 import { HubToken } from './HubToken'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
@@ -28,6 +28,9 @@ interface Asking {
   failure: PullFailure | null
 }
 
+/** No reference failed on a server (here, or none said): one function, so an effect on it runs once. */
+const NONE_FAILED = (): PullFailure | null => null
+
 /**
  * Fornax's catalogue, to get from inside the studio: each set's state, a Get button, and while it downloads its progress
  * (MB/s, time left) and Cancel. The download belongs to the backend: closing the window doesn't stop it, and opening the
@@ -36,10 +39,15 @@ interface Asking {
  * the sets it matches are listed, and `onMatches` is told how many (null until the catalogue is read). `downloads` is where
  * the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
-export function GetModels({ onGot, query = '', onMatches, downloads = localDownloads, inCache = () => false }: {
+export function GetModels({ onGot, query = '', onMatches, downloads = localDownloads, inCache = () => false, onServer = () => false,
+  failedOnServer = NONE_FAILED }: {
   onGot: () => void
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
+  /** With a server, whether it lists a reference's model, ready to run. */
+  onServer?: (ref: string) => boolean
+  /** With a server, why it says a reference's last download failed, whoever started it; else null. */
+  failedOnServer?: (ref: string) => PullFailure | null
   query?: string
   onMatches?: (count: number | null) => void
   downloads?: ModelDownloads
@@ -49,6 +57,14 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
   const [failures, setFailures] = useState<Record<string, PullFailure>>({})
   const [asking, setAsking] = useState<Asking | null>(null)
   const watching = useRef(new Map<string, AbortController>())
+  /** The ids this window is pulling or watching, as state, so a failure the server listed before is hidden at once. */
+  const [pulling, setPulling] = useState<ReadonlySet<string>>(new Set())
+  /**
+   * References whose pull here has ended since the status was last read: the failure the server listed for them was of
+   * the download before (the server clears it when one starts), so it isn't said until the status is read again.
+   */
+  const [ended, setEnded] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => setEnded(e => (e.size ? new Set() : e)), [failedOnServer])
   /** Sets this window has got, kept in the list so their row says Downloaded. */
   const [got, setGot] = useState<ReadonlySet<string>>(new Set())
 
@@ -80,6 +96,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
     if (watching.current.has(id)) return
     const abort = new AbortController()
     watching.current.set(id, abort)
+    setPulling(p => new Set(p).add(id))
     setFailures(f => {
       const { [id]: _, ...rest } = f
       return rest
@@ -97,6 +114,15 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       })
       .finally(() => {
         watching.current.delete(id)
+        // the failure the server listed before this pull is of the download before it: the catalogue read next says
+        // the server's word now, and this pull's own failure, if it failed, is in failures
+        setSets(all => all?.map(x => (x.id === id ? { ...x, failure: null } : x)) ?? all)
+        setEnded(e => new Set(e).add(id))
+        setPulling(p => {
+          const next = new Set(p)
+          next.delete(id)
+          return next
+        })
         setProgress(p => {
           const { [id]: _, ...rest } = p
           return rest
@@ -131,15 +157,15 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
     {
       key: 'state', header: 'State', width: '9.5rem',
       render: s => {
-        const st = setState(s, progress[s.id] ?? null)
-        return <span className="studio-state"><Led color={failures[s.id] ? 'red' : st.color} />{failures[s.id] ? 'Failed' : st.words}</span>
+        const st = setStateShown(s, progress[s.id] ?? null, failures[s.id], pulling.has(s.id))
+        return <span className="studio-state"><Led color={st.color} />{st.words}</span>
       },
     },
     {
       key: 'title', header: 'Model', width: '50%',
       render: s => {
         const p = progress[s.id]
-        const failure = failures[s.id]
+        const failure = setFailure(s, failures[s.id], pulling.has(s.id))
         return (
           <div className="studio-model-name">
             <span>
@@ -158,10 +184,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
             ) : failure?.reason === SERVER_ACCESS ? (
               <ServerCantDownload model={s.title} reference={s.id} />
             ) : failure ? (
-              <span className="desk-text-caption studio-failure">
-                {failure.message}
-                {failure.termsUrl && <> <a href={failure.termsUrl} target="_blank" rel="noreferrer">Accept the terms</a></>}
-              </span>
+              <SetFailureWords failure={failure} />
             ) : (
               <span className="desk-text-caption desk-text-muted">
                 {partsWords(s.parts)}
@@ -180,7 +203,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
         : s.state === 'PRESENT' ? null
         : <Button size="small" onClick={() => ask(s)}>{s.state === 'PARTIAL' ? 'Resume' : 'Get'}</Button>,
     },
-  ], [progress, failures, ask, refresh, downloads])
+  ], [progress, failures, pulling, ask, refresh, downloads])
 
   const all = useMemo(() => offered(sets ?? [], got), [sets, got])
   const rows = useMemo(() => matching(all, query, catalogueSearchable), [all, query])
@@ -197,6 +220,11 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
     watch(ref)
   }, [downloads, watch])
   const mine = useMemo(() => added.filter(m => m.server === downloads.server), [added, downloads])
+  const downloaded = useCallback((m: AddedModel) => got.has(m.ref)
+    || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref)), [got, downloads, inCache, onServer])
+  // each added reference's failure: this page's own pull's, else the one the server lists, as a set's (setFailure)
+  const addedFailures = useMemo(() => addedFailuresOf(mine, { failures, failedOnServer, ended, pulling, downloaded }),
+    [mine, failures, failedOnServer, ended, pulling, downloaded])
   // Remove takes its row (and with the last, the list) away, so focus goes to "Add a model…" rather than to nowhere.
   const addButton = useRef<HTMLButtonElement>(null)
 
@@ -233,8 +261,9 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       <AddedByYou
         models={mine}
         progress={progress}
-        failures={failures}
-        downloaded={m => got.has(m.ref) || (downloads.server == null && m.files[0] != null && inCache(repoOf(m.ref), m.files[0]))}
+        failures={addedFailures}
+        downloaded={downloaded}
+        pulling={pulling}
         onGet={m => setAdding(m.ref)}
         onCancel={m => void downloads.cancel(m.ref).finally(refresh)}
         onRemove={m => {
@@ -244,6 +273,17 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       />
     )}
     </>
+  )
+}
+
+/** A set's failure in its row: its words, and the terms to accept when a gated repo was refused (none for a refused token). */
+export function SetFailureWords({ failure }: { failure: PullFailure }) {
+  const terms = refusalTerms(failure, null)
+  return (
+    <span className="desk-text-caption studio-failure">
+      {failure.message}
+      {terms && <> <a href={terms} target="_blank" rel="noreferrer">Accept the terms</a></>}
+    </span>
   )
 }
 

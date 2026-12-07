@@ -159,3 +159,54 @@ describe('Get models, where models run', () => {
     expect(drawn(null, true)).not.toContain('studio-get-off')
   })
 })
+
+describe('with a server, the server\'s models', () => {
+  const SERVER = 'https://fornax.example:8443'
+  const onServer = (...models: Model[]) => ({ ...status(...models), cacheRoot: null, server: SERVER }) as unknown as Status
+  const served = (id: string, name: string, extra: Partial<Model> = {}) => model(id, name, { parts: [], sizeBytes: -1, ...extra })
+
+  it('lists them where the cache was, saying where they are, and not this computer\'s cache', () => {
+    given(onServer(served('chat:qwen3-0.6b', 'Qwen3 0.6B'), served('chat:acme/x-GGUF:Q4_K_M', 'acme/x-GGUF:Q4_K_M', { loaded: true })))
+    const html = draw('')
+    expect(html).toContain(`>On ${SERVER}<`)
+    expect(html).not.toContain('In the cache')
+    const shown = rows(html, `Models on ${SERVER}`)
+    expect(shown).toHaveLength(2)
+    expect(shown[0]).toContain(`On ${SERVER}`)
+    expect(shown[0]).toContain('Not loaded')
+    expect(shown[0]).toContain('—')
+    expect(shown[1]).toContain('Loaded')
+    expect(html).toContain(`Models on ${SERVER}</p>`)
+    expect(html).not.toContain('Hugging Face cache')
+    // loaded and unloaded on the server, not from here
+    expect(html).not.toMatch(/<button[^>]*>(Load|Unload)<\/button>/)
+  })
+
+  it('isn\'t this computer\'s cache when the server set can\'t be used, though it has no address to show', () => {
+    given({ ...onServer(), server: null, problem: 'the server set in Settings is not a URL' } as unknown as Status)
+    const html = draw('')
+    expect(html).toContain('>On the server<')
+    expect(html).not.toContain('In the cache')
+    expect(html).toContain('The server serves no model Studio runs yet.')
+    expect(html).toContain('Studio couldn&#x27;t list the server&#x27;s models: the server set in Settings is not a URL')
+  })
+
+  it('says a download under way, with its progress, and one that failed, in the server\'s words', () => {
+    given(onServer(
+      served('chat:acme/down-GGUF:Q4_K_M', 'down', { available: false, download: { state: 'downloading', progress: { fraction: 0.25, phase: 'DOWNLOADING', setBytesDone: 250, setBytesTotal: 1000, bytesPerSecond: 0, etaSeconds: null } as never } }),
+      served('chat:acme/fail-GGUF:Q4_K_M', 'fail', { available: false, download: { state: 'failed', code: 'hub_access_denied', message: 'the server\'s token can\'t read it' } }),
+    ))
+    const [down, fail] = rows(draw(''), `Models on ${SERVER}`)
+    expect(down).toContain('Downloading 25%')
+    expect(down).toContain('250 B of 1000 B')
+    expect(fail).toContain('Download failed')
+    expect(fail).toContain(`Its download on ${SERVER} failed: the server&#x27;s token can&#x27;t read it`)
+  })
+
+  it('says why it listed nothing when the server couldn\'t be asked', () => {
+    given({ ...onServer(), problem: `can't reach the server (${SERVER})` } as Status)
+    const html = draw('')
+    expect(html).toContain(`Studio couldn&#x27;t list the server&#x27;s models: can&#x27;t reach the server (${SERVER})`)
+    expect(html).toContain(`${SERVER} serves no model Studio runs yet.`)
+  })
+})

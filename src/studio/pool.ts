@@ -1,8 +1,12 @@
 import type { GpuMemory, Model, Status } from './api'
 import { bytes } from './format'
 
-/** What Fornax holds. A stub holds nothing, so only the real ones count. */
-export const loadedModels = (status: Status | null): Model[] => status?.models.filter(m => m.loaded && !m.stub) ?? []
+/**
+ * What Fornax holds on this computer. A stub holds nothing, so only the real ones count; with a server, the models
+ * listed are the server's, and nothing is loaded here.
+ */
+export const loadedModels = (status: Status | null): Model[] =>
+  status?.server ? [] : status?.models.filter(m => m.loaded && !m.stub) ?? []
 
 /** What Unload All unloads: not what is in use (the backend wouldn't), nor what is being unloaded already. */
 export const unloadable = (status: Status | null, pending: ReadonlySet<string>): Model[] =>
