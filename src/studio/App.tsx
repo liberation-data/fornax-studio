@@ -145,7 +145,7 @@ function Studio({ hosted }: { hosted: boolean }) {
 
   return (
     <div className="studio">
-      <StudioMenuBar menus={menus} />
+      <StudioMenuBar menus={menus} hosted={hosted} />
       <main className="studio-screen">
         <Desktop
           widgets={widgets}

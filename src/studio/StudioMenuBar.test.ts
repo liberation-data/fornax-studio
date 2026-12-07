@@ -36,6 +36,13 @@ describe('StudioMenuBar', () => {
     expect(given.at(-1)?.map(m => m.id)).toEqual(['studio'])
   })
 
+  it('hosted, adds no Help, whose links the app menu holds: a host\'s bar leaves out a Help of an app\'s (#114)', () => {
+    vi.stubGlobal('window', {})
+    given.length = 0
+    renderToStaticMarkup(createElement(DeskProvider, { desk: createDesk(), children: createElement(StudioMenuBar, { menus, hosted: true }) }))
+    expect(given.at(-1)?.map(m => m.id)).toEqual(['studio'])
+  })
+
   it('draws one in a browser', () => {
     vi.stubGlobal('window', {})
     expect(menuHost()).toBeUndefined()

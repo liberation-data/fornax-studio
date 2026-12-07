@@ -45,14 +45,14 @@ describe('hosted', () => {
     }
   })
 
-  it('offers no Memory and no unloading in its menus, and only its windows under Window', () => {
+  it('offers no Memory and no unloading in its one menu, and only its windows under its Window header (#114)', () => {
     const titles = (id: string) => id
-    const [app, window] = studioMenus({ desk: createDesk(), title: titles, refresh: () => {}, widgets: [], hosted: true })
-    const labels = (items: unknown) => (typeof items === 'function' ? items() : items).map((item: { label?: string }) => item.label).filter(Boolean)
-    expect(labels(app?.items)).toEqual(['Models…', 'Reload the Cache'])
-    expect(labels(window?.items)).toEqual(expect.arrayContaining(['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']))
-    expect(labels(window?.items)).not.toEqual(expect.arrayContaining(['song']))
-    expect(labels(window?.items).some((label: string) => ['song', 'video', 'memory'].includes(label))).toBe(false)
+    const menus = studioMenus({ desk: createDesk(), title: titles, refresh: () => {}, widgets: [], hosted: true })
+    expect(menus.map(menu => menu.id)).toEqual(['studio'])
+    const labels: string[] = (typeof menus[0]!.items === 'function' ? menus[0]!.items() : menus[0]!.items).flatMap(item => ('label' in item && item.label ? [item.label] : []))
+    expect(labels.slice(0, 2)).toEqual(['Reload the Cache', 'Window'])
+    expect(labels).toEqual(expect.arrayContaining(['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']))
+    expect(labels.some(label => ['song', 'video', 'memory', 'Memory…', 'Unload Every Model'].includes(label))).toBe(false)
   })
 
   it('opens from ?open= only the windows it has, so a link can’t bring back songs, video or Memory', () => {
