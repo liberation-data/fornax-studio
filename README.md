@@ -25,7 +25,9 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
   refuses, the sheet says which token was sent, links the terms and asks for a token. The app keeps that one in the
   system's keychain and gives it to the backend, never to the page (with no keychain, or in a browser, set `HF_TOKEN`
-  instead). A kept token is sent before the others, until you forget it in a gated model's sheet. With a Fornax4j
+  instead). A kept token is sent before the others, until you forget it in a gated model's sheet. A token the Hub
+  refuses for a repo that isn't gated (mistyped, expired or revoked) is said as the token's fault, not as a gated repo,
+  and the sheet offers to replace it, or to forget it when it is the one the app keeps. With a Fornax4j
   server (`FORNAX_SERVER`, or the host's when Studio is hosted), Get models downloads to the server's disk through its
   download route, never to this computer: the list says what the server has, the progress and Cancel are the server's,
   the server checks its own free disk and uses its own Hugging Face token, and a refusal (no room, a name it hasn't, a
