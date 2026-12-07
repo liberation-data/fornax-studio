@@ -70,7 +70,7 @@ describe('the launch message', () => {
 
   it('refuses a java that isn’t an absolute path, saying what it must be', () => {
     const { feature } = JSON.parse(fs.readFileSync('package.json', 'utf8')).deskHost.hostJava
-    for (const java of ['bin/java', 'java', '', 25, true, {}, ['/opt/jdk/bin/java'], '/opt/jdk\u0000/bin/java']) {
+    for (const java of ['bin/java', 'java', '', 25, true, {}, ['/opt/jdk/bin/java'], '/opt/jdk\u0000/bin/java', '/opt/jdk\n/bin/java', '/opt/jdk\u007f/bin/java']) {
       expect(() => parseLaunch(JSON.stringify(launch({ java }))), JSON.stringify(java))
         .toThrow(new LaunchError(`java must be an absolute path to a Java of at least ${feature}.`))
     }
@@ -115,6 +115,19 @@ describe('the backend’s environment', () => {
 })
 
 describe('the lease', () => {
+  /**
+   * desk-server.cjs copied into dir, with a stand-in Next build whose prepare() never ends, so it stays up waiting with its
+   * backend running, whether or not this checkout has been built: without a build it would fail just after starting the
+   * backend, and could kill it before the backend had done anything.
+   */
+  const waitingDeskServer = dir => {
+    for (const file of ['desk-server.cjs', 'hosted-server.cjs', 'server-start.cjs']) fs.copyFileSync(file, path.join(dir, file))
+    fs.mkdirSync(path.join(dir, '.next'))
+    fs.writeFileSync(path.join(dir, '.next', 'required-server-files.json'), '{"config":{}}')
+    fs.mkdirSync(path.join(dir, 'node_modules', 'next'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'node_modules', 'next', 'index.js'), 'module.exports = () => ({ prepare: () => new Promise(() => {}) })\n')
+    return path.join(dir, 'desk-server.cjs')
+  }
   const alive = pid => {
     try {
       process.kill(pid, 0)
@@ -128,7 +141,7 @@ describe('the lease', () => {
     // A backend (a stand-in for java on the PATH) that starts and never answers, so desk-server is still waiting for it.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
     fs.writeFileSync(path.join(dir, 'java'), '#!/bin/sh\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
-    const child = spawn(process.execPath, ['desk-server.cjs'], {
+    const child = spawn(process.execPath, [waitingDeskServer(dir)], {
       env: { PATH: `${dir}${path.delimiter}${process.env.PATH}`, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
       stdio: ['pipe', 'ignore', 'ignore'],
     })
@@ -158,7 +171,7 @@ describe('the lease', () => {
     const java = path.join(dir, 'host-jdk', 'bin', 'java')
     fs.mkdirSync(path.dirname(java), { recursive: true })
     fs.writeFileSync(java, '#!/bin/sh\necho "$0" > "$FORNAX_STUDIO_HOME/backend.java"\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
-    const child = spawn(process.execPath, ['desk-server.cjs'], {
+    const child = spawn(process.execPath, [waitingDeskServer(dir)], {
       env: { PATH: process.env.PATH, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
       stdio: ['pipe', 'ignore', 'ignore'],
     })
