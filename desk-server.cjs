@@ -1,10 +1,13 @@
 // desk-server.cjs: Studio hosted in a Desk host. The host runs it with its own Node, from Studio's
 // .next/standalone (the build copies it there), and writes one line of JSON on stdin: the secret for this launch, the port
-// to listen on, the host's Fornax4j server and its key (or null), and a private data folder. stdin then stays open as the
-// lease: when it closes, the host has gone, and so does Studio.
+// to listen on, the host's Fornax4j server and its key (or null), a private data folder, and optionally the host's own Java.
+// stdin then stays open as the lease: when it closes, the host has gone, and so does Studio.
 //
 // It starts Studio's Java backend (fornax-studio-server) as its child, placed on the host's Fornax4j server with
-// FORNAX_LOCAL=off, so hosted Studio never loads a model in a JVM of its own. Then it serves Next's handler on
+// FORNAX_LOCAL=off, so hosted Studio never loads a model in a JVM of its own: it needs neither server/native nor
+// server/fornax-cli, which package.json's deskHost.unhosted lets the host leave out. It runs on the launch's `java` when
+// there is one, else on Studio's server/jre, which the host may leave out only when it gives a Java that meets
+// deskHost.hostJava (its feature version and modules). Then it serves Next's handler on
 // 127.0.0.1 behind hosted-server.cjs's gate. Nothing secret is logged, put on a command line or given to the page: the
 // launch's secret stays in this process, and the Fornax key goes only to the child, by its environment.
 'use strict';
@@ -48,6 +51,8 @@ function backendEnv(launch, base = process.env) {
     FORNAX_STUDIO_HOME: launch.dataDir,
     FORNAX_LOCAL: 'off',
     ...(launch.fornax ? { FORNAX_SERVER: launch.fornax.origin, FORNAX_API_KEY: launch.fornax.key, FORNAX_STUDIO_PLACEMENT: 'provided' } : {}),
+    // The host's Java, when it gives one: server-start.cjs runs it in place of Studio's server/jre.
+    ...(launch.java ? { FORNAX_STUDIO_JAVA: launch.java } : {}),
     // For a development build only, where the jar isn't beside the app.
     ...(base.FORNAX_STUDIO_JAR ? { FORNAX_STUDIO_JAR: base.FORNAX_STUDIO_JAR } : {}),
   };

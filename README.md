@@ -177,6 +177,34 @@ makes a secret each launch and passes it, in the environment, to both servers as
 server adds it to every request it passes on, and the backend refuses a request without it. `npm run electron:dev` makes
 no secret, so it works with a backend and dev server started on their own.
 
+### Hosted in a Desk host
+
+A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin
+then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
+server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
+gate. The launch line:
+
+| Field | |
+|---|---|
+| `schema` | `1` |
+| `deskSession` | `{ secret, workspace: "fornax-studio", origin }`: this launch's secret, and the origin Studio listens on |
+| `listen` | `{ host: "127.0.0.1", port }` |
+| `fornax` | `{ origin, key }`, the host's Fornax4j server and its key, or `null` |
+| `dataDir` | an absolute path: Studio's own folder (`FORNAX_STUDIO_HOME`) |
+| `java` | optional: the absolute path of the host's `java` executable (`<java home>/bin/java`, not the Java home), a Java of at least `deskHost.hostJava.feature` and with its `modules`, with no control characters or line breaks in it. The backend runs on it, as `FORNAX_STUDIO_JAVA`. Absent or `null`, it runs on Studio's `server/jre` |
+
+`deskHost` in `package.json` tells the host what it may leave out of what it packs:
+
+| Field | |
+|---|---|
+| `protocol` | `1` |
+| `unhosted` | `server/native` and `server/fornax-cli`: hosted Studio never uses them |
+| `hostJava.feature` | `25`: the Java feature version the backend needs |
+| `hostJava.modules` | the modules `server/jre` is linked with, sorted. `scripts/build-jre.sh` fails when jdeps' list for the jars (the server's and the fornax command's) differs, printing both: update this one to match |
+| `hostJava.jre` | `server/jre`, where `scripts/build-jre.sh` writes the runtime. The host leaves it out only when it gives `java`, a Java that meets `feature` and `modules` |
+
+Each path is a plain relative path inside the resources folder: no leading `/`, no backslashes, no `.`, `..` or empty segments, and none starts with `app`.
+
 ## Running it
 
 Needs Node 22+, Java 25, and Fornax's native libraries (`native/build.sh` in the Fornax checkout).
@@ -212,13 +240,13 @@ Settings, from the environment:
 | `FORNAX_HOME`, `FORNAX_NATIVE`, `FORNAX_BACKEND` | for `npm run server:build`: the Fornax checkout, and which native libraries to ship |
 | `FORNAX_VERSION` | for `npm run server:build`: the version to build Fornax as (default its own, a `-SNAPSHOT`) |
 | `FORNAX_CLI_HOME` | for `npm run server:build`: the Fornax checkout to build the fornax command from (default `FORNAX_HOME`) |
-| `FORNAX_STUDIO_JAR`, `FORNAX_LIBRARY_PATH`, `FORNAX_STUDIO_JAVA` | to run another backend jar, libraries or Java |
+| `FORNAX_STUDIO_JAR`, `FORNAX_LIBRARY_PATH`, `FORNAX_STUDIO_JAVA` | to run another backend jar, libraries or Java (`FORNAX_STUDIO_JAVA` before `server/jre`; hosted, the launch's `java` sets it) |
 | `PORT`, `FORNAX_STUDIO_PORT` | the page's and the backend's ports (5190, 5191) |
 | `FORNAX_STUDIO_SECRET` | set by the app each launch; when set, the backend answers only requests that carry it, and the studio's server adds it |
 
 `npm run package:linux` packs the app with electron-builder, with the backend jar, the native libraries and, after
 `npm run server:jre`, a Java runtime as resources (in `server/`). `server:jre` jlinks one from the JDK at `JAVA_HOME`
-with only the modules the jar and the fornax command use (about 60 MB); the app and the fornax command it installs run it, `server/jre/bin/java`, and without it
+with only the modules the jar and the fornax command use, `deskHost.hostJava.modules` in `package.json` (about 60 MB; it fails when jdeps' list differs); the app and the fornax command it installs run it, `server/jre/bin/java`, and without it
 `$JAVA_HOME/bin/java`, or `java` on the `PATH`.
 
 ## Releases
@@ -246,7 +274,7 @@ its private half in this repository's `KILN_DEPLOY_KEY` secret.
 ## Tests
 
 ```sh
-npm test                                   # the page's helpers, the proxy, how the app starts the backend, the fornax command's launcher, the packaging scripts, file names
+npm test                                   # the page's helpers, the proxy, how the app starts the backend, hosted Studio, the fornax command's launcher, the packaging scripts and the hosting marker, file names
 ./gradlew :fornax-studio-server:test         # in the Fornax checkout: every route, over HTTP, with the engines stubbed
 ```
 

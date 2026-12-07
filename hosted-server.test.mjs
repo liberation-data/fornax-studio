@@ -62,6 +62,20 @@ describe('the launch message', () => {
     }
   })
 
+  it('names the host’s Java, if it gives one', () => {
+    expect(parseLaunch(JSON.stringify(launch()))).not.toHaveProperty('java')
+    expect(parseLaunch(JSON.stringify(launch({ java: null })))).not.toHaveProperty('java')
+    expect(parseLaunch(JSON.stringify(launch({ java: '/opt/jdk-25/bin/java' }))).java).toBe('/opt/jdk-25/bin/java')
+  })
+
+  it('refuses a java that isn’t an absolute path, saying what it must be', () => {
+    const { feature } = JSON.parse(fs.readFileSync('package.json', 'utf8')).deskHost.hostJava
+    for (const java of ['bin/java', 'java', '', 25, true, {}, ['/opt/jdk/bin/java'], '/opt/jdk\u0000/bin/java', '/opt/jdk\n/bin/java', '/opt/jdk\u007f/bin/java', '/opt/jdk\u0085/bin/java', '/opt/jdk\u2028/bin/java', '/opt/jdk\u2029/bin/java']) {
+      expect(() => parseLaunch(JSON.stringify(launch({ java }))), JSON.stringify(java))
+        .toThrow(new LaunchError(`java must be an absolute path to a Java of at least ${feature}.`))
+    }
+  })
+
   it('is read as one line, leaving the stream open, and no longer than the limit', async () => {
     const stream = new PassThrough()
     const line = readLine(stream)
@@ -90,9 +104,30 @@ describe('the backend’s environment', () => {
     const off = backendEnv(parseLaunch(JSON.stringify(launch({ fornax: null }))), { PATH: '/bin' })
     expect(off).toEqual({ PATH: '/bin', HOME: '/data/fornax-studio', FORNAX_STUDIO_HOME: '/data/fornax-studio', FORNAX_LOCAL: 'off' })
   })
+
+  it('runs it on the host’s Java when the launch names one, and never on one from the host’s environment', () => {
+    const base = { PATH: '/bin', FORNAX_STUDIO_JAVA: '/elsewhere/java', JAVA_HOME: '/elsewhere' }
+    expect(backendEnv(parseLaunch(JSON.stringify(launch({ java: '/opt/jdk-25/bin/java' }))), base).FORNAX_STUDIO_JAVA).toBe('/opt/jdk-25/bin/java')
+    const own = backendEnv(parseLaunch(JSON.stringify(launch())), base)
+    expect(own).not.toHaveProperty('FORNAX_STUDIO_JAVA')
+    expect(own).not.toHaveProperty('JAVA_HOME')
+  })
 })
 
 describe('the lease', () => {
+  /**
+   * desk-server.cjs copied into dir, with a stand-in Next build whose prepare() never ends, so it stays up waiting with its
+   * backend running, whether or not this checkout has been built: without a build it would fail just after starting the
+   * backend, and could kill it before the backend had done anything.
+   */
+  const waitingDeskServer = dir => {
+    for (const file of ['desk-server.cjs', 'hosted-server.cjs', 'server-start.cjs']) fs.copyFileSync(file, path.join(dir, file))
+    fs.mkdirSync(path.join(dir, '.next'))
+    fs.writeFileSync(path.join(dir, '.next', 'required-server-files.json'), '{"config":{}}')
+    fs.mkdirSync(path.join(dir, 'node_modules', 'next'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'node_modules', 'next', 'index.js'), 'module.exports = () => ({ prepare: () => new Promise(() => {}) })\n')
+    return path.join(dir, 'desk-server.cjs')
+  }
   const alive = pid => {
     try {
       process.kill(pid, 0)
@@ -106,7 +141,7 @@ describe('the lease', () => {
     // A backend (a stand-in for java on the PATH) that starts and never answers, so desk-server is still waiting for it.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
     fs.writeFileSync(path.join(dir, 'java'), '#!/bin/sh\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
-    const child = spawn(process.execPath, ['desk-server.cjs'], {
+    const child = spawn(process.execPath, [waitingDeskServer(dir)], {
       env: { PATH: `${dir}${path.delimiter}${process.env.PATH}`, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
       stdio: ['pipe', 'ignore', 'ignore'],
     })
@@ -127,6 +162,30 @@ describe('the lease', () => {
     } finally {
       child.kill('SIGKILL')
       if (alive(pid)) process.kill(pid, 'SIGKILL')
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }, 10_000)
+
+  it('starts the backend on the launch’s java, which isn’t on the PATH', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
+    const java = path.join(dir, 'host-jdk', 'bin', 'java')
+    fs.mkdirSync(path.dirname(java), { recursive: true })
+    fs.writeFileSync(java, '#!/bin/sh\necho "$0" > "$FORNAX_STUDIO_HOME/backend.java"\necho $$ > "$FORNAX_STUDIO_HOME/backend.pid"\nexec sleep 600\n', { mode: 0o755 })
+    const child = spawn(process.execPath, [waitingDeskServer(dir)], {
+      env: { PATH: process.env.PATH, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    const port = 40000 + Math.floor(Math.random() * 20000)
+    child.stdin.write(`${JSON.stringify(launch({
+      deskSession: { secret: SECRET, workspace: 'fornax-studio', origin: `http://127.0.0.1:${port}` }, listen: { host: '127.0.0.1', port }, fornax: null, dataDir: dir, java,
+    }))}\n`)
+    const pidFile = path.join(dir, 'backend.pid')
+    for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise(resolve => setTimeout(resolve, 50))
+    try {
+      expect(fs.readFileSync(path.join(dir, 'backend.java'), 'utf8').trim()).toBe(java)
+    } finally {
+      child.kill('SIGKILL')
+      if (fs.existsSync(pidFile) && alive(Number(fs.readFileSync(pidFile, 'utf8')))) process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGKILL')
       fs.rmSync(dir, { recursive: true, force: true })
     }
   }, 10_000)
