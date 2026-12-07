@@ -1,6 +1,10 @@
 /** What the studio's page asks of Fornax's backend, through the studio's own server (/api/* is passed on as it is). */
 
-export type Kind = 'chat' | 'image' | 'song' | 'video' | 'vision' | 'transcription'
+/** A model's kind. An `embedding` model is only ever a server's: listed to load, unload and pin there for its other clients. */
+export type Kind = 'chat' | 'image' | 'song' | 'video' | 'vision' | 'transcription' | 'embedding'
+
+/** The kinds a window picks a model of and runs: every kind but `embedding`, which no window here uses. */
+export type PickedKind = Exclude<Kind, 'embedding'>
 
 export interface Part {
   role: string

@@ -18,7 +18,7 @@ import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resul
 import { licenseName } from './parts'
 import { useStudio } from './state'
 
-const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription' } as const
+const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding' } as const
 
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
