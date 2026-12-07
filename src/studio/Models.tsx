@@ -63,6 +63,11 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
   const searching = searchWords(query).length > 0
   const cached = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
   const cachedCount = status ? cached.length : null
+  // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path).
+  const inCache = useMemo(() => {
+    const ids = new Set(status?.models.map(m => m.id))
+    return (repo: string, path: string) => ids.has(`chat:${repo}/${path}`)
+  }, [status])
   const nothing = searching && offeredCount === 0 && cachedCount === 0
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
@@ -144,7 +149,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
           {nothing && <NoMatches query={query} onClear={clear} />}
         </div>
         {mode && ('on' in mode
-          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} />
+          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} inCache={inCache} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title="In the cache">
           <Table

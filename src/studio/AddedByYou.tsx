@@ -1,0 +1,97 @@
+'use client'
+
+import { Button, Led, Section, Table } from '@liberation-data/desk/react'
+import type { Column } from '@liberation-data/desk/react'
+import { useMemo } from 'react'
+import type { AddedModel } from './addedModels'
+import type { PullFailure, PullProgress } from './api'
+import { progressWords } from './downloads'
+
+/** A model added by reference, in words and a light: downloading, failed, downloaded, or not (yet, or any more). */
+export function addedState(m: AddedModel, p: PullProgress | undefined, failure: PullFailure | undefined, downloaded: boolean):
+  { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
+  if (p) return { color: 'amber', words: p.fraction >= 0 ? `Downloading ${Math.round(p.fraction * 100)}%` : 'Downloading' }
+  if (failure) return { color: 'red', words: 'Failed' }
+  if (downloaded) return { color: 'green', words: m.server ? 'On the server' : 'In the cache' }
+  return { color: 'off', words: m.server ? 'Added' : 'Not in the cache' }
+}
+
+/**
+ * "Added by you": the models added by reference, each with the licence its card stated when it was accepted and a link to
+ * its card; while one downloads, its progress and Cancel; else Get (which asks the Hub and the licence's tick again) and
+ * Remove, which forgets it here and leaves its files where they are.
+ */
+export function AddedByYou({ models, progress, failures, downloaded, onGet, onCancel, onRemove }: {
+  models: readonly AddedModel[]
+  progress: Readonly<Record<string, PullProgress>>
+  failures: Readonly<Record<string, PullFailure>>
+  downloaded: (m: AddedModel) => boolean
+  onGet: (m: AddedModel) => void
+  onCancel: (m: AddedModel) => void
+  onRemove: (m: AddedModel) => void
+}) {
+  const columns = useMemo<Column<AddedModel>[]>(() => [
+    {
+      key: 'state', header: 'State', width: '9.5rem',
+      render: m => {
+        const s = addedState(m, progress[m.ref], failures[m.ref], downloaded(m))
+        return <span className="studio-state"><Led color={s.color} />{s.words}</span>
+      },
+    },
+    {
+      key: 'ref', header: 'Model', width: '45%',
+      render: m => {
+        const p = progress[m.ref]
+        const failure = failures[m.ref]
+        return (
+          <div className="studio-model-name">
+            <span><code>{m.ref}</code></span>
+            {p ? (
+              <>
+                <div className="studio-meter-track" role="progressbar" aria-label={`Downloading ${m.ref}`}
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.fraction >= 0 ? Math.round(p.fraction * 100) : undefined}>
+                  <div className="studio-meter-fill" style={{ width: `${Math.max(0, p.fraction) * 100}%` }} />
+                </div>
+                <span className="desk-text-caption desk-text-muted">{progressWords(p)}</span>
+              </>
+            ) : failure ? (
+              <span className="desk-text-caption studio-failure">{failure.message}</span>
+            ) : (
+              <span className="desk-text-caption desk-text-muted">{m.files.join(', ')}</span>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      key: 'license', header: 'Licence', width: '25%',
+      render: m => (
+        <div className="studio-model-name">
+          <span>{m.license ?? 'Not stated'}</span>
+          <span className="desk-text-caption">
+            <a href={m.cardUrl} target="_blank" rel="noreferrer">Card<span className="studio-sr"> of {m.ref}</span></a>
+            {m.licenseLink && <> · <a href={m.licenseLink} target="_blank" rel="noreferrer">Licence<span className="studio-sr"> of {m.ref}</span></a></>}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'action', header: <span className="studio-sr">Actions</span>, width: '10rem', align: 'end',
+      render: m => progress[m.ref]
+        ? <Button size="small" onClick={() => onCancel(m)} aria-label={`Cancel downloading ${m.ref}`}>Cancel</Button>
+        : (
+          <span className="studio-added-actions">
+            {!downloaded(m) && <Button size="small" onClick={() => onGet(m)} aria-label={`Get ${m.ref}`}>Get</Button>}
+            <Button size="small" intent="quiet" onClick={() => onRemove(m)} aria-label={`Remove ${m.ref} from this list`}>Remove</Button>
+          </span>
+        ),
+    },
+  ], [progress, failures, downloaded, onGet, onCancel, onRemove])
+
+  return (
+    <Section title="Added by you">
+      <Table label="Models added by you" rows={[...models]} columns={columns} rowId={m => m.ref} empty="" />
+      <p className="desk-text-caption desk-text-muted">Remove forgets a model here: its files stay where they are.</p>
+    </Section>
+  )
+}

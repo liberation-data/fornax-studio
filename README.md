@@ -30,7 +30,14 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
   download route, never to this computer: the list says what the server has, the progress and Cancel are the server's,
   the server checks its own free disk and uses its own Hugging Face token, and a refusal (no room, a name it hasn't, a
   model it can't run) names the server. A server that doesn't download on request (`--no-download-route`) turns Get
-  models off, and the window says who manages the models.
+  models off, and the window says who manages the models. **Add a model…** gets a GGUF model the catalogue doesn't
+  name: paste a Hugging Face reference (`org/name:Q4_K_M`, `org/name@<commit>:Q4_K_M`) or the model's huggingface.co
+  page, and nothing else. Before anything downloads, the sheet shows the files and their size, the licence as the
+  model's card states it (or "not stated") and a link to the card, and Download stays off until you tick "I accept
+  this model's licence", which is never ticked for you. A gated repo, a repo with no GGUF, an architecture llama.cpp
+  doesn't run, or too little disk is refused in words. The model then downloads like a catalogue one (to the server,
+  with one) and shows in the list as any GGUF chat model does. **Added by you** lists what you added, with each
+  licence and card; Remove forgets one there and leaves its files.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   **Thinking** shows the model's reasoning (off asks it to answer without, where its chat template can). **Tools**
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
