@@ -15,6 +15,30 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 
 ![Fornax4j Studio's Chat window: Qwen3 0.6B answering, at 190 tokens a second](docs/screenshots/chat-light.png)
 
+## Install on Linux
+
+Studio doesn't update itself yet. Until it does, the same command installs it and upgrades an older install to the latest
+release, and your settings (`~/.config/Fornax Studio`) carry over. `dnf` or `apt` also installs what it needs (the Vulkan loader, a
+Vulkan driver and OpenMP).
+
+Fedora, RHEL:
+
+```sh
+sudo dnf install https://github.com/liberation-data/fornax-studio/releases/latest/download/fornax-studio-linux-x86_64.rpm
+```
+
+dnf warns that it skips the OpenPGP check for a package given on the command line: the `.rpm` comes from this
+repository's releases rather than a signed package repository.
+
+Debian, Ubuntu:
+
+```sh
+curl -LO https://github.com/liberation-data/fornax-studio/releases/latest/download/fornax-studio-linux-amd64.deb
+sudo apt install ./fornax-studio-linux-amd64.deb
+```
+
+Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https://github.com/liberation-data/fornax-studio/releases/latest) page.
+
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
