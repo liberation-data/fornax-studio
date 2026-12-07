@@ -3,7 +3,7 @@
 import { Led, PopUpButton } from '@liberation-data/desk/react'
 import { useId } from 'react'
 import type { TextareaHTMLAttributes } from 'react'
-import type { Kind, Model } from './api'
+import type { Model, PickedKind } from './api'
 import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
 import { pickerEmpty, sizeWords, unavailableWords } from './modelList'
@@ -16,7 +16,7 @@ import { transcriptionTraits } from './transcription'
  * the button, and beside it its state in words: loaded, loading, or that it loads when the window next asks it for
  * something.
  */
-export function ModelPicker({ kind, disabled }: { kind: Kind; disabled?: boolean }) {
+export function ModelPicker({ kind, disabled }: { kind: PickedKind; disabled?: boolean }) {
   const { status, chosen, choose, pending } = useStudio()
   const models = pickerOrder((status?.models ?? []).filter(m => m.kind === kind), pending)
   const current = chosen(kind)
@@ -70,12 +70,12 @@ export function pickerOrder<M extends Pick<Model, 'id' | 'loaded' | 'loading'>>(
 export const loadEstimate = (loadSeconds: number | null): string | null => (loadSeconds == null ? null : `about ${timeLeft(loadSeconds)}`)
 
 /** What the window asks a model for, to say when it loads: "it loads with your next message". */
-const ASKED_FOR: Record<Kind, string> = {
+const ASKED_FOR: Record<PickedKind, string> = {
   chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript',
 }
 
 /** The chosen model's state, said beside the picker: "Loaded", "Loading… (about 8 s)", or when it will load. */
-export function chosenWords(m: Pick<Model, 'loaded' | 'loading' | 'loadSeconds'>, kind: Kind, pending = false): string {
+export function chosenWords(m: Pick<Model, 'loaded' | 'loading' | 'loadSeconds'>, kind: PickedKind, pending = false): string {
   const estimate = loadEstimate(m.loadSeconds)
   switch (modelState(m, pending)) {
     case 'loaded': return 'Loaded'
@@ -88,7 +88,7 @@ export function chosenWords(m: Pick<Model, 'loaded' | 'loading' | 'loadSeconds'>
  * The chosen model's state in words, read out as it changes. Its light is the option's icon, which the picker draws on
  * its button, just before these words.
  */
-function ChosenState({ model, pending, kind }: { model: Model; pending: boolean; kind: Kind }) {
+function ChosenState({ model, pending, kind }: { model: Model; pending: boolean; kind: PickedKind }) {
   return <span className="studio-picker-state desk-text-small" role="status">{chosenWords(model, kind, pending)}</span>
 }
 
@@ -145,7 +145,7 @@ export function Figures({ items }: { items: readonly (readonly [string, string])
 }
 
 /** Said in front of a window whose kind of work the backend answers with a stub: what is shown is not a model's. */
-export function StubNotice({ kind }: { kind: Kind }) {
+export function StubNotice({ kind }: { kind: PickedKind }) {
   const { status } = useStudio()
   if (!status?.stubs.includes(kind)) return null
   return (

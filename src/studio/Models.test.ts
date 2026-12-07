@@ -12,11 +12,16 @@ const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, u
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
 /** The props the search field was last drawn with, to type into it and press keys. */
 const { field } = vi.hoisted(() => ({ field: { current: {} as { onChange?: (e: unknown) => void; onKeyDown?: (e: unknown) => void; ref?: { current: unknown } } } }))
+/** The columns the models' table was last drawn with, to draw a row's cells and press its buttons. */
+const { table } = vi.hoisted(() => ({ table: { columns: [] as { key: string; render?: (row: never) => unknown }[] } }))
 vi.mock('@liberation-data/desk/react', async original => {
   const desk = await original<typeof import('@liberation-data/desk/react')>()
   return { ...desk, TextField: (props: Parameters<typeof desk.TextField>[0]) => {
     field.current = props as typeof field.current
     return createElement(desk.TextField, props)
+  }, Table: (props: Parameters<typeof desk.Table>[0]) => {
+    table.columns = props.columns as unknown as typeof table.columns
+    return createElement(desk.Table, props)
   } }
 })
 
@@ -128,6 +133,46 @@ describe('Load, Unload and Pin', () => {
       expect(buttons(html)).toEqual(['Load', 'Pin', 'Unload', 'Pin', 'Unload', 'Unpin'])
       expect(rows(html, `Models on ${SERVER}`)[2]).toContain('<span class="studio-badge">pinned</span>')
     }
+  })
+
+  it('lists a server\'s embedding model as one, and loads, unloads, pins and unpins it there by its id', () => {
+    const embedder = model('embedding:qwen3-embedding-0.6b', 'qwen3-embedding-0.6b', { kind: 'embedding', parts: [], defaults: {} })
+    const load = vi.fn(), unload = vi.fn(), pin = vi.fn()
+    const press = (m: Model) => {
+      studio.current = { ...studio.current, load, unload, pin }
+      renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted: true, actions: THERE, getModels: null }))
+      const cell = table.columns.find(c => c.key === 'action')?.render?.(m as never)
+      // each Button in the cell, by its words
+      const found: ReactElement<{ onClick: () => void; children: ReactNode }>[] = []
+      const walk = (node: unknown) => {
+        if (!isValidElement<{ children?: ReactNode }>(node)) return
+        if (node.type === Button) found.push(node as ReactElement<{ onClick: () => void; children: ReactNode }>)
+        ;[node.props.children].flat().forEach(walk)
+      }
+      walk(cell)
+      for (const b of found) b.props.onClick()
+      return found.map(b => b.props.children)
+    }
+    given({ ...status(embedder), cacheRoot: null, server: SERVER } as unknown as Status)
+    const html = drawn(THERE, true)
+    const [row] = rows(html, `Models on ${SERVER}`)
+    expect(row).toContain('qwen3-embedding-0.6b')
+    expect(row).toContain('Embedding')
+    expect(buttons(html)).toEqual(['Load', 'Pin'])
+
+    expect(press(embedder)).toEqual(['Load', 'Pin'])
+    expect(load).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b')
+    expect(pin).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b', true)
+    expect(press({ ...embedder, loaded: true, pinned: true })).toEqual(['Unload', 'Unpin'])
+    expect(unload).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b')
+    expect(pin).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b', false)
+  })
+
+  it('finds a server\'s embedding model by its kind', () => {
+    given({ ...status(model('chat:a', 'a'), model('embedding:e', 'e', { kind: 'embedding' })), cacheRoot: null, server: SERVER } as unknown as Status)
+    const shown = rows(renderToStaticMarkup(createElement(ModelLists, { query: 'embedding', onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toContain('Embedding')
   })
 
   it('holds back Load and Pin, saying why, for a model still downloading or whose download failed; never Unload or Unpin', () => {

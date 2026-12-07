@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Kind, Model, Status } from './api'
+import type { Model, PickedKind, Status } from './api'
 import { ModelPicker, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder } from './parts'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
@@ -58,8 +58,8 @@ describe('chosenWords', () => {
   })
 
   it('names what each window asks for', () => {
-    const asked: Record<Kind, string> = { chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript' }
-    for (const [kind, words] of Object.entries(asked)) expect(chosenWords(model('a'), kind as Kind)).toBe(`Not loaded: it loads with your next ${words}`)
+    const asked: Record<PickedKind, string> = { chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript' }
+    for (const [kind, words] of Object.entries(asked)) expect(chosenWords(model('a'), kind as PickedKind)).toBe(`Not loaded: it loads with your next ${words}`)
   })
 })
 
@@ -67,7 +67,7 @@ describe('ModelPicker', () => {
   const given = (models: Model[], chosen: Model | null, pending: string[] = []) => {
     studio.current = { status: { models } as unknown as Status, chosen: () => chosen, choose: () => {}, pending: new Set(pending) }
   }
-  const draw = (kind: Kind = 'chat') => renderToStaticMarkup(createElement(ModelPicker, { kind }))
+  const draw = (kind: PickedKind = 'chat') => renderToStaticMarkup(createElement(ModelPicker, { kind }))
   const state = (html: string) => /<span class="studio-picker-state[^"]*" role="status">(.*?)<\/span>$/.exec(html.replace(/<\/div>$/, ''))?.[1]
 
   beforeEach(() => given([], null))

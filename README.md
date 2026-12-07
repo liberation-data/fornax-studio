@@ -45,7 +45,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here.
   With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
   (its `GET /v1/models`), not this computer's cache: each the server serves for chat, and for vision too where it sees,
-  with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
+  and each it serves for embeddings, which Studio runs nothing with but loads there for the server's other clients (a
+  Desk host's apps), with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
   and Inspect pick from those, so a model downloaded to the server is picked and chatted with there without being on
   this computer; one still downloading, or whose download failed, is listed but can't be picked. Load, Unload, Pin and
   Unpin act on the server, hosted too: a load is strict (the server unloads nothing to make room, and says what holds
