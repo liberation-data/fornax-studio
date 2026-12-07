@@ -25,14 +25,14 @@ export function addedState(m: AddedModel, p: PullProgress | undefined, failure: 
   return { color: 'off', words: m.server ? 'Added' : 'Not in the cache' }
 }
 
+/** Nothing being pulled: one set, so the columns aren't drawn anew each time for want of one. */
+const NONE_PULLING: ReadonlySet<string> = new Set()
+
 /**
  * "Added by you": the models added by reference, each with the licence its card stated when it was accepted and a link to
  * its card; while one downloads, its progress and Cancel; else Get (which asks the Hub and the licence's tick again) and
  * Remove, which forgets it here and leaves its files where they are.
  */
-/** Nothing being pulled: one set, so the columns aren't drawn anew each time for want of one. */
-const NONE_PULLING: ReadonlySet<string> = new Set()
-
 export function AddedByYou({ models, progress, failures, downloaded, pulling = NONE_PULLING, onGet, onCancel, onRemove }: {
   models: readonly AddedModel[]
   progress: Readonly<Record<string, PullProgress>>
