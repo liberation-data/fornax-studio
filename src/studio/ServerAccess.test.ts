@@ -6,7 +6,7 @@ import { AddedByYou } from './AddedByYou'
 import type { AddedModel } from './addedModels'
 import { pinned } from './AddModel'
 import type { ModelLookup } from './api'
-import { adminCommand, CommandToCopy, copyCommand, saidAgain, SERVER_ACCESS, serverAccessWords } from './ServerAccess'
+import { adminCommand, CommandToCopy, copyCommand, saidAgain, SERVER_ACCESS, serverAccessWords, ServerCantDownload } from './ServerAccess'
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const lookup = (id: string): Pick<ModelLookup, 'id' | 'repo' | 'commit'> => ({ id, repo: 'acme/Locked-GGUF', commit: COMMIT })
@@ -82,5 +82,13 @@ describe('an added model the server can\'t download', () => {
     expect(html).toContain('aria-label="Copy command for acme/Locked-GGUF"')
     expect(html).toContain('<span class="desk-text-muted" role="status">')   // what copying did is shown as well as said: a failed copy isn't silent to the eye
     expect(html).not.toContain('HF_TOKEN')
+  })
+
+  it('gives a catalogue row the alias the server was asked to pull, unpinned, and an empty live region before a copy', () => {
+    const html = renderToStaticMarkup(createElement(ServerCantDownload, { model: 'Qwen3 4B', reference: 'qwen3-4b' }))
+    expect(html).toContain('This server can&#x27;t download Qwen3 4B:')
+    expect(html).toContain('<code>fornax pull qwen3-4b</code>')
+    expect(html).toContain('aria-label="Copy command for Qwen3 4B"')
+    expect(html).toContain('role="status"></span>')
   })
 })

@@ -46,8 +46,9 @@ export function CommandToCopy({ command, model, onCopied }: { command: string; m
 }
 
 /**
- * A download the server's Hugging Face access can't get: what to do (ask the admin), the command that does it, pinned
- * to the revision that was shown, and what is missing. What copying did is shown, in a live region so it is said too.
+ * A download the server's Hugging Face access can't get: what to do (ask the admin), the command that does it for
+ * `reference` as the server was asked for it (an added model's pinned reference, or a catalogue row's alias), and what
+ * is missing. What copying did is shown, in a live region so it is said too.
  */
 export function ServerCantDownload({ model, reference }: { model: string; reference: string }) {
   const [said, setSaid] = useState('')
