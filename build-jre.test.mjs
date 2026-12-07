@@ -16,7 +16,9 @@ const run = (found, env = {}) => {
     cpSync('scripts/build-jre.sh', path.join(studio, 'scripts/build-jre.sh'))
     cpSync('package.json', path.join(studio, 'package.json'))
     writeFileSync(path.join(studio, 'server/fornax-studio-server.jar'), '')
-    writeFileSync(path.join(jdk, 'bin/jdeps'), '#!/bin/sh\necho "$FOUND"\n', { mode: 0o755 })
+    mkdirSync(path.join(studio, 'server/fornax-cli/lib'), { recursive: true })
+    writeFileSync(path.join(studio, 'server/fornax-cli/lib/fornax-cli.jar'), '')
+    writeFileSync(path.join(jdk, 'bin/jdeps'), `#!/bin/sh\necho "$@" > '${tmp}/scanned'\necho "$FOUND"\n`, { mode: 0o755 })
     writeFileSync(path.join(jdk, 'bin/jlink'), `#!/bin/sh
 echo "$@" > '${tmp}/asked'
 while [ "$1" != --output ]; do shift; done
@@ -25,7 +27,9 @@ mkdir -p "$2/bin"; printf '#!/bin/sh\\necho java 25\\n' > "$2/bin/java"; chmod +
     const r = spawnSync('bash', [path.join(studio, 'scripts/build-jre.sh')], { encoding: 'utf8', env: { PATH: process.env.PATH, JAVA_HOME: jdk, FOUND: found, ...env } })
     let asked = null
     try { asked = readFileSync(path.join(tmp, 'asked'), 'utf8').trim() } catch { /* jlink never ran */ }
-    return { ok: r.status === 0, out: r.stdout + r.stderr, asked }
+    let scanned = null
+    try { scanned = readFileSync(path.join(tmp, 'scanned'), 'utf8').trim().replaceAll(`${studio}/`, '') } catch { /* jdeps never ran */ }
+    return { ok: r.status === 0, out: r.stdout + r.stderr, asked, scanned }
   } finally { rmSync(tmp, { recursive: true, force: true }) }
 }
 
@@ -35,6 +39,8 @@ describe('scripts/build-jre.sh', () => {
       const r = run(found)
       expect(r.ok, r.out).toBe(true)
       expect(r.asked).toMatch(new RegExp(`^--add-modules ${modules.join(',').replaceAll('.', '\\.')} `))
+      // the server's jar and the fornax command's, as server/jre runs both
+      expect(r.scanned).toMatch(/ server\/fornax-studio-server\.jar server\/fornax-cli\/lib\/fornax-cli\.jar$/)
     }
   })
   it('fails, links nothing, and prints both lists when jdeps finds others', () => {
