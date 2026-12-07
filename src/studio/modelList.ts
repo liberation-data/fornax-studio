@@ -1,4 +1,4 @@
-import type { Model, Status } from './api'
+import type { Model, PullFailure, Status } from './api'
 import { progressWords } from './downloads'
 import { bytes, partsWords } from './format'
 
@@ -61,4 +61,20 @@ export function listedOn(status: Pick<Status, 'server' | 'cacheRoot'> | null): s
 export function pickerEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null): string {
   const on = listedOn(status)
   return status ? (on ? `No models on ${on}` : 'No models in the cache') : 'Reading the models…'
+}
+
+/**
+ * Why the server says a reference's last download failed, or null: what Added by you shows for one whose download
+ * failed there through another client or an earlier visit. By the reference, case aside, ranked as the server's own
+ * rows are: none when a copy is ready or downloading, as the failure was of a download before it.
+ */
+export function listedFailure(status: Pick<Status, 'models'> | null): (ref: string) => PullFailure | null {
+  return ref => {
+    const id = `chat:${ref}`.toLowerCase()
+    const copies = (status?.models ?? []).filter(m => m.id.toLowerCase() === id)
+    if (copies.some(m => m.available || m.download?.state === 'downloading')) return null
+    const failed = copies.map(m => m.download).find(d => d?.state === 'failed')
+    if (failed?.state !== 'failed') return null
+    return failed.failure ?? { id: ref, reason: 'SERVER', message: failed.message ?? `${ref}'s download failed` }
+  }
 }

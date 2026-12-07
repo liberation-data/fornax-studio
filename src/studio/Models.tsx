@@ -9,7 +9,7 @@ import { seconds } from './format'
 import { GetModels } from './GetModels'
 import { isHosted } from './hosted'
 import { getModelsIn, localDownloads } from './modelDownloads'
-import { listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
+import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
 import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import { licenseName } from './parts'
@@ -64,6 +64,7 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
   const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
   const inCache = useMemo(() => (repo: string, path: string) => ids.has(`chat:${repo}/${path}`), [ids])
   const onServer = useMemo(() => readyOnServer(status), [status])
+  const failedOnServer = useMemo(() => listedFailure(status), [status])
   const nothing = searching && offeredCount === 0 && cachedCount === 0
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
@@ -143,7 +144,8 @@ export function ModelLists({ query, onQuery, readOnly = false, rowDisabled = noR
           {nothing && <NoMatches query={query} onClear={clear} />}
         </div>
         {mode && ('on' in mode
-          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} inCache={inCache} onServer={onServer} />
+          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} inCache={inCache} onServer={onServer}
+            failedOnServer={failedOnServer} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title={server ? `On ${server}` : 'In the cache'}>
           <Table

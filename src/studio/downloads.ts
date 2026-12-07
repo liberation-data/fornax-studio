@@ -100,3 +100,13 @@ export function setStateShown(set: CatalogueSet, progress: PullProgress | null, 
   if (!progress && setFailure(set, own, pulling)) return { color: 'red' as const, words: 'Failed' }
   return setState(pulling && set.state !== 'PRESENT' ? { ...set, downloading: true } : set, progress)
 }
+
+/**
+ * Why an added reference's download failed, or null, as {@link setFailure} says it for a set: none once it is
+ * downloaded or while this page pulls it (but this pull's own); else this page's own pull's failure, else the server's.
+ */
+export function addedFailure(own: PullFailure | undefined, listed: PullFailure | null, pulling: boolean,
+  downloaded: boolean): PullFailure | null {
+  if (downloaded) return null
+  return own ?? (pulling ? null : listed)
+}

@@ -15,10 +15,12 @@ import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
 export const unpinned = (ref: string): string => ref.replace(/@[^:]*/, '')
 
 /** A model added by reference, in words and a light: downloading, failed, downloaded, or not (yet, or any more). */
-export function addedState(m: AddedModel, p: PullProgress | undefined, failure: PullFailure | undefined, downloaded: boolean):
-  { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
+export function addedState(m: AddedModel, p: PullProgress | undefined, failure: PullFailure | undefined, downloaded: boolean,
+  pulling = false): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
   if (p) return { color: 'amber', words: p.fraction >= 0 ? `Downloading ${Math.round(p.fraction * 100)}%` : 'Downloading' }
   if (failure) return { color: 'red', words: 'Failed' }
+  // asked for by this page, before any progress has come
+  if (pulling && !downloaded) return { color: 'amber', words: 'Downloading…' }
   if (downloaded) return { color: 'green', words: m.server ? 'On the server' : 'In the cache' }
   return { color: 'off', words: m.server ? 'Added' : 'Not in the cache' }
 }
@@ -28,11 +30,13 @@ export function addedState(m: AddedModel, p: PullProgress | undefined, failure: 
  * its card; while one downloads, its progress and Cancel; else Get (which asks the Hub and the licence's tick again) and
  * Remove, which forgets it here and leaves its files where they are.
  */
-export function AddedByYou({ models, progress, failures, downloaded, onGet, onCancel, onRemove }: {
+export function AddedByYou({ models, progress, failures, downloaded, pulling = new Set(), onGet, onCancel, onRemove }: {
   models: readonly AddedModel[]
   progress: Readonly<Record<string, PullProgress>>
   failures: Readonly<Record<string, PullFailure>>
   downloaded: (m: AddedModel) => boolean
+  /** The references this window is pulling or watching, progress or not yet. */
+  pulling?: ReadonlySet<string>
   onGet: (m: AddedModel) => void
   onCancel: (m: AddedModel) => void
   onRemove: (m: AddedModel) => void
@@ -41,7 +45,7 @@ export function AddedByYou({ models, progress, failures, downloaded, onGet, onCa
     {
       key: 'state', header: 'State', width: '9.5rem',
       render: m => {
-        const s = addedState(m, progress[m.ref], failures[m.ref], downloaded(m))
+        const s = addedState(m, progress[m.ref], failures[m.ref], downloaded(m), pulling.has(m.ref))
         return <span className="studio-state"><Led color={s.color} />{s.words}</span>
       },
     },
@@ -95,7 +99,7 @@ export function AddedByYou({ models, progress, failures, downloaded, onGet, onCa
           </span>
         ),
     },
-  ], [progress, failures, downloaded, onGet, onCancel, onRemove])
+  ], [progress, failures, downloaded, pulling, onGet, onCancel, onRemove])
 
   return (
     <Section title="Added by you">

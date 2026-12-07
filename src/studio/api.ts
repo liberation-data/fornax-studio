@@ -36,7 +36,8 @@ export interface Model {
 
 export type ModelDownload =
   | { state: 'downloading'; progress: PullProgress | null }
-  | { state: 'failed'; code: string | null; message: string | null }
+  /** `failure`: the same, as a download's error event says it (its reason, the words naming the server). */
+  | { state: 'failed'; code: string | null; message: string | null; failure?: PullFailure }
 
 export interface GpuMemory {
   card: string
