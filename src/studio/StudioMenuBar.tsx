@@ -12,10 +12,11 @@ export function menuHost(): MenuHost | undefined {
 /**
  * The studio's menus: in the desktop app's menu bar, where nothing is drawn in the page, else in a bar across the page's top.
  * Help is the right-most menu in both: the desktop app puts its own last (app-menu.cjs); the page's bar gets one, after all the rest.
+ * Hosted, the bar adds no Help: the host's bar would leave it out for its own Help's name, so studioMenus puts its links in the app menu.
  */
-export function StudioMenuBar({ menus }: { menus: readonly Menu[] }) {
+export function StudioMenuBar({ menus, hosted = false }: { menus: readonly Menu[]; hosted?: boolean }) {
   const host = menuHost()
-  const drawn = useMemo(() => withHelp(menus), [menus])
+  const drawn = useMemo(() => (hosted ? [...menus] : withHelp(menus)), [menus, hosted])
   if (host) return <MenuBar menus={menus} host={host} />
   return <MenuBar menus={drawn} leading={<span className="studio-mark" role="img" aria-label="Fornax" />} />
 }
