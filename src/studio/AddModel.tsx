@@ -52,7 +52,7 @@ export function refusalWords(failure: PullFailure, downloads: ModelDownloads): {
     return {
       gated: false,
       token: true,
-      words: 'Hugging Face refused the token Studio sent. Its repo is public and not gated, so it needs no token: the token itself was refused (mistyped, expired, revoked, or without read access). Replace it, or forget it.',
+      words: 'Hugging Face refused the token Studio sent, not the repo: its repo is public and not gated, so it needs no token. Replace the token, or forget it.',
     }
   }
   if (failure.reason === 'ACCESS_DENIED') {

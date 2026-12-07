@@ -127,7 +127,7 @@ describe('refusals', () => {
     const here = refusalWords(refused, localDownloads)
     expect(here).toMatchObject({ gated: false, token: true })
     expect(here.words).toContain('refused the token Studio sent')
-    expect(here.words).toContain('Replace it, or forget it')
+    expect(here.words).toContain('Replace the token, or forget it')
     expect(here.words).not.toContain('Its repo is gated')
     const html = body({ step: 'refused', ref: 'acme/x', failure: refused })
     expect(html).toContain('studio-get-token')
