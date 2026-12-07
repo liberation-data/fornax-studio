@@ -200,10 +200,10 @@ gate. The launch line:
 | `protocol` | `1` |
 | `unhosted` | `server/native` and `server/fornax-cli`: hosted Studio never uses them |
 | `hostJava.feature` | `25`: the Java feature version the backend needs |
-| `hostJava.modules` | the modules `server/jre` is linked with, sorted. `scripts/build-jre.sh` fails when jdeps finds others in the jars, printing both lists: update this one to match |
+| `hostJava.modules` | the modules `server/jre` is linked with, sorted. `scripts/build-jre.sh` fails when jdeps' list for the jars (the server's and the fornax command's) differs, printing both: update this one to match |
 | `hostJava.jre` | `server/jre`, where `scripts/build-jre.sh` writes the runtime. The host leaves it out only when it gives `java`, a Java that meets `feature` and `modules` |
 
-Each path is relative to the resources folder, with no `.`, `..` or empty segments, and none is in `app`.
+Each path is a plain relative path inside the resources folder: no leading `/`, no backslashes, no `.`, `..` or empty segments, and none starts with `app`.
 
 ## Running it
 
@@ -246,7 +246,7 @@ Settings, from the environment:
 
 `npm run package:linux` packs the app with electron-builder, with the backend jar, the native libraries and, after
 `npm run server:jre`, a Java runtime as resources (in `server/`). `server:jre` jlinks one from the JDK at `JAVA_HOME`
-with only the modules the jar and the fornax command use, `deskHost.hostJava.modules` in `package.json` (it fails if jdeps finds others) (about 60 MB); the app and the fornax command it installs run it, `server/jre/bin/java`, and without it
+with only the modules the jar and the fornax command use, `deskHost.hostJava.modules` in `package.json` (about 60 MB; it fails when jdeps' list differs); the app and the fornax command it installs run it, `server/jre/bin/java`, and without it
 `$JAVA_HOME/bin/java`, or `java` on the `PATH`.
 
 ## Releases

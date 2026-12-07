@@ -4,8 +4,10 @@
 # fornax command it installs need no Java installed. Run it
 # after npm run server:build; electron-builder packs server/jre beside the jar, and the app runs server/jre/bin/java.
 #
-# The modules it links are package.json's deskHost.hostJava.modules, which tells a Desk host what its own Java must have to
-# run the backend in place of server/jre. jdeps' list must be the same, or this fails, printing both: update package.json.
+# The modules it links are package.json's deskHost.hostJava.modules (read with node), which tells a Desk host what its own
+# Java must have to run the backend in place of server/jre. jdeps' list, over the server jar and the fornax command's jars,
+# must be the same, or this fails, printing both: update package.json. Built without the fornax command, the lists may
+# differ for that reason alone; set FORNAX_STUDIO_JRE_MODULES then.
 #
 #   JAVA_HOME                  the JDK to link from (default: the one java on the PATH belongs to)
 #   FORNAX_STUDIO_JRE_MODULES    the modules, comma-separated, instead of package.json's (and with no check against jdeps)
@@ -26,7 +28,7 @@ else
   found="$("$jdk/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "${jars[@]}" | tr ',' '\n' | LC_ALL=C sort -u | paste -sd, -)"
   modules="$(node -p "require(process.argv[1]).deskHost.hostJava.modules.join(',')" "$here/package.json")"
   if [ "$found" != "$modules" ]; then
-    echo "The jars use other modules than package.json's deskHost.hostJava.modules, which a Desk host's Java is checked against:" >&2
+    echo "jdeps' modules for the jars differ from package.json's deskHost.hostJava.modules, which a Desk host's Java is checked against:" >&2
     echo "  jdeps finds:  $found" >&2
     echo "  package.json: $modules" >&2
     echo "Update deskHost.hostJava.modules in package.json to jdeps' list, sorted." >&2

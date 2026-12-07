@@ -30,6 +30,11 @@ describe('the deskHost marker', () => {
     expect(server).toMatchObject({ to: 'server', filter: expect.arrayContaining(['jre/**/*']) })
   })
 
+  it('lets the host leave out only what the packaging copies to resources', () => {
+    const { filter } = pkg.build.extraResources.find(r => r.from === 'server' && r.to === 'server')
+    for (const p of deskHost.unhosted) expect(filter, p).toContain(`${p.replace(/^server\//, '')}/**/*`)
+  })
+
   it('gives only plain relative paths inside the resources folder, none in app', () => {
     for (const p of [...deskHost.unhosted, deskHost.hostJava.jre]) expect(plain(p), p).toBe(true)
     for (const p of ['', '/server/jre', 'server\\jre', 'server/../jre', './server', 'server//jre', 'server/jre/', 'app', 'app/server', 'C:/jre'])
