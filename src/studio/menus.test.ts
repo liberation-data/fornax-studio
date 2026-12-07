@@ -80,6 +80,17 @@ describe('the app menu', () => {
   })
 })
 
+describe('Unload Every Model', () => {
+  const labels = (deps: { hosted?: boolean; onServer?: boolean }) =>
+    items(studioMenus({ desk: createDesk(), title: id => id, refresh: () => {}, widgets: [], ...deps }).find(m => m.emphasis)!)
+      .map(i => ('label' in i ? i.label : i.type))
+  it('is in the app menu for this computer\'s models, and not for a server\'s, whose other clients may be using them, nor hosted', () => {
+    expect(labels({})).toContain('Unload Every Model')
+    expect(labels({ onServer: true })).not.toContain('Unload Every Model')
+    expect(labels({ hosted: true })).not.toContain('Unload Every Model')
+  })
+})
+
 describe('Help', () => {
   it('is the last menu, after the studio\'s and any other added after them', () => {
     const extra: Menu = { id: 'tools', label: 'Tools', items: [] }

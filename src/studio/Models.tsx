@@ -93,7 +93,7 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
         return (
           <div className="studio-model-name">
             <span>{m.name}{m.stub && <span className="studio-badge">stub</span>}{m.pinned && <span className="studio-badge">pinned</span>}{m.license && <span className="studio-badge" title={m.license}>{licenseName(m.license)}</span>}</span>
-            <span className={`desk-text-caption ${failed || m.download?.state === 'failed' ? 'studio-failure' : 'desk-text-muted'}`}>{failed ?? modelDetail(m, server)}</span>
+            <span className={`desk-text-caption ${failed || m.download?.state === 'failed' ? 'studio-failure' : 'desk-text-muted'}`} role={failed ? 'alert' : undefined}>{failed ?? modelDetail(m, server)}</span>
           </div>
         )
       },
@@ -121,11 +121,13 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
           ? <Button size="small" intent="quiet" disabled={busy} onClick={() => void pin(m.id, false)}>Unpin</Button>
           : <Button size="small" intent="quiet" disabled={reason !== null || busy} onClick={() => void pin(m.id, true)}>Pin</Button>
         // The reason is the buttons' title, so a disabled one says why; an unload or unpin doesn't wait on it.
+        // The reason is also said to a screen reader, as a disabled button takes no focus and a title isn't read out.
         const titled = (button: ReactElement, held: boolean) => (held && reason !== null ? <span title={reason}>{button}</span> : button)
         return (
           <span className="studio-model-actions">
             {titled(loadButton, !m.loaded)}
             {actions.pin && titled(pinButton, !m.pinned)}
+            {reason !== null && !m.loaded && <span className="studio-sr">{reason}</span>}
           </span>
         )
       },

@@ -136,8 +136,11 @@ describe('Load, Unload and Pin', () => {
       model('fail', 'fail', { available: false, download: { state: 'failed', code: 'x', message: null }, pinned: true }),
     ), cacheRoot: null, server: SERVER } as unknown as Status)
     const still = `Still downloading to ${SERVER}: load it once it is there`
-    expect(buttons(drawn(THERE))).toEqual([`Load disabled (${still})`, `Pin disabled (${still})`,
+    const html = drawn(THERE)
+    expect(buttons(html)).toEqual([`Load disabled (${still})`, `Pin disabled (${still})`,
       'Load disabled (Its download failed: get it again to load it)', 'Unpin'])
+    // said to a screen reader too: a disabled button takes no focus, and its title isn't read out
+    expect(html).toContain(`<span class="studio-sr">${still}</span>`)
   })
 
   it('holds back Load for one of this computer\'s models missing files', () => {
@@ -149,7 +152,7 @@ describe('Load, Unload and Pin', () => {
     const refused = `the server (${SERVER}): qwen3-4b doesn't fit: it needs 9 GB, 3 GB is free`
     given(status(model('here', 'here')), new Map([['here', refused]]))
     const [row] = rows(drawn(THERE), 'Models in the cache')
-    expect(row).toContain('<span class="desk-text-caption studio-failure">the server (https://fornax.example:8443): qwen3-4b doesn&#x27;t fit')
+    expect(row).toContain('<span class="desk-text-caption studio-failure" role="alert">the server (https://fornax.example:8443): qwen3-4b doesn&#x27;t fit')
   })
 
   it('has no actions, and says why when there is something to say, where the placement takes none', () => {
