@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ContextEstimate } from './api'
 import { contextOptions } from './ContextSheet'
-import { choiceLabel, contextChoices, contextWords, estimateWords, fittingChoice, largerChoice, offersContext, tokensWords, tooLongWords } from './contextSizes'
+import { choiceLabel, contextChoices, contextWords, estimateWords, fittingChoice, largerChoice, offersContext, tokensWords, tooLongWords, weighedFor } from './contextSizes'
 
 const GB = 2 ** 30
 const estimate = (e: Partial<ContextEstimate> & { contextLength: number }): ContextEstimate =>
@@ -125,5 +125,32 @@ describe('a prompt longer than the context', () => {
     expect(largerChoice([8192, 32768, 40960], 20000)).toBe(32768)
     expect(largerChoice([8192, 32768, 40960], 40960)).toBeNull()
     expect(largerChoice([8192, 32768, 40960], null)).toBeNull()
+  })
+})
+
+describe('a pin, weighed', () => {
+  const capped = estimate({ contextLength: 32768, memoryBytes: 4.1 * GB, fits: true, pinFits: false, pinReason: 'pin_cap_exceeded', pinCapBytes: 4 * GB, pinnedBytes: 0 })
+  it('is weighed by whether a pin would be let in, where the estimate says so; a load by whether a load would', () => {
+    expect(weighedFor(capped, 'pin')).toMatchObject({ fits: false, reason: 'pin_cap_exceeded' })
+    expect(weighedFor(capped, 'load')).toBe(capped)
+    const older = estimate({ contextLength: 32768 })
+    expect(weighedFor(older, 'pin')).toBe(older)
+    const unknown = estimate({ contextLength: 32768, fits: true, pinFits: null, pinReason: null })
+    expect(weighedFor(unknown, 'pin')).toBe(unknown)
+    expect(weighedFor(estimate({ contextLength: 8192, pinFits: true, pinReason: null }), 'pin')).toMatchObject({ fits: true, reason: null })
+  })
+
+  it('says a size over the pin cap, with what it needs and what is left for pins', () => {
+    expect(estimateWords(weighedFor(capped, 'pin'))).toEqual({ words: 'Over the pin cap: needs about 4.10 GB, 4.00 GB left for pins', disabled: true })
+    const held = { ...capped, pinnedBytes: 3 * GB }
+    expect(estimateWords(weighedFor(held, 'pin')).words).toBe('Over the pin cap: needs about 4.10 GB, 1.00 GB left for pins')
+    expect(estimateWords(weighedFor({ ...capped, pinnedBytes: 5 * GB }, 'pin')).words).toBe('Over the pin cap: needs about 4.10 GB, 0 B left for pins')
+  })
+
+  it('says a size is over the pin cap where the server doesn\'t say the cap, not that it won\'t fit in the memory free', () => {
+    const uncapped = { ...capped, availableBytes: 8 * GB, pinCapBytes: undefined, pinnedBytes: undefined }
+    expect(estimateWords(weighedFor(uncapped, 'pin'))).toEqual({ words: 'Over the pin cap: needs about 4.10 GB', disabled: true })
+    expect(estimateWords(weighedFor({ ...capped, memoryBytes: -1 }, 'pin')).words).toBe('Over the pin cap: 4.00 GB left for pins')
+    expect(estimateWords(weighedFor({ ...uncapped, memoryBytes: -1 }, 'pin')).words).toBe('Over the pin cap')
   })
 })

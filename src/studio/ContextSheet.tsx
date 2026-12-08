@@ -5,7 +5,7 @@ import type { RadioOption } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useState } from 'react'
 import { estimateContexts } from './api'
 import type { ContextEstimate, Model } from './api'
-import { choiceLabel, contextChoices, estimateWords, fittingChoice, largerChoice } from './contextSizes'
+import { choiceLabel, contextChoices, estimateWords, fittingChoice, largerChoice, weighedFor } from './contextSizes'
 
 /** What the sheet does with the size chosen: load the model with it, or pin it, loading it with it. */
 export type ContextAction = 'load' | 'pin'
@@ -44,7 +44,7 @@ export function ContextSheet({ model, action, onChoose, onCancel, above = null, 
     estimate(model.id, sizes, ask.signal).then(
       all => {
         if (ask.signal.aborted) return
-        const weighed = new Map(all.map(e => [e.contextLength, e]))
+        const weighed = new Map(all.map(e => [e.contextLength, weighedFor(e, action)]))
         setEstimates(weighed)
         // Asked for a larger one, the size that was too small (or one below it) is never fallen back to: it would fail again.
         setChosen(c => {
