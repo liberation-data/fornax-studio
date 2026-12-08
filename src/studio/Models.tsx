@@ -17,7 +17,7 @@ import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
 import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
-import { ALL, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
+import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import type { Segment } from './modelKinds'
 import { cachedSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import type { Searchable } from './modelSearch'
@@ -55,7 +55,7 @@ export function Models({ hosted = isHosted() }: ModelsProps) {
 
 /**
  * The Models window with its search and segment as given: `onQuery` is told what is typed, and '' to clear it; `onSegment`
- * the segment chosen, and All as a search starts.
+ * the segment chosen, All as a search starts, and All as "Add a model…" adds one the segment would hide.
  */
 export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = () => {}, hosted = false, getModels, actions: givenActions }: {
   query: string
@@ -235,7 +235,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
         {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
         {mode && ('on' in mode
           ? <GetModels onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-            failedOnServer={failedOnServer} />
+            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, UNKNOWN_KIND)) onSegment(ALL) }} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title={server ? `On ${server}` : 'In the cache'}>
           <Table

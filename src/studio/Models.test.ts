@@ -24,7 +24,7 @@ const { commands } = vi.hoisted(() => ({ commands: new Map<string, () => void>()
 /** The props the kinds' segmented control and Get models were last drawn with. */
 const { kinds, getModels } = vi.hoisted(() => ({
   kinds: { current: null as { options: { value: string; label: string }[]; value: string; label: string; onChange: (v: string) => void } | null },
-  getModels: { current: null as { query?: string; segment?: string } | null },
+  getModels: { current: null as { query?: string; segment?: string; onAdded?: () => void } | null },
 }))
 vi.mock('./GetModels', async original => {
   const real = await original<typeof import('./GetModels')>()
@@ -179,6 +179,19 @@ describe('the Models window\'s kinds', () => {
     drawIn('f', 'image', { onSegment })
     field.current.onChange?.({ target: { value: 'fl' } })
     expect(onSegment).toHaveBeenLastCalledWith('image')
+  })
+
+  it('goes to All when "Add a model…" adds one the segment would hide, and stays under All or Chat', () => {
+    const onSegment = vi.fn()
+    drawIn('', 'image', { onSegment })
+    getModels.current?.onAdded?.()
+    expect(onSegment).toHaveBeenLastCalledWith('all')
+    onSegment.mockClear()
+    for (const kept of ['all', 'chat']) {
+      drawIn('', kept, { onSegment })
+      getModels.current?.onAdded?.()
+    }
+    expect(onSegment).not.toHaveBeenCalled()
   })
 
   it('answers Ctrl+F (⌘F) by focusing the search and selecting what is in it', () => {

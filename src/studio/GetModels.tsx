@@ -40,12 +40,14 @@ const NONE_FAILED = (): PullFailure | null => null
  * window again shows it. Before a download, a sheet says what it is: its licence, its size against the free disk, and for
  * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` and `segment` are the Models window's
  * search and filter row: only the sets and added models both match are listed, and `onOffered` is told every one offered
- * (null until the catalogue is read), for the row's segments and counts. `downloads` is where the files go: this computer's cache, or a
- * Fornax4j server's disk (modelDownloads).
+ * (null until the catalogue is read), for the row's segments and counts; `onAdded` is told when "Add a model…" adds one.
+ * `downloads` is where the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
 export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloads = localDownloads, inCache = () => false, onServer = () => false,
-  failedOnServer = NONE_FAILED }: {
+  failedOnServer = NONE_FAILED, onAdded = () => {} }: {
   onGot: () => void
+  /** Told when "Add a model…" adds a model, after its row is listed and its download started. */
+  onAdded?: () => void
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
   /** With a server, whether it lists a reference's model, ready to run. */
@@ -222,7 +224,8 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     }))
     setAdding(null)
     watch(ref)
-  }, [downloads, watch])
+    onAdded()
+  }, [downloads, watch, onAdded])
   const mine = useMemo(() => added.filter(m => m.server === downloads.server), [added, downloads])
   const mineShown = useMemo(() => (inSegment(segment, UNKNOWN_KIND) ? matching(mine, query, addedSearchable) : []), [mine, segment, query])
   const downloaded = useCallback((m: AddedModel) => got.has(m.ref)

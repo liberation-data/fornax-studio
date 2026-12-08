@@ -9,7 +9,8 @@ export const ALL: Segment = 'all'
 
 /**
  * The kinds of model each segment holds, as the server's models (api Kind) and the catalogue's sets name them. Audio holds
- * what makes or hears sound: songs, speech and transcription. No Tools segment: Studio has no flag for which models call tools,
+ * what makes or hears sound: songs, speech and transcription. Chat also holds a model of unknown kind (one added by
+ * reference, UNKNOWN_KIND). No Tools segment: Studio has no flag for which models call tools,
  * so it would only repeat Chat; a tool-calling trait from Fornax4j's catalogue can bring one.
  */
 const SEGMENTS: readonly { value: Exclude<Segment, 'all'>; label: string; kinds: readonly string[] }[] = [
