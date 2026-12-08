@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL, NONE_OF_KIND, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
+import { ALL, NONE_CALL_TOOLS, NONE_OF_KIND, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import { NONE_HERE } from './modelSearch'
 
 /** Models of these kinds, as the segments sort them. */
@@ -112,9 +112,15 @@ describe('segmentOnTyping', () => {
 
 describe('emptyIn', () => {
   it('says the list\'s own words with no rows, that none are of the kind, or that the search left none', () => {
-    expect(emptyIn(0, 0, 'Nothing yet.')).toBe('Nothing yet.')
-    expect(emptyIn(3, 0, 'Nothing yet.')).toBe(NONE_OF_KIND)
-    expect(emptyIn(3, 2, 'Nothing yet.')).toBe(NONE_HERE)
+    expect(emptyIn(0, 0, 'Nothing yet.', 'image')).toBe('Nothing yet.')
+    expect(emptyIn(3, 0, 'Nothing yet.', 'image')).toBe(NONE_OF_KIND)
+    expect(emptyIn(3, 2, 'Nothing yet.', 'image')).toBe(NONE_HERE)
+  })
+
+  it('says none call tools under Tools, which is not a kind', () => {
+    expect(emptyIn(3, 0, 'Nothing yet.', 'tools')).toBe(NONE_CALL_TOOLS)
+    expect(emptyIn(0, 0, 'Nothing yet.', 'tools')).toBe('Nothing yet.')
+    expect(emptyIn(3, 2, 'Nothing yet.', 'tools')).toBe(NONE_HERE)
   })
 })
 

@@ -2,7 +2,7 @@ import { UNKNOWN_KIND, emptyWords, searchWords } from './modelSearch'
 
 export { UNKNOWN_KIND }
 
-/** A segment of the Models window's filter row: All, or one kind of model. */
+/** A segment of the Models window's filter row: All, one kind of model, or Tools (the models that call tools, of any kind). */
 export type Segment = 'all' | 'chat' | 'tools' | 'vision' | 'image' | 'video' | 'audio' | 'embedding' | 'rerank'
 
 export const ALL: Segment = 'all'
@@ -74,9 +74,12 @@ export const segmentOnTyping = (previous: string, next: string, chosen: Segment)
 /** What a list narrowed to a segment says when none of its rows are of that kind. */
 export const NONE_OF_KIND = 'No models of this kind here.'
 
+/** What a list narrowed to Tools says when none of its rows call tools: Tools is not a kind, so NONE_OF_KIND would be wrong. */
+export const NONE_CALL_TOOLS = 'No models here call tools.'
+
 /**
- * What a list says when it shows none, of `all` rows, `ofKind` of them in the segment chosen: with none at all, `otherwise`;
- * with none of the kind, so; else the search left none.
+ * What a list says when it shows none, of `all` rows, `ofKind` of them in `segment`: with none at all, `otherwise`;
+ * with none in the segment, so; else the search left none.
  */
-export const emptyIn = (all: number, ofKind: number, otherwise: string): string =>
-  all && !ofKind ? NONE_OF_KIND : emptyWords(all, otherwise)
+export const emptyIn = (all: number, ofKind: number, otherwise: string, segment: Segment): string =>
+  all && !ofKind ? (segment === 'tools' ? NONE_CALL_TOOLS : NONE_OF_KIND) : emptyWords(all, otherwise)

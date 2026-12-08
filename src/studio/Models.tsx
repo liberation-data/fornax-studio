@@ -257,7 +257,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             rows={cached}
             columns={columns}
             rowId={m => m.id}
-            empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting))}
+            empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
           />
         </Section>
       </div>

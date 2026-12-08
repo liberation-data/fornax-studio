@@ -265,7 +265,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
         rows={rows}
         columns={columns}
         rowId={s => s.id}
-        empty={emptyIn(all.length, ofKind.length, catalogueEmpty(sets, problem))}
+        empty={emptyIn(all.length, ofKind.length, catalogueEmpty(sets, problem), segment)}
       />
       {asking && (
         <BeforeDownload

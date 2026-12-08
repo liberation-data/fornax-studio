@@ -7,6 +7,8 @@ export interface Searchable {
   kind: string
   parts: readonly { repo: string }[]
   license: string | null
+  /** What it does, which the search doesn't match on but the Tools segment sorts by; absent for one added by reference. */
+  capabilities?: readonly string[]
 }
 
 /**
