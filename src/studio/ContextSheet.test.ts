@@ -30,7 +30,7 @@ describe('the context sheet, as it is used', () => {
   let asked: { id: string; sizes: readonly number[]; signal: AbortSignal; answer: (e: ContextEstimate[]) => void; fail: (e: Error) => void }[]
   let chosen: number[]
   let cancelled: number
-  const render = (model: Model = qwen(), action: ContextAction = 'load', above: number | null = null) => {
+  const render = (model: Model = qwen(), action: ContextAction = 'load', above: number | null = null, idle: string | null = null) => {
     const effects: (() => void)[] = []
     let at = 0
     const cell = <T,>(first: () => T) => {
@@ -62,12 +62,12 @@ describe('the context sheet, as it is used', () => {
       },
     } as never
     tree = ContextSheet({
-      model, action, above, onChoose: n => chosen.push(n), onCancel: () => { cancelled++ },
+      model, action, above, idle, onChoose: n => chosen.push(n), onCancel: () => { cancelled++ },
       estimate: (id, sizes, signal) => new Promise((answer, fail) => asked.push({ id, sizes, signal, answer, fail })),
     })
     hooks.current = null
     effects.forEach(f => f())
-    if (effects.length) render(model, action, above)
+    if (effects.length) render(model, action, above, idle)
   }
   const all = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(all)
     : node && typeof node === 'object' && 'props' in node
@@ -83,6 +83,16 @@ describe('the context sheet, as it is used', () => {
     asked = []
     chosen = []
     cancelled = 0
+  })
+
+  it('says on Load how long the model stays loaded unused, unpinned, where the server says; Pin is what keeps it (fornax-studio#140)', () => {
+    render(qwen(), 'load', null, '15 idle minutes')
+    expect(sheet().description).toBe('The context it is loaded with: the most a conversation with it holds. A longer one takes more memory. '
+      + 'It unloads after 15 idle minutes; pin it to keep it loaded.')
+    render(qwen(), 'load')
+    expect(sheet().description).toBe('The context it is loaded with: the most a conversation with it holds. A longer one takes more memory.')
+    render(qwen(), 'pin', null, '15 idle minutes')
+    expect(sheet().description).toBe('The context it is pinned with: it is kept loaded with it, and loaded with it again.')
   })
 
   it('weighs the sizes it offers as it opens, saying so, and starts on the default', () => {

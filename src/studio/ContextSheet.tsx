@@ -18,6 +18,8 @@ export interface ContextSheetProps {
   readonly onCancel: () => void
   /** A context that was too small (a chat's prompt was longer): the sheet starts on the smallest size above it. */
   readonly above?: number | null
+  /** How long the model stays loaded unused once loaded, unpinned (idleSpan), said by Load; null to say nothing of it. */
+  readonly idle?: string | null
   /** How the sizes are weighed: the backend's estimate, but in tests. */
   readonly estimate?: (id: string, sizes: readonly number[], signal: AbortSignal) => Promise<ContextEstimate[]>
 }
@@ -30,7 +32,7 @@ export interface ContextSheetProps {
  * too small, the smallest above it); where the estimate says it won't fit, the
  * largest smaller size that does (but none at or below the size that was too small), else none.
  */
-export function ContextSheet({ model, action, onChoose, onCancel, above = null, estimate = estimateContexts }: ContextSheetProps) {
+export function ContextSheet({ model, action, onChoose, onCancel, above = null, idle = null, estimate = estimateContexts }: ContextSheetProps) {
   const sizes = useMemo(() => contextChoices(model), [model.contextLength, model.maxContextLength])
   const [chosen, setChosen] = useState<number | null>(largerChoice(sizes, above) ?? model.contextLength ?? sizes[0] ?? null)
   const [estimates, setEstimates] = useState<ReadonlyMap<number, ContextEstimate> | null>(null)
@@ -70,7 +72,7 @@ export function ContextSheet({ model, action, onChoose, onCancel, above = null, 
       title={`${verb} ${model.name}`}
       description={action === 'pin'
         ? 'The context it is pinned with: it is kept loaded with it, and loaded with it again.'
-        : 'The context it is loaded with: the most a conversation with it holds. A longer one takes more memory.'}
+        : `The context it is loaded with: the most a conversation with it holds. A longer one takes more memory.${idle ? ` It unloads after ${idle}; pin it to keep it loaded.` : ''}`}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={!chosenFits} onClick={() => chosen !== null && onChoose(chosen)}>{verb}</Button>
