@@ -2,11 +2,16 @@ import { Button } from '@liberation-data/desk/react'
 import { createElement, isValidElement } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADDED_KEY } from './addedModels'
+import type { AddedModel } from './addedModels'
 import type { Model, Status } from './api'
+import { addedSearchable, offeredSearchable } from './GetModels'
 import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, sized, stillSizing } from './Models'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
+import { UNKNOWN_KIND, segmentsShown } from './modelKinds'
+import { matching } from './modelSearch'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -190,6 +195,59 @@ describe('the Models window\'s kinds', () => {
     const html = drawIn('', 'video')
     expect(kinds.current?.value).toBe('all')
     expect(rows(html, 'Models in the cache')).toHaveLength(3)
+  })
+})
+
+describe('the Models window\'s models added by you', () => {
+  const added = (ref: string): AddedModel => ({
+    ref, license: 'apache-2.0', licenseLink: null, cardUrl: `https://huggingface.co/${ref.split(':')[0]}`, files: ['tiny-Q4_K_M.gguf'],
+    server: null, added: '2026-12-07T10:00:00.000Z',
+  })
+  const mine = [added('acme/tiny-GGUF:Q4_K_M'), added('acme/other-GGUF:Q8_0')]
+  const drawIn = (query: string, segment: string) =>
+    renderToStaticMarkup(createElement(ModelLists, { query, onQuery: () => {}, segment } as Parameters<typeof ModelLists>[0]))
+  beforeEach(() => {
+    const store = new Map([[ADDED_KEY, JSON.stringify(mine)]])
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: () => {} } })
+    // a cached image and video model, so their segments are on the row
+    given(status(model('qwen', 'Qwen3 0.6B'), model('flux', 'FLUX.2 klein', { kind: 'image', engine: 'stable-diffusion.cpp' }),
+      model('ltx', 'LTX', { kind: 'video', engine: 'ltx' })))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('are listed under All and Chat, their kind being unknown', () => {
+    expect(rows(drawIn('', 'all'), 'Models added by you')).toHaveLength(2)
+    expect(rows(drawIn('', 'chat'), 'Models added by you')).toHaveLength(2)
+  })
+
+  it('aren\'t listed under any other kind', () => {
+    for (const segment of ['image', 'video']) expect(drawIn('', segment)).not.toContain('Models added by you')
+  })
+
+  it('are narrowed by the search, as the other lists are', () => {
+    const shown = rows(drawIn('tiny', 'all'), 'Models added by you')
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toContain('acme/tiny-GGUF:Q4_K_M')
+  })
+
+  it('are counted while searching in All and Chat alone, and bring Chat onto the row', () => {
+    // what Get models tells the window it offers: the catalogue's sets (none here) and these
+    const offered = mine.map(addedSearchable)
+    const shown = segmentsShown(['image', 'video', ...offered.map(o => o.kind)], matching(offered, 'tiny', o => o).map(o => o.kind))
+    expect(shown.map(s => [s.value, s.count])).toEqual([['all', 1], ['chat', 1], ['image', 0], ['video', 0]])
+    expect(offered.every(o => o.kind === UNKNOWN_KIND)).toBe(true)
+  })
+
+  it('aren\'t matched by their unknown kind, Studio\'s word and not theirs, but are by their repo', () => {
+    expect(matching(mine, 'unknown', addedSearchable)).toEqual([])
+    expect(drawIn('unknown', 'all')).not.toContain('Models added by you')
+    expect(matching(mine, 'acme/other-GGUF', addedSearchable)).toEqual([mine[1]])
+  })
+
+  it('are offered to get until downloaded, then left to the cache to count', () => {
+    const downloaded = (m: AddedModel) => m.ref === 'acme/tiny-GGUF:Q4_K_M'
+    expect(offeredSearchable([], mine, downloaded).map(o => o.name)).toEqual(['acme/other-GGUF:Q8_0'])
+    expect(offeredSearchable([], mine, () => false)).toHaveLength(2)
   })
 })
 

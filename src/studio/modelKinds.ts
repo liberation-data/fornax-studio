@@ -1,4 +1,6 @@
-import { emptyWords, searchWords } from './modelSearch'
+import { UNKNOWN_KIND, emptyWords, searchWords } from './modelSearch'
+
+export { UNKNOWN_KIND }
 
 /** A segment of the Models window's filter row: All, or one kind of model. */
 export type Segment = 'all' | 'chat' | 'vision' | 'image' | 'video' | 'audio' | 'embedding'
@@ -11,7 +13,7 @@ export const ALL: Segment = 'all'
  * so it would only repeat Chat; a tool-calling trait from Fornax4j's catalogue can bring one.
  */
 const SEGMENTS: readonly { value: Exclude<Segment, 'all'>; label: string; kinds: readonly string[] }[] = [
-  { value: 'chat', label: 'Chat', kinds: ['chat'] },
+  { value: 'chat', label: 'Chat', kinds: ['chat', UNKNOWN_KIND] },
   { value: 'vision', label: 'Vision', kinds: ['vision'] },
   { value: 'image', label: 'Image', kinds: ['image'] },
   { value: 'video', label: 'Video', kinds: ['video'] },

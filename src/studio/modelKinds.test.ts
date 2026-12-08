@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL, NONE_OF_KIND, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
+import { ALL, NONE_OF_KIND, UNKNOWN_KIND, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import { NONE_HERE } from './modelSearch'
 
 describe('inSegment', () => {
@@ -24,6 +24,12 @@ describe('inSegment', () => {
     expect(inSegment('embedding', 'embedding')).toBe(true)
     expect(inSegment('image', 'video')).toBe(false)
   })
+
+  it('holds a model of unknown kind (one added by reference) in All and Chat, and in no other segment', () => {
+    expect(inSegment(ALL, UNKNOWN_KIND)).toBe(true)
+    expect(inSegment('chat', UNKNOWN_KIND)).toBe(true)
+    expect((['vision', 'image', 'video', 'audio', 'embedding'] as const).some(s => inSegment(s, UNKNOWN_KIND))).toBe(false)
+  })
 })
 
 describe('segmentsShown', () => {
@@ -44,6 +50,12 @@ describe('segmentsShown', () => {
   it('counts the matches in each segment, searching every kind, and keeps a segment none of them are in', () => {
     const shown = segmentsShown(['chat', 'chat', 'image', 'transcription'], ['chat', 'transcription'])
     expect(shown.map(s => [s.value, s.count])).toEqual([['all', 2], ['chat', 1], ['image', 0], ['audio', 1]])
+  })
+
+  it('shows Chat for a model of unknown kind alone, and counts one in All and Chat', () => {
+    expect(segmentsShown(['image', UNKNOWN_KIND], null).map(s => s.value)).toEqual(['all', 'chat', 'image'])
+    const shown = segmentsShown(['chat', 'image', UNKNOWN_KIND], ['chat', UNKNOWN_KIND])
+    expect(shown.map(s => [s.value, s.count])).toEqual([['all', 2], ['chat', 2], ['image', 0]])
   })
 })
 

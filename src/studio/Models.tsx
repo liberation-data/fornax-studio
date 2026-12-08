@@ -5,7 +5,7 @@ import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { loadPlacement } from './api'
-import type { CatalogueSet, Model, Placement, Status } from './api'
+import type { Model, Placement, Status } from './api'
 import { contextWords, offersContext } from './contextSizes'
 import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
@@ -19,7 +19,8 @@ import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWor
 import type { GetModelsMode } from './modelDownloads'
 import { ALL, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import type { Segment } from './modelKinds'
-import { cachedSearchable, catalogueSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
+import { cachedSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
+import type { Searchable } from './modelSearch'
 import { licenseName } from './parts'
 import { useStudio } from './state'
 
@@ -27,7 +28,7 @@ import { useStudio } from './state'
 export const FIND_MODELS = 'studio.models.find'
 
 /** What Get models offers while it is off: nothing, one array so what is worked out from it isn't worked out again. */
-const NOTHING_OFFERED: readonly CatalogueSet[] = []
+const NOTHING_OFFERED: readonly Searchable[] = []
 
 const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding' } as const
 
@@ -93,12 +94,12 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const placedActions = useMemo(() => modelActions(placement, hosted, server), [placement, hosted, server])
   const actions = givenActions ?? placedActions
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
-  const [gettable, setOffered] = useState<readonly CatalogueSet[] | null>(null)
+  const [gettable, setOffered] = useState<readonly Searchable[] | null>(null)
   const getting = mode != null && 'on' in mode
   const offered = getting ? gettable : NOTHING_OFFERED
   const searching = searchWords(query).length > 0
   // The search spans every kind: the counts and what is said are of every match, and the segment narrows what is listed.
-  const offeredMatches = useMemo(() => offered && matching(offered, query, catalogueSearchable), [offered, query])
+  const offeredMatches = useMemo(() => offered && matching(offered, query, s => s), [offered, query])
   const offeredCount = offeredMatches?.length ?? null
   const cachedMatches = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
   const cachedCount = status ? cachedMatches.length : null
