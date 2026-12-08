@@ -45,7 +45,7 @@ describe('videoRequest', () => {
 describe('video form', () => {
   it('takes 8n + 1 frames', () => {
     expect([9, 49, 121, 257, 313].every(framesAllowed)).toBe(true)
-    expect([8, 48, 50, 314, 1].some(framesAllowed)).toBe(false)
+    expect([8, 48, 50, 314, 1, 321, 1001].some(framesAllowed)).toBe(false)
   })
 
   it('flags long clips at full size', () => {
