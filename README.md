@@ -96,7 +96,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   copy it. A server that doesn't download on request (`--no-download-route`) turns Get
   models off, and the window says who manages the models. **Add any model…**, beside the search and where the search
   matches nothing, gets a GGUF model the catalogue doesn't name: paste a Hugging Face reference (`org/name:Q4_K_M`,
-  `org/name@<commit>:Q4_K_M`) or the model's huggingface.co page, and nothing else; a search that is one is looked up
+  `org/name@<commit>:Q4_K_M`) or the model's huggingface.co page, and nothing else (with a server, also one of its
+  embedding models' short names, as `bge-m3`, looked up as the reference it is pinned to); a search that is one is looked up
   at once. The sheet first says that the model's own licence applies, that a gated repo needs its terms accepted on
   Hugging Face and a token (and whose: this computer's, and with a server its own as well), and which files come (the quantisation
   after the colon, or the repo's only GGUF model, with all of a split model's parts). Before anything downloads, the sheet shows the files and their size, the licence as the

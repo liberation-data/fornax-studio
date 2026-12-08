@@ -59,3 +59,17 @@ describe('parseModel', () => {
     expect(parseModel('https://huggingface.co/datasets/acme/tiny')).toEqual({ problem: expect.stringContaining('dataset') })
   })
 })
+
+describe('a short name, with a server (fornax-studio#156)', () => {
+  it('goes through as it is for the backend to resolve, only where short names are taken', () => {
+    expect(parseModel(' bge-m3 ', true)).toEqual({ ref: 'bge-m3' })
+    expect(parseModel('qwen3-embedding-0.6b', true)).toEqual({ ref: 'qwen3-embedding-0.6b' })
+    expect(parseModel('bge-m3')).toEqual({ problem: expect.stringContaining('Hugging Face reference') })
+  })
+  it('still reads a reference strictly, and asks for a short name too where one is taken', () => {
+    expect(parseModel('acme/tiny-GGUF:Q4_K_M', true)).toEqual({ ref: 'acme/tiny-GGUF:Q4_K_M' })
+    expect(parseModel('../etc', true)).toEqual({ problem: expect.any(String) })
+    expect(parseModel('bge m3', true)).toEqual({ problem: expect.any(String) })
+    expect(parseModel('', true)).toEqual({ problem: expect.stringContaining('short name, such as bge-m3') })
+  })
+})

@@ -2,6 +2,8 @@
  * What "Add any model…" takes: a Hugging Face reference, as `fornax pull` does (`org/name[:TAG]`, `org/name@revision[:TAG]`),
  * or a huggingface.co model URL, read as the reference it names. Nothing else: no other site, no path, no file URL that
  * isn't a GGUF. The backend parses the reference again, and its grammar is the wider one, so this is the strict half.
+ * With a Fornax4j server, a bare name too (`bge-m3`): the backend looks up the server's embedding models by their short
+ * names, answering with the reference each is pinned to (fornax-studio#156).
  */
 
 /**
@@ -19,6 +21,7 @@ export type ParsedModel = { readonly ref: string } | { readonly problem: string 
 
 const EXAMPLE = 'org/name:Q4_K_M'
 const ASK = `Paste a Hugging Face reference (${EXAMPLE}, or org/name@commit:Q4_K_M) or the model's huggingface.co page.`
+const ASK_SHORT = `${ASK.slice(0, -1)}, or an embedding model's short name, such as bge-m3.`
 
 const named = (s: string) => NAME.test(s) && !s.includes('..') && !s.includes('--')
 
@@ -30,10 +33,14 @@ function ref(repo: string, revision: string | null, tag: string | null): ParsedM
   return { ref: `${owner}/${name}${revision && revision !== 'main' ? `@${revision}` : ''}${tag ? `:${tag}` : ''}` }
 }
 
-/** The reference typed or pasted, or what is wrong with it, in words to show. Empty input asks for one. */
-export function parseModel(input: string): ParsedModel {
+/**
+ * The reference typed or pasted, or what is wrong with it, in words to show. Empty input asks for one. `shortNames` lets a
+ * bare name through as it is, for the backend to resolve or refuse.
+ */
+export function parseModel(input: string, shortNames = false): ParsedModel {
   const s = input.trim()
-  if (!s) return { problem: ASK }
+  if (!s) return { problem: shortNames ? ASK_SHORT : ASK }
+  if (shortNames && named(s)) return { ref: s }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return fromUrl(s)
   const m = /^([^@:\s]+)(?:@([^@:\s]+))?(?::([^@:\s]+))?$/.exec(s)
   return m?.[1] ? ref(m[1], m[2] ?? null, m[3] ?? null) : { problem: ASK }
