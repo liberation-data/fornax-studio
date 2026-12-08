@@ -40,15 +40,20 @@ export function setState(s: CatalogueSet, progress: PullProgress | null): { colo
 /** The kinds the studio has a window for, in the order the list shows them; the other, speech, is for apps. */
 export const STUDIO_KINDS: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'transcription', 'image', 'song', 'video']
 
+/** Every kind a set can be, in the order the list shows them: Studio's own, then speech, which only apps use. */
+const SET_ORDER: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'transcription', 'image', 'song', 'speech', 'video']
+
 /**
- * The sets the studio offers to get, in its kinds' order: those not all on disk, and those downloading. A transcription set
- * without the studio's id among its aliases is an older backend's, which can't run it, so it isn't offered. `keep` names
- * sets to list even when on disk (one this window just finished getting, so its row says Downloaded rather than vanishing).
+ * The sets the studio offers to get, in its kinds' order: those not all on disk, and those downloading. `keep` names sets
+ * to list even when on disk (one this window just finished getting, so its row says Downloaded rather than vanishing).
+ * Here, only the kinds Studio has a window for, and a transcription set without the studio's id among its aliases is an
+ * older backend's, which can't run it, so it isn't offered. With a server (`onServer`), every set the backend offers:
+ * since fornax4j#573 those are what the server downloads and runs, for Studio or for its other apps (fornax-studio#147).
  */
-export function offered(sets: readonly CatalogueSet[], keep: ReadonlySet<string> = new Set()): CatalogueSet[] {
-  return sets.filter(s => STUDIO_KINDS.includes(s.kind)
-    && (s.kind !== 'transcription' || s.aliases.some(a => a.startsWith('transcription:'))) && (s.state !== 'PRESENT' || s.downloading || keep.has(s.id)))
-    .sort((a, b) => STUDIO_KINDS.indexOf(a.kind) - STUDIO_KINDS.indexOf(b.kind))
+export function offered(sets: readonly CatalogueSet[], keep: ReadonlySet<string> = new Set(), onServer = false): CatalogueSet[] {
+  return sets.filter(s => (onServer || (STUDIO_KINDS.includes(s.kind)
+    && (s.kind !== 'transcription' || s.aliases.some(a => a.startsWith('transcription:'))))) && (s.state !== 'PRESENT' || s.downloading || keep.has(s.id)))
+    .sort((a, b) => SET_ORDER.indexOf(a.kind) - SET_ORDER.indexOf(b.kind))
 }
 
 /** What the list says with no rows: that it is still reading, that it couldn't, or that everything is on disk. */
