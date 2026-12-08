@@ -97,6 +97,8 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     const html = renderToStaticMarkup(createElement(Song))
     expect(html).toContain(`On ${SERVER}: its song models write the song there, and it comes back here.`)
     expect(html).not.toContain('in the JVM')
+    // the backend sends a server the style, lyrics, length, steps and seed alone
+    expect(html).toContain('A server takes no BPM or key: put the tempo and key in the style.')
   })
 
   it('in Transcribe, says so and offers no word times, which a server run doesn\'t give yet', () => {

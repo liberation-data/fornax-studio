@@ -122,7 +122,8 @@ export function Song() {
         <>
           <div className="studio-pair">
             <TextField label="BPM" type="number" min={40} max={220} value={bpm} onChange={e => setBpm(Number(e.target.value))} disabled={busy} />
-            <TextField label="Key" value={keyscale} onChange={e => setKeyscale(e.target.value)} disabled={busy} />
+            <TextField label="Key" value={keyscale} onChange={e => setKeyscale(e.target.value)} disabled={busy}
+              help={serverMode.on ? 'A server takes no BPM or key: put the tempo and key in the style.' : undefined} />
           </div>
           <div className="studio-pair">
             <TextField label="Steps" type="number" min={1} max={100} value={steps} onChange={e => setSteps(Number(e.target.value))} disabled={busy} />

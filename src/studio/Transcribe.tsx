@@ -161,7 +161,7 @@ export function TranscribeWindow() {
       // The window shows one transcript, the last: a new one takes the place of one not yet seen, so it counts once.
       if (current.done) finished('transcript')
     } catch (e) {
-      setProblem(failureWords(current, e, controller.signal.aborted))
+      setProblem(failureWords(current, e, controller.signal.aborted, serverMode.on))
     } finally {
       setBusy(false)
       abort.current = null
