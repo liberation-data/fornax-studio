@@ -429,7 +429,8 @@ export interface ModelLookup {
 /**
  * What the Hub says of the reference; a refusal fails with its failure: ACCESS_DENIED (gated, with termsUrl), TOKEN_REFUSED
  * (a token Hugging Face refused for a repo that isn't gated: no termsUrl), NOT_FOUND,
- * NOT_GGUF, ARCHITECTURE, or INVALID for a reference the backend won't take or a tag that matches several models.
+ * NOT_GGUF, ARCHITECTURE, ENCODER (a text encoder another model uses, fornax-studio#152), or INVALID for a reference the
+ * backend won't take or a tag that matches several models.
  */
 export async function lookupModel(name: string): Promise<ModelLookup> {
   const res = await fetch('/api/models/lookup', { method: 'POST', body: JSON.stringify({ name }), cache: 'no-store' })

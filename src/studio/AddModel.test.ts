@@ -171,8 +171,8 @@ describe('refusals', () => {
     expect(refusalWords(refused, localDownloads).words).not.toContain('forget')
   })
 
-  it('the backend\'s own words for the rest: not GGUF, an architecture, not found, several models', () => {
-    for (const reason of ['NOT_GGUF', 'ARCHITECTURE', 'NOT_FOUND', 'INVALID']) {
+  it('the backend\'s own words for the rest: not GGUF, an architecture, a text encoder, not found, several models', () => {
+    for (const reason of ['NOT_GGUF', 'ARCHITECTURE', 'ENCODER', 'NOT_FOUND', 'INVALID']) {
       expect(refusalWords(failure(reason), localDownloads)).toEqual({ gated: false, token: false, words: `${reason} said` })
       expect(body({ step: 'refused', ref: 'acme/x', failure: failure(reason) })).toContain(`${reason} said`)
     }
