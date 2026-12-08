@@ -56,15 +56,15 @@ describe('a size in words', () => {
 
 describe('what a size would take', () => {
   it('says the memory it needs and what is free, where it fits', () => {
-    expect(estimateWords(estimate({ contextLength: 8192 }))).toEqual({ words: 'About 2.00 GB; 6.00 GB free', disabled: false })
-    expect(estimateWords(estimate({ contextLength: 8192, memoryBytes: -1 }))).toEqual({ words: '6.00 GB free', disabled: false })
+    expect(estimateWords(estimate({ contextLength: 8192 }))).toEqual({ words: 'About 2.00\u00a0GB; 6.00\u00a0GB free', disabled: false })
+    expect(estimateWords(estimate({ contextLength: 8192, memoryBytes: -1 }))).toEqual({ words: '6.00\u00a0GB free', disabled: false })
   })
 
   it('can\'t be chosen where it won\'t fit, and says why', () => {
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: 12 * GB, fits: false, reason: 'insufficient_memory' })))
-      .toEqual({ words: 'Won’t fit: needs about 12.0 GB, 6.00 GB free', disabled: true })
+      .toEqual({ words: 'Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB free', disabled: true })
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: -1, fits: false, reason: 'insufficient_memory' })))
-      .toEqual({ words: 'Won’t fit: 6.00 GB free', disabled: true })
+      .toEqual({ words: 'Won’t fit: 6.00\u00a0GB free', disabled: true })
     expect(estimateWords(estimate({ contextLength: 262144, fits: false, reason: 'context_too_large' })))
       .toEqual({ words: 'Longer than the model was trained for', disabled: true })
   })
@@ -92,7 +92,7 @@ describe('the picker\'s options', () => {
       [40960, estimate({ contextLength: 40960, memoryBytes: 7 * GB, fits: false, reason: 'insufficient_memory' })],
     ])
     expect(contextOptions(m, sizes, estimates, false).map(o => [o.value, o.disabled])).toEqual([['8192', false], ['32768', false], ['40960', true]])
-    expect(contextOptions(m, sizes, estimates, false)[2]?.description).toBe('Won’t fit: needs about 7.00 GB, 6.00 GB free')
+    expect(contextOptions(m, sizes, estimates, false)[2]?.description).toBe('Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB free')
   })
 
   it('say nothing of a size where the estimates couldn\'t be read, and hold none back: the load says', () => {
@@ -141,16 +141,16 @@ describe('a pin, weighed', () => {
   })
 
   it('says a size over the pin cap, with what it needs and what is left for pins', () => {
-    expect(estimateWords(weighedFor(capped, 'pin'))).toEqual({ words: 'Over the pin cap: needs about 4.10 GB, 4.00 GB left for pins', disabled: true })
+    expect(estimateWords(weighedFor(capped, 'pin'))).toEqual({ words: 'Over the pin cap: needs about 4.10\u00a0GB, 4.00\u00a0GB left for pins', disabled: true })
     const held = { ...capped, pinnedBytes: 3 * GB }
-    expect(estimateWords(weighedFor(held, 'pin')).words).toBe('Over the pin cap: needs about 4.10 GB, 1.00 GB left for pins')
-    expect(estimateWords(weighedFor({ ...capped, pinnedBytes: 5 * GB }, 'pin')).words).toBe('Over the pin cap: needs about 4.10 GB, 0 B left for pins')
+    expect(estimateWords(weighedFor(held, 'pin')).words).toBe('Over the pin cap: needs about 4.10\u00a0GB, 1.00\u00a0GB left for pins')
+    expect(estimateWords(weighedFor({ ...capped, pinnedBytes: 5 * GB }, 'pin')).words).toBe('Over the pin cap: needs about 4.10\u00a0GB, 0\u00a0B left for pins')
   })
 
   it('says a size is over the pin cap where the server doesn\'t say the cap, not that it won\'t fit in the memory free', () => {
     const uncapped = { ...capped, availableBytes: 8 * GB, pinCapBytes: undefined, pinnedBytes: undefined }
-    expect(estimateWords(weighedFor(uncapped, 'pin'))).toEqual({ words: 'Over the pin cap: needs about 4.10 GB', disabled: true })
-    expect(estimateWords(weighedFor({ ...capped, memoryBytes: -1 }, 'pin')).words).toBe('Over the pin cap: 4.00 GB left for pins')
+    expect(estimateWords(weighedFor(uncapped, 'pin'))).toEqual({ words: 'Over the pin cap: needs about 4.10\u00a0GB', disabled: true })
+    expect(estimateWords(weighedFor({ ...capped, memoryBytes: -1 }, 'pin')).words).toBe('Over the pin cap: 4.00\u00a0GB left for pins')
     expect(estimateWords(weighedFor({ ...uncapped, memoryBytes: -1 }, 'pin')).words).toBe('Over the pin cap')
   })
 })

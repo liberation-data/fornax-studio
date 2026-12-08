@@ -32,7 +32,7 @@ describe('what a row says under its name', () => {
   })
   it('on a server: where it is, its download\'s progress, or its failure in the server\'s words', () => {
     expect(modelDetail(m({ parts: [] }), SERVER)).toBe(`On ${SERVER}`)
-    expect(modelDetail(m({ download: { state: 'downloading', progress } }), SERVER)).toBe('512 B of 1.00 KB')
+    expect(modelDetail(m({ download: { state: 'downloading', progress } }), SERVER)).toBe('512\u00a0B of 1.00\u00a0KB')
     expect(modelDetail(m({ download: { state: 'downloading', progress: null } }), SERVER)).toBe(`Downloading to ${SERVER}…`)
     expect(modelDetail(m({ download: { state: 'failed', code: 'hub_access_denied', message: 'no access' } }), SERVER)).toBe(`Its download on ${SERVER} failed: no access`)
     expect(modelDetail(m({ download: { state: 'failed', code: null, message: null } }), SERVER)).toBe(`Its download on ${SERVER} failed`)
@@ -52,7 +52,7 @@ describe('a picker', () => {
   })
   it('gives a size it doesn\'t know as a dash', () => {
     expect(sizeWords(-1)).toBe('—')
-    expect(sizeWords(2048)).toBe('2.00 KB')
+    expect(sizeWords(2048)).toBe('2.00\u00a0KB')
   })
 })
 

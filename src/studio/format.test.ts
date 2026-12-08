@@ -3,9 +3,9 @@ import { bytes, partsWords, rate, seconds, splitThinking } from './format'
 
 describe('format', () => {
   it('sizes', () => {
-    expect(bytes(639446688)).toBe('610 MB')
-    expect(bytes(12470694092)).toBe('11.6 GB')
-    expect(bytes(512)).toBe('512 B')
+    expect(bytes(639446688)).toBe('610\u00a0MB')
+    expect(bytes(12470694092)).toBe('11.6\u00a0GB')
+    expect(bytes(512)).toBe('512\u00a0B')
     expect(bytes(null)).toBe('—')
   })
 

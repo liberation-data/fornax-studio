@@ -1,8 +1,11 @@
 /** Sizes and times as the studio shows them. */
 
+/** Between a figure and its unit: a no-break space, so a line never ends between "4.33" and "GB". */
+export const UNIT_SPACE = '\u00a0'
+
 export function bytes(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return '—'
-  if (n < 1024) return `${n} B`
+  if (n < 1024) return `${n}${UNIT_SPACE}B`
   const units = ['KB', 'MB', 'GB', 'TB']
   let v = n / 1024
   let u = 0
@@ -10,7 +13,7 @@ export function bytes(n: number | null | undefined): string {
     v /= 1024
     u++
   }
-  return `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)} ${units[u]}`
+  return `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}${UNIT_SPACE}${units[u]}`
 }
 
 export function seconds(s: number | null | undefined): string {

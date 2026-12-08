@@ -32,17 +32,17 @@ describe('pickerOrder', () => {
 
 describe('pickerDetail', () => {
   it('says the size, then loaded, loading, or that it loads when used and about how long that took', () => {
-    expect(pickerDetail(model('a', { loaded: true }))).toBe('4.10 GB · loaded')
-    expect(pickerDetail(model('a', { loading: true, loadSeconds: 8 }))).toBe('4.10 GB · loading…')
-    expect(pickerDetail(model('a'), true)).toBe('4.10 GB · loading…')
-    expect(pickerDetail(model('a', { loadSeconds: 7.6 }))).toBe('4.10 GB · loads when used, about 8 s')
-    expect(pickerDetail(model('a', { loadSeconds: 0.3 }))).toBe('4.10 GB · loads when used, about 1 s')
-    expect(pickerDetail(model('a', { loadSeconds: 150 }))).toBe('4.10 GB · loads when used, about 3 min')
-    expect(pickerDetail(model('a'))).toBe('4.10 GB · loads when used')
+    expect(pickerDetail(model('a', { loaded: true }))).toBe('4.10\u00a0GB · loaded')
+    expect(pickerDetail(model('a', { loading: true, loadSeconds: 8 }))).toBe('4.10\u00a0GB · loading…')
+    expect(pickerDetail(model('a'), true)).toBe('4.10\u00a0GB · loading…')
+    expect(pickerDetail(model('a', { loadSeconds: 7.6 }))).toBe('4.10\u00a0GB · loads when used, about 8 s')
+    expect(pickerDetail(model('a', { loadSeconds: 0.3 }))).toBe('4.10\u00a0GB · loads when used, about 1 s')
+    expect(pickerDetail(model('a', { loadSeconds: 150 }))).toBe('4.10\u00a0GB · loads when used, about 3 min')
+    expect(pickerDetail(model('a'))).toBe('4.10\u00a0GB · loads when used')
   })
 
   it('then says a stub, its licence and its traits', () => {
-    expect(pickerDetail(model('a', { loaded: true, stub: true, license: 'CC BY-NC 4.0: no commercial use' }))).toBe('4.10 GB · loaded · stub · CC BY-NC 4.0')
+    expect(pickerDetail(model('a', { loaded: true, stub: true, license: 'CC BY-NC 4.0: no commercial use' }))).toBe('4.10\u00a0GB · loaded · stub · CC BY-NC 4.0')
   })
 })
 

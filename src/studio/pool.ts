@@ -21,7 +21,10 @@ export const unloadable = (status: Status | null, pending: ReadonlySet<string>):
 
 export interface Pool {
   readonly state: 'down' | 'loaded' | 'idle'
+  /** The title: what is held, short enough for Desk's widget width. */
   readonly text: string
+  /** Where it is held, under the title, when that isn't this computer: "On the server". */
+  readonly where?: string
   /** More about the figure, for a tooltip: with a server, the size of the files beside what they hold in memory. */
   readonly detail?: string
 }
@@ -33,9 +36,9 @@ export interface Pool {
  */
 export function pool(problem: string | null, loaded: number, loadedBytes: number | undefined, onServer = false, estimate = false): Pool {
   if (problem) return { state: 'down', text: 'Fornax backend not answering' }
-  const where = onServer ? ' on the server' : ''
+  const where = onServer ? { where: 'On the server' } : {}
   const about = estimate && loadedBytes !== undefined ? 'about ' : ''
-  return loaded ? { state: 'loaded', text: `${loaded} loaded${where} · ${about}${bytes(loadedBytes)}` } : { state: 'idle', text: `Nothing loaded${where}` }
+  return loaded ? { state: 'loaded', text: `${loaded} loaded · ${about}${bytes(loadedBytes)}`, ...where } : { state: 'idle', text: 'Nothing loaded', ...where }
 }
 
 /** A sum of sizes, or undefined if one isn't known (-1). */
