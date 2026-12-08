@@ -34,8 +34,11 @@ export interface AboutFacts {
  * install and settings folders, so they don't move. */
 export const STUDIO_NAME = 'Fornax4j Studio'
 export const UNKNOWN = 'unknown'
+
+/** What the Display GPU row is: the GPU this app's windows draw with, which may not be the one models run on (fornax-studio#163). */
+export const DISPLAY_GPU_NOTE = 'What this window draws with. Models run on the engines’ own GPU.'
 const or = (value: string | null | undefined) => value ?? UNKNOWN
-/** Fornax's engines, whose versions are unknown until the backend says them. */
+/** The engines Studio ships, shown as unknown when the backend doesn't say them (one from before it did). */
 const ENGINES = ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp']
 
 export const ROCM_GUIDE = 'https://fornax4j.org/docs/platforms/#linux-amd-with-rocm'
@@ -59,21 +62,21 @@ export function aboutSections(f: AboutFacts): readonly AboutSection[] {
   return [
     { facts: [
       ...(onVulkan && f.rocm
-        ? [fact('GPU engine', engine, 'ROCm is installed too. It is faster for long video, with engines built for it.', { label: 'Fornax on ROCm', url: ROCM_GUIDE })]
+        ? [fact('GPU engine', engine, 'ROCm is installed too. It is faster for long video, with engines built for it.', { label: 'Fornax4j on ROCm', url: ROCM_GUIDE })]
         : [fact('GPU engine', engine)]),
       fact('GPU', `${or(f.gpu)}, driver ${or(f.gpuDriver)}`),
       pathFact('Native libraries', or(f.libraries)),
     ] },
     { title: 'Components', facts: [
       fact(STUDIO_NAME, `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
-      fact('Fornax engine', f.fornaxCommit ? `${or(f.fornax)} (${f.fornaxCommit})` : `${or(f.fornax)}, commit ${UNKNOWN}`),
+      fact('Fornax4j', f.fornaxCommit ? `${or(f.fornax)} (${f.fornaxCommit})` : `${or(f.fornax)}, commit ${UNKNOWN}`),
       ...engines.map(e => fact(e.name, or(e.version))),
       fact('Java', or(f.java)),
       fact('Electron', `${or(f.electron)}, Chromium ${or(f.chromium)}, Node ${or(f.node)}`),
     ] },
     { title: 'This machine', facts: [
       fact('System', or(f.system)),
-      fact('Display GPU', `${or(f.displayGpu)}, driver ${or(f.displayGpuDriver)}`),
+      fact('Display GPU', `${or(f.displayGpu)}, driver ${or(f.displayGpuDriver)}`, DISPLAY_GPU_NOTE),
       pathFact('Models', `${or(f.models)} (${f.modelsBytes == null ? `size ${UNKNOWN}` : bytes(f.modelsBytes)})`, 'The Hugging Face cache, which other programs share'),
       pathFact('Outputs', or(f.outputs)),
       pathFact('Logs', or(f.logs)),
@@ -84,4 +87,4 @@ export function aboutSections(f: AboutFacts): readonly AboutSection[] {
 /** What is running in a few words, for the window's title: the app and its version, and the engine's when it is known.
  * And that the backend is down: the Memory widget says it, but is behind the windows, and not there at all on a small desk. */
 export const shortAbout = (f: AboutFacts | null, problem: string | null = null): string =>
-  `${STUDIO_NAME}${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`
+  `${STUDIO_NAME}${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax4j ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`

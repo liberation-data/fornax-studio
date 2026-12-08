@@ -35,7 +35,7 @@ describe('menuTemplate', () => {
     expect(rows(t, 'Edit')).toEqual(['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'selectAll'])
     expect(rows(t, 'View')).toEqual(['reload', 'forceReload', 'toggleDevTools', 'separator', 'resetZoom', 'zoomIn', 'zoomOut', 'separator', 'togglefullscreen'])
     expect(rows(t, 'Window')).toEqual(['Chat', 'Arrange', 'Image (Minimized)', 'separator', 'minimize', 'zoom', 'close'])
-    expect(rows(t, 'help')).toEqual(['Fornax Website', 'Star Fornax on GitHub', 'Report an Issue…'])
+    expect(rows(t, 'help')).toEqual(['Fornax4j Website', 'Star Fornax4j on GitHub', 'Report an Issue…'])
   })
 
   it('has every command on macOS, with the system\'s own', () => {
@@ -65,7 +65,7 @@ describe('menuTemplate', () => {
     expect(choose).toHaveBeenCalledWith('studio:0:Models…')
     item('Fornax4j Studio', 'Show Log File').click()
     expect(showLog).toHaveBeenCalledOnce()
-    item('help', 'Fornax Website').click()
+    item('help', 'Fornax4j Website').click()
     expect(openLink).toHaveBeenCalledWith('https://fornax4j.org')
   })
 
@@ -91,7 +91,7 @@ describe('menuTemplate', () => {
       const t = template(platform, { menus: cleanMenus(page) })
       expect(titles(t)).toEqual(['Fornax4j Studio', 'Edit', 'View', 'Tools', 'Later', 'Window', 'help'])
       expect(t.at(-1).role).toBe('help')
-      expect(rows(t, 'help')).toEqual(['Studio Guide', 'separator', 'Fornax Website', 'Star Fornax on GitHub', 'Report an Issue…'])
+      expect(rows(t, 'help')).toEqual(['Studio Guide', 'separator', 'Fornax4j Website', 'Star Fornax4j on GitHub', 'Report an Issue…'])
     }
   })
 

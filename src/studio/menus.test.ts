@@ -127,7 +127,7 @@ describe('Help', () => {
   it('has the desktop app\'s Help items, each opening its page', () => {
     const open = vi.fn()
     const list = items(helpMenu(open))
-    expect(list.map(i => ('label' in i ? i.label : i.type))).toEqual(['Fornax Website', 'Star Fornax on GitHub', 'Report an Issue…'])
+    expect(list.map(i => ('label' in i ? i.label : i.type))).toEqual(['Fornax4j Website', 'Star Fornax4j on GitHub', 'Report an Issue…'])
     for (const item of list) if (item.type === 'action') item.onSelect()
     expect(open.mock.calls.map(([url]) => url)).toEqual(HELP_LINKS.map(link => link.url))
   })

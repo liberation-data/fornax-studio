@@ -13,8 +13,8 @@ const WINDOWS = ['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcr
  * library's repo, so the one count people see on GitHub and fornax4j.org grows.
  */
 export const HELP_LINKS: readonly { label: string; url: string }[] = [
-  { label: 'Fornax Website', url: 'https://fornax4j.org' },
-  { label: 'Star Fornax on GitHub', url: 'https://github.com/liberation-data/fornax4j' },
+  { label: 'Fornax4j Website', url: 'https://fornax4j.org' },
+  { label: 'Star Fornax4j on GitHub', url: 'https://github.com/liberation-data/fornax4j' },
   { label: 'Report an Issue…', url: 'https://github.com/liberation-data/fornax-studio/issues/new' },
 ]
 
