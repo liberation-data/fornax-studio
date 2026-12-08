@@ -6,7 +6,8 @@ import type { Model, Placement } from './api'
  * - here (`local`): Load and Unload, as before; nothing pins on this computer;
  * - on a server that loads on request (`server`): all four, hosted too. The host's server is the one Studio is meant to
  *   load models on: the person gets models there and loads them for the apps that use it;
- * - on a server older than its model routes (`off`), or one that can't load from here: none, and a line says why.
+ * - on a server older than its model routes (`off`), or one that can't load from here: none, and a line says why;
+ * - hosted with no server (the host's Fornax4j server is off, or it has none): none, and a line says so.
  */
 export interface ModelActions {
   /** Load and Unload. */
@@ -19,6 +20,9 @@ export interface ModelActions {
 
 const HERE: ModelActions = { load: true, pin: false, note: null }
 const NONE: ModelActions = { load: false, pin: false, note: null }
+
+/** Said hosted when the host gave Studio no Fornax4j server to load on: nothing loads on the host's computer. */
+export const HOST_SERVER_OFF = 'The host’s Fornax4j server is off, so models can’t be loaded here. Turn it on in the host to load one.'
 
 /**
  * The actions in a placement (`undefined` while it is read, null where it can't be: an older backend). Until it is
@@ -33,8 +37,9 @@ export function modelActions(placement: Placement | null | undefined, hosted: bo
     if (use === 'off') return { ...NONE, note: `${placement.server ?? 'The server'} manages its own models: it is older than the routes Studio loads them through.` }
     return NONE
   }
-  // hosted with no server, nothing runs here: the host didn't connect Studio to one
-  return hosted || use !== 'local' ? NONE : HERE
+  // Hosted with no server, nothing runs here: the host didn't connect Studio to one, so the line says why there is no Load.
+  if (hosted) return { ...NONE, note: HOST_SERVER_OFF }
+  return use !== 'local' ? NONE : HERE
 }
 
 /**
