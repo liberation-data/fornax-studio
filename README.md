@@ -185,7 +185,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Where the host's theme has a wallpaper, Studio draws no brick wall of its own and the desk shows the host's. The launch line:
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
 
 | Field | |
 |---|---|
