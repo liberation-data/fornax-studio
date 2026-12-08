@@ -56,6 +56,26 @@ export function estimateWords(e: ContextEstimate | undefined | null): { words: s
   }
 }
 
+/** The code a server's refusal of a prompt longer than the model's context carries (OpenAI's), in Studio's chat error. */
+export const CONTEXT_FULL = 'context_length_exceeded'
+
+/**
+ * What the chat says of a prompt longer than the model's context, with the size it has where it is known, and the remedy:
+ * a larger context where the model offers one, else a shorter conversation.
+ */
+export function tooLongWords(name: string, context: number | null, larger: boolean): string {
+  const has = context != null && context > 0 ? `’s ${tokensWords(context)} context` : '’s context'
+  return larger
+    ? `Too long for ${name}${has}. Load it with a larger context in Models.`
+    : `Too long for ${name}${has}. Clear the conversation, or send less.`
+}
+
+/** The size to start on when a larger context is asked for: the smallest offered above the one that was too small. */
+export function largerChoice(sizes: readonly number[], above: number | null): number | null {
+  if (above == null) return null
+  return sizes.find(n => n > above) ?? null
+}
+
 /**
  * The size to have chosen once the sizes are weighed: the one chosen where it fits (or isn't known not to), else the
  * largest smaller one that fits, else none, so a size that won't fit is never left chosen.

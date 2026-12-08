@@ -30,7 +30,7 @@ describe('the context sheet, as it is used', () => {
   let asked: { id: string; sizes: readonly number[]; signal: AbortSignal; answer: (e: ContextEstimate[]) => void; fail: (e: Error) => void }[]
   let chosen: number[]
   let cancelled: number
-  const render = (model: Model = qwen(), action: ContextAction = 'load') => {
+  const render = (model: Model = qwen(), action: ContextAction = 'load', above: number | null = null) => {
     const effects: (() => void)[] = []
     let at = 0
     const cell = <T,>(first: () => T) => {
@@ -62,12 +62,12 @@ describe('the context sheet, as it is used', () => {
       },
     } as never
     tree = ContextSheet({
-      model, action, onChoose: n => chosen.push(n), onCancel: () => { cancelled++ },
+      model, action, above, onChoose: n => chosen.push(n), onCancel: () => { cancelled++ },
       estimate: (id, sizes, signal) => new Promise((answer, fail) => asked.push({ id, sizes, signal, answer, fail })),
     })
     hooks.current = null
     effects.forEach(f => f())
-    if (effects.length) render(model, action)
+    if (effects.length) render(model, action, above)
   }
   const all = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(all)
     : node && typeof node === 'object' && 'props' in node
@@ -92,6 +92,16 @@ describe('the context sheet, as it is used', () => {
     expect(radios().value).toBe('8192')
     expect(button('Load').disabled).toBe(false)
     expect(sheet().title).toBe('Load Qwen3')
+  })
+
+  it('asked for one larger than a size that was too small, starts on the smallest above it, and never falls back to that size', async () => {
+    render(qwen(), 'load', 8192)
+    expect(radios().value).toBe('32768')
+    asked[0]!.answer([fit(8192), fit(32768, false), fit(40960, false)])
+    await settle()
+    render(qwen(), 'load', 8192)
+    expect(radios().value).toBeNull()
+    expect(button('Load').disabled).toBe(true)
   })
 
   it('holds back a size that won\'t fit, and Load while it is chosen', async () => {

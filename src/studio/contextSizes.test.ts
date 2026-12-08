@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ContextEstimate } from './api'
 import { contextOptions } from './ContextSheet'
-import { choiceLabel, contextChoices, contextWords, estimateWords, fittingChoice, offersContext, tokensWords } from './contextSizes'
+import { choiceLabel, contextChoices, contextWords, estimateWords, fittingChoice, largerChoice, offersContext, tokensWords, tooLongWords } from './contextSizes'
 
 const GB = 2 ** 30
 const estimate = (e: Partial<ContextEstimate> & { contextLength: number }): ContextEstimate =>
@@ -110,5 +110,20 @@ describe('the size chosen, once they are weighed', () => {
     expect(fittingChoice(32768, sizes, weighed(true, false, false))).toBe(8192)
     expect(fittingChoice(8192, sizes, weighed(false, false, false))).toBeNull()
     expect(fittingChoice(null, sizes, weighed())).toBeNull()
+  })
+})
+
+describe('a prompt longer than the context', () => {
+  it('is said with the size the model has, and what to do: a larger context where it offers one, else less', () => {
+    expect(tooLongWords('Qwen3', 8192, true)).toBe('Too long for Qwen3’s 8K context. Load it with a larger context in Models.')
+    expect(tooLongWords('Qwen3', 40960, false)).toBe('Too long for Qwen3’s 40K context. Clear the conversation, or send less.')
+    expect(tooLongWords('Qwen3', null, false)).toBe('Too long for Qwen3’s context. Clear the conversation, or send less.')
+  })
+
+  it('asks for the smallest size above the one that was too small, and none past the largest', () => {
+    expect(largerChoice([8192, 32768, 40960], 8192)).toBe(32768)
+    expect(largerChoice([8192, 32768, 40960], 20000)).toBe(32768)
+    expect(largerChoice([8192, 32768, 40960], 40960)).toBeNull()
+    expect(largerChoice([8192, 32768, 40960], null)).toBeNull()
   })
 })

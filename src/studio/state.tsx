@@ -35,6 +35,21 @@ interface Studio {
   unseen: Unseen
   /** A window has a result: unseen, unless the window is looked at. Windows call it through useFinished. */
   finished: (window: WindowId | null, result: string) => void
+  /**
+   * A larger context asked for from another window (a chat whose prompt was too long): the model, and the size that was
+   * too small. The Models window takes it up, opening its picker once the model is unloaded.
+   */
+  largerContext: LargerContext | null
+  /** Opens the Models window to choose a larger context for the model: `above` is the size that was too small; null, once the Models window has taken the ask up, clears it. */
+  askLargerContext: (ask: LargerContext | null) => void
+}
+
+/** A larger context asked for: the model, the size that was too small, where it is known, and whether it was pinned. */
+export interface LargerContext {
+  readonly id: string
+  readonly above: number | null
+  /** The unload unpins it, so the picker pins it again with the size chosen rather than only loading it. */
+  readonly pinned: boolean
 }
 
 const StudioContext = createContext<Studio | null>(null)
@@ -108,6 +123,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [wanted, setWanted] = useState<Partial<Record<Kind, string>>>({})
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
+  const [largerContext, setLargerContext] = useState<LargerContext | null>(null)
 
   const [outage] = useState(outages)
 
@@ -188,9 +204,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const unload = useCallback((id: string) => track(id, () => unloadModel(id)), [track])
   const pin = useCallback((id: string, pinned: boolean, contextLength?: number) => track(id, () => pinModel(id, pinned, contextLength)), [track])
 
+  const askLargerContext = useCallback((ask: LargerContext | null) => {
+    setLargerContext(ask)
+    if (ask) desk.open('models')
+  }, [desk])
+
   const value = useMemo(
-    () => ({ status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished }),
-    [status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished],
+    () => ({ status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished, largerContext, askLargerContext }),
+    [status, problem, refresh, chosen, choose, load, unload, pin, pending, failures, unseen, finished, largerContext, askLargerContext],
   )
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>
 }
