@@ -12,8 +12,8 @@ export interface Searchable {
 }
 
 /**
- * The kind of a model added by reference ("Added by you"): Studio is told none for one (an AddedModel, and the lookup it
- * comes from, carry no kind and no pooling type), so it is unknown, and an unknown kind is listed under Chat (modelKinds).
+ * The kind of a model added by reference ("Added by you") whose lookup couldn't read one from its GGUF, or that was added
+ * before Studio kept it (an AddedModel's null kind): an unknown kind is listed under Chat (modelKinds).
  * It is Studio's word, not the model's, so the search doesn't match on it.
  */
 export const UNKNOWN_KIND = 'unknown'

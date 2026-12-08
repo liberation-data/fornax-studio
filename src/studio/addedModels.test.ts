@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADDED_KEY, addModel, loadAdded, removeAdded } from './addedModels'
+import { ADDED_KEY, addModel, addedKind, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 
 function memory(initial: Record<string, string> = {}): Storage {
@@ -42,6 +42,11 @@ describe('added models', () => {
     const { kind: _, ...older } = added('acme/old-GGUF:Q4_K_M')
     expect(loadAdded(memory({ [ADDED_KEY]: JSON.stringify([older]) }))[0]?.kind).toBeNull()
     for (const kind of [42, 'Embedding!', '<b>']) expect(loadAdded(memory({ [ADDED_KEY]: JSON.stringify([{ ...older, kind }]) }))[0]?.kind).toBeNull()
+  })
+
+  it('keeps a lookup\'s kind the same way when it is added as when it is read back', () => {
+    expect(addedKind('embedding')).toBe('embedding')
+    for (const kind of [null, undefined, 42, 'Embedding!', '<b>', '']) expect(addedKind(kind)).toBeNull()
   })
 
   it('reads nothing it can\'t trust: no storage, bad JSON, or entries that aren\'t references with a web card', () => {

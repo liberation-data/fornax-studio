@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { AddModel, pinned } from './AddModel'
 import { AddedByYou } from './AddedByYou'
-import { addModel, loadAdded, removeAdded } from './addedModels'
+import { addModel, addedKind, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
 import { catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, addedFailuresOf, setFailure, setStateShown, withoutRefusals } from './downloads'
@@ -231,13 +231,14 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
 
   const add = useCallback((lookup: ModelLookup) => {
     const ref = pinned(lookup)
+    const kind = addedKind(lookup.kind)
     setAdded(addModel({
       ref, license: lookup.license, licenseLink: lookup.licenseLink, cardUrl: lookup.cardUrl,
-      files: lookup.files.map(f => f.path), server: downloads.server, added: new Date().toISOString(), kind: lookup.kind ?? null,
+      files: lookup.files.map(f => f.path), server: downloads.server, added: new Date().toISOString(), kind,
     }))
     setAdding(null)
     watch(ref)
-    onAdded(lookup.kind ?? null)
+    onAdded(kind)
   }, [downloads, watch, onAdded])
   const mine = useMemo(() => added.filter(m => m.server === downloads.server), [added, downloads])
   const mineShown = useMemo(() => matching(mine.filter(m => inSegment(segment, addedSearchable(m))), query, addedSearchable), [mine, segment, query])

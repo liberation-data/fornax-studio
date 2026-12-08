@@ -277,6 +277,9 @@ describe('the Models window\'s models added by you', () => {
     expect(onSegment).not.toHaveBeenCalled()
     getModels.current?.onAdded?.('chat')
     expect(onSegment).toHaveBeenLastCalledWith('all')
+    onSegment.mockClear()
+    getModels.current?.onAdded?.(null)
+    expect(onSegment, 'a kind the lookup couldn\'t tell is listed under Chat, not Embedding').toHaveBeenLastCalledWith('all')
   })
 
   it('aren\'t listed under Tools, Studio being told nothing of what they do', () => {
@@ -306,6 +309,15 @@ describe('the Models window\'s models added by you', () => {
     const shown = segmentsShown([{ kind: 'image' }, { kind: 'video' }, ...offered], matching(offered, 'tiny', o => o))
     expect(shown.map(s => [s.value, s.count])).toEqual([['all', 1], ['chat', 1], ['image', 0], ['video', 0]])
     expect(offered.every(o => o.kind === UNKNOWN_KIND)).toBe(true)
+  })
+
+  it('are offered, matched and counted while searching by the kind the lookup said (fornax-studio#139)', () => {
+    const embed = { ...mine[0]!, ref: 'acme/embed-GGUF:Q8_0', kind: 'embedding' }
+    const offered = offeredSearchable([], [embed, ...mine], () => false)
+    expect(offered[0]?.kind).toBe('embedding')
+    const shown = segmentsShown([{ kind: 'image' }, ...offered], matching(offered, 'acme', o => o))
+    expect(shown.map(s => [s.value, s.count])).toEqual([['all', 3], ['chat', 2], ['image', 0], ['embedding', 1]])
+    expect(matching(offered, 'embedding', o => o).map(o => o.name)).toEqual(['acme/embed-GGUF:Q8_0'])
   })
 
   it('aren\'t matched by their unknown kind, Studio\'s word and not theirs, but are by their repo', () => {
