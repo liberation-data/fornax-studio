@@ -104,7 +104,7 @@ jobs:
           set -euo pipefail
           server=dist/linux-unpacked/resources/server
           test -f "$server/fornax-studio-server.jar"
-          for lib in libfornax_llama libstable-diffusion libfornax_acestep libfornax_yue2 libfornax_whisper; do test -f "$server/native/$lib.so"; done
+          for lib in libfornax_llama libfornax_tts libstable-diffusion libfornax_acestep libfornax_yue2 libfornax_whisper libfornax_demucs; do test -f "$server/native/$lib.so"; done
           test -x "$server/jre/bin/java"
           "$server/jre/bin/java" -version
 
