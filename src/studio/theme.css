@@ -174,8 +174,9 @@
  * below by the glow of its mouth. Drawn the same in Fornax's light and dark, as Drivine's water is: it is the place,
  * not a colour. The neutral set has a plain wall.
  */
-.studio-screen .desk-stage { background: none; }
-.studio {
+/* Hosted with the host's wallpaper (hosted.ts, wearHostTheme), none of this is drawn: Desk's stage shows the wallpaper. */
+:root:not([data-host-wallpaper]) .studio-screen .desk-stage { background: none; }
+:root:not([data-host-wallpaper]) .studio {
   background:
     radial-gradient(120% 70% at 50% 108%, var(--studio-glow), transparent 62%),
     repeating-linear-gradient(0deg, var(--studio-brick) 0 1px, transparent 1px 28px),
@@ -184,8 +185,9 @@
     var(--studio-wall);
 }
 
-.studio-screen .desk-stage > .studio-hint { color: var(--studio-on-wall); text-shadow: var(--studio-on-wall-shadow); }
-.studio-screen .desk-stage > .studio-hint h2 { color: var(--studio-on-wall-title); }
+/* Words on the wall in its own colours; on a host's wallpaper, in the desk's, as the host's other apps are. */
+:root:not([data-host-wallpaper]) .studio-screen .desk-stage > .studio-hint { color: var(--studio-on-wall); text-shadow: var(--studio-on-wall-shadow); }
+:root:not([data-host-wallpaper]) .studio-screen .desk-stage > .studio-hint h2 { color: var(--studio-on-wall-title); }
 
 /* The menu bar: frosted glass over the brick, lit at its top edge. */
 .studio > .desk-menubar {

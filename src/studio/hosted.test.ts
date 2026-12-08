@@ -6,7 +6,7 @@ import { createDesk } from '@liberation-data/desk'
 import { DeskProvider } from '@liberation-data/desk/react'
 import { App, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS, dockImage } from './dockIcons'
-import { HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
+import { HOST_WALLPAPER, HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
 import { Models } from './Models'
 import { StudioProvider } from './state'
@@ -132,5 +132,26 @@ describe('the host’s theme', () => {
     expect(set.get('--desk-surface')).toBe('#111')
     expect(set.has('--desk-accent')).toBe(false)
     expect(set.has('--desk-on-accent')).toBe(false)
+  })
+
+  it('says on the root whether the host gave a wallpaper, for the desk to show it in place of Studio’s wall', () => {
+    const attributes = new Set<string>()
+    const root = {
+      ownerDocument: {},
+      style: { cssText: '', setProperty: () => {}, removeProperty: () => {}, getPropertyValue: () => '' },
+      setAttribute: (name: string) => attributes.add(name), removeAttribute: (name: string) => attributes.delete(name),
+      getAttribute: () => null, dataset: {},
+    } as unknown as HTMLElement
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-wallpaper': 'url(blob:x)' } }, root)
+    expect(attributes.has(HOST_WALLPAPER)).toBe(true)
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
+    expect(attributes.has(HOST_WALLPAPER)).toBe(false)
+    wearHostTheme({ mode: 'light', look: 'mac', tokens: {}, wallpaper: 'linear-gradient(red, blue)' }, root)
+    expect(attributes.has(HOST_WALLPAPER)).toBe(true)
+    wearHostTheme({ mode: 'light', look: 'mac', tokens: { '--desk-wallpaper': ' ' }, wallpaper: '' }, root)
+    expect(attributes.has(HOST_WALLPAPER)).toBe(false)
+    // Desk lets a wallpaper field win over the token, so a blank field leaves the desk with none.
+    wearHostTheme({ mode: 'light', look: 'mac', tokens: { '--desk-wallpaper': 'url(blob:x)' }, wallpaper: '' }, root)
+    expect(attributes.has(HOST_WALLPAPER)).toBe(false)
   })
 })
