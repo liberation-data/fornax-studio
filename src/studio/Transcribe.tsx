@@ -98,7 +98,7 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-/** Speech in, text out, through Whisper (whisper.cpp, each word timed) or Qwen3-ASR (llama.cpp's mtmd, faster, text alone). */
+/** Speech in, text out, through Whisper (whisper.cpp, each word timed) or Qwen3-ASR (llama.cpp's mtmd, faster, text alone), or on a server (text alone). */
 export function TranscribeWindow() {
   const { chosen, status, refresh } = useStudio()
   const finished = useFinished()

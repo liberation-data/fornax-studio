@@ -24,7 +24,7 @@ export const stoppedImage = (on: string | null): string => on
   ? serverFinishes(on, 'image')
   : 'Stopped. The backend cancels the image at its next step.'
 
-/** A prompt in, an image out, through stable-diffusion.cpp: with the steps as they go and the time each took. */
+/** A prompt in, an image out, through stable-diffusion.cpp (with the steps as they go and the time each took), or on a server. */
 export function ImageWindow() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()

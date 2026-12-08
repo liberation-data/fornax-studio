@@ -215,6 +215,8 @@ export interface SongDone {
   realtime: number
   /** Null for a run on a server, which doesn't say how it resolved the request. */
   request: Record<string, unknown> | null
+  /** The seed a server made it with, as its null request can't say it (fornax-studio#143); absent from a run here. */
+  seed?: number
   /** The ABC score YuE2 composed before it sang (null for ACE-Step). */
   score: string | null
   license: string | null

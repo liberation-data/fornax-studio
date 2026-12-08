@@ -41,7 +41,7 @@ export function songRequest(model: string, form: { caption: string; lyrics: stri
   return { ...common, bpm: form.bpm, keyscale: form.keyscale.trim() || 'C major', steps: form.steps }
 }
 
-/** A description and lyrics in, a song out, through acestep.cpp or yue2.cpp: played here, with how long it took to make. */
+/** A description and lyrics in, a song out, through acestep.cpp or yue2.cpp, or on a server: played here, with how long it took to make. */
 export function Song() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
@@ -167,6 +167,7 @@ export function Song() {
                 ['Audio', seconds(m.audioSeconds)],
                 ['Speed', `${m.realtime.toFixed(1)}× real time`],
                 ...(m.loadSeconds != null ? [['Load', seconds(m.loadSeconds)] as const] : []),
+                ...(m.seed != null ? [['Seed', String(m.seed)] as const] : []),
                 ...ranOnFigure(m.ranOn),
               ]} />
               <p className="desk-text-small desk-text-muted">{m.modelName} · {m.caption}</p>
