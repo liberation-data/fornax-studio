@@ -31,8 +31,19 @@ export function listState(m: Model, pending: boolean, server: string | null = nu
 export function modelDetail(m: Model, server: string | null | undefined): string {
   if (m.download?.state === 'failed') return `Its download on ${server ?? 'the server'} failed${m.download.message ? `: ${m.download.message}` : ''}`
   if (m.download?.state === 'downloading') return m.download.progress ? progressWords(m.download.progress) : `Downloading to ${server ?? 'the server'}…`
-  if (server) return serverOnly(m.kind) ? `On ${server}, for its other apps` : `On ${server}`
+  if (server) return (serverOnly(m.kind) ? `On ${server}, for its other apps` : `On ${server}`) + servedAs(m)
   return m.available ? partsWords(m.parts) : `Missing: ${m.parts.filter(p => !p.present).map(p => `${p.repo} ${p.file}`).join('; ')}`
+}
+
+/**
+ * The reference a server serves a model as, after its title, when the title isn't it: a model outside the catalogue is
+ * titled from its reference (fornax-studio#107), so the whole reference is still to be seen.
+ */
+export function servedAs(m: Pick<Model, 'id' | 'name'>): string {
+  const colon = m.id.indexOf(':')
+  const served = colon < 0 ? m.id : m.id.slice(colon + 1)
+  // a catalogue id (`qwen3-0.6b`) is no reference: a catalogue set's title says it
+  return served.includes('/') && served !== m.name ? ` · ${served}` : ''
 }
 
 /** Why a picker can't offer a model, pointing to the Models window. */
