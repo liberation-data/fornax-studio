@@ -57,7 +57,18 @@ export interface ContextEstimate {
   fits: boolean
   budgetBytes: number
   availableBytes: number
-  reason: 'context_too_large' | 'insufficient_memory' | null
+  /** Why it wouldn't fit; for a pin weighed as one (weighedFor), over the server's pin cap too. */
+  reason: 'context_too_large' | 'insufficient_memory' | 'pin_cap_exceeded' | null
+  /**
+   * Whether a pin with the size would be let in now: the load's check and the server's pin cap. Absent from a backend or
+   * server older than it (or null), where a pin is weighed as a load is.
+   */
+  pinFits?: boolean | null
+  /** Why a pin wouldn't be: as `reason`, or over the server's pin cap. */
+  pinReason?: 'context_too_large' | 'insufficient_memory' | 'pin_cap_exceeded' | null
+  /** The server's cap on what its pins hold, and what the other pinned models hold of it. */
+  pinCapBytes?: number
+  pinnedBytes?: number
 }
 
 export type ModelDownload =

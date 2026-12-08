@@ -50,6 +50,11 @@ export function estimateWords(e: ContextEstimate | undefined | null): { words: s
   const needs = e.memoryBytes >= 0 ? bytes(e.memoryBytes) : null
   if (e.fits) return { words: needs ? `About ${needs}; ${bytes(e.availableBytes)} free` : `${bytes(e.availableBytes)} free`, disabled: false }
   if (e.reason === 'context_too_large') return { words: 'Longer than the model was trained for', disabled: true }
+  if (e.reason === 'pin_cap_exceeded') {
+    // Where the server doesn't say its cap, what is left for pins isn't known: the memory free isn't it.
+    const left = e.pinCapBytes != null ? `${bytes(Math.max(0, e.pinCapBytes - (e.pinnedBytes ?? 0)))} left for pins` : null
+    return { words: `Over the pin cap${needs ? `: needs about ${needs}` : ''}${left ? `${needs ? ',' : ':'} ${left}` : ''}`, disabled: true }
+  }
   return {
     words: needs ? `Won’t fit: needs about ${needs}, ${bytes(e.availableBytes)} free` : `Won’t fit: ${bytes(e.availableBytes)} free`,
     disabled: true,
@@ -74,6 +79,14 @@ export function tooLongWords(name: string, context: number | null, larger: boole
 export function largerChoice(sizes: readonly number[], above: number | null): number | null {
   if (above == null) return null
   return sizes.find(n => n > above) ?? null
+}
+
+/**
+ * A size's estimate as the action weighs it: a pin by whether a pin would be let in (the server's pin cap too), where the
+ * estimate says so; a load, or a pin weighed by a backend older than that, by whether a load would.
+ */
+export function weighedFor(e: ContextEstimate, action: 'load' | 'pin'): ContextEstimate {
+  return action === 'pin' && e.pinFits != null ? { ...e, fits: e.pinFits, reason: e.pinReason ?? null } : e
 }
 
 /**

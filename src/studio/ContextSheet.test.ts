@@ -104,6 +104,20 @@ describe('the context sheet, as it is used', () => {
     expect(button('Load').disabled).toBe(true)
   })
 
+  it('pinning, holds back a size over the server\'s pin cap that a load would fit', async () => {
+    render(qwen(), 'pin')
+    asked[0]!.answer([
+      { ...fit(8192), pinFits: true, pinReason: null, pinCapBytes: 4 * GB, pinnedBytes: 0 },
+      { ...fit(32768), memoryBytes: 4.1 * GB, pinFits: false, pinReason: 'pin_cap_exceeded', pinCapBytes: 4 * GB, pinnedBytes: 0 },
+      { ...fit(40960), pinFits: false, pinReason: 'pin_cap_exceeded', pinCapBytes: 4 * GB, pinnedBytes: 0 },
+    ])
+    await settle()
+    render(qwen(), 'pin')
+    expect(radios().options.map(o => o.disabled)).toEqual([false, true, true])
+    expect(radios().options[1]!.description).toBe('Over the pin cap: needs about 4.10 GB, 4.00 GB left for pins')
+    expect(radios().value).toBe('8192')
+  })
+
   it('holds back a size that won\'t fit, and Load while it is chosen', async () => {
     render()
     asked[0]!.answer([fit(8192), fit(32768), fit(40960, false)])
