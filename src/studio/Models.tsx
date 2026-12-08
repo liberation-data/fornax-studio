@@ -39,7 +39,7 @@ const KIND = {
 
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
- * One filter row narrows both lists: a segment per kind there is a model of (modelKinds), and a search across every kind
+ * One filter row narrows both lists: a segment per kind there is a model of, and Tools when one calls tools (modelKinds), and a search across every kind
  * that counts its matches in each; it lasts while the window is open and is not kept.
  *
  * With a server, the list is the server's and its models are loaded, unloaded and pinned there, when the server takes those
