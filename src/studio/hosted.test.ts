@@ -1,11 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
 import { DeskProvider } from '@liberation-data/desk/react'
 import { App, HintPanel, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
-import { DOCK_ICONS, dockImage } from './dockIcons'
+import { DOCK_ICONS } from './dockIcons'
+import { glyphSvg, withHostImages } from './hostDock'
 import { HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
 import { Models } from './Models'
@@ -30,18 +30,37 @@ describe('hosted', () => {
     expect(['song', 'video', 'memory'].every(shownWhen(false))).toBe(true)
   })
 
-  it('has a dock of the work the host’s server does, each with a PNG on Studio’s origin for the host to draw', () => {
+  it('has a dock of the work the host’s server does, and sends no tile of its own for the host to draw (#165)', () => {
     const items = dockFor(true).filter(entry => entry.type === 'item')
     expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'song', 'inspect', 'transcribe'])
-    for (const item of items) expect(item.type === 'item' && item.image).toBe(`/dock/${item.id}.png`)
+    for (const item of items) expect(item.type === 'item' && item.image).toBeUndefined()
     expect(dockFor(false)).toHaveLength(dockFor(true).length + 2)
   })
 
-  it('has a PNG in public/dock for every glyph, as scripts/dock-images.ts makes them', () => {
-    for (const id of Object.keys(DOCK_ICONS) as (keyof typeof DOCK_ICONS)[]) {
-      const file = `public${dockImage(id)}`
-      expect(existsSync(file), file).toBe(true)
-      expect(readFileSync(file).subarray(1, 4).toString()).toBe('PNG')
+  it('hosted, gives each item its glyph’s picture once drawn, and none before, so the host draws its own tile behind it (#165)', () => {
+    const drawn = withHostImages(dockFor(true), { chat: 'data:image/png;base64,AAAA' })
+    const image = (id: string) => drawn.find(entry => entry.type === 'item' && entry.id === id)
+    expect(image('chat')).toMatchObject({ image: 'data:image/png;base64,AAAA' })
+    expect(image('models')).not.toHaveProperty('image')
+    expect(drawn.map(entry => entry.type === 'item' ? entry.id : entry.type)).toEqual(dockFor(true).map(entry => entry.type === 'item' ? entry.id : entry.type))
+  })
+
+  it('draws a hosted glyph in the host’s dock ink, on nothing: no tile and none of Studio’s ember (#165)', () => {
+    for (const path of Object.values(DOCK_ICONS)) {
+      const svg = glyphSvg(path, 'rgb(255, 255, 255)')
+      expect(svg).toContain('stroke="rgb(255, 255, 255)"')
+      expect(svg).toContain(`d="${path}"`)
+      expect(svg).not.toMatch(/<rect|<linearGradient|#d9601f|#a63d0c/i)
+      expect(svg).toContain('fill="none"')
+    }
+  })
+
+  it('standalone, keeps its own tiles: every item drawn from its glyph, and no picture for a host', () => {
+    const items = dockFor(false).filter(entry => entry.type === 'item')
+    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe', 'memory'])
+    for (const item of items) {
+      expect(item.type === 'item' && item.icon).toBeTruthy()
+      expect(item.type === 'item' && item.image).toBeUndefined()
     }
   })
 
