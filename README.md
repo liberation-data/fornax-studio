@@ -117,7 +117,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   percent, once any audio being encoded is done. A transcript from Qwen3-ASR that may be cut short is marked.
 - **Memory**: the models loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's own memory
   use. Unload one, or all that aren't in use. A Desk widget in the desk's top right corner says the same in brief, with
-  the GPU engine, and opens this window. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
+  the GPU engine, and opens this window; with a Fornax4j server, and hosted, it says what is loaded on the server, by
+  Studio or any other client, or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
