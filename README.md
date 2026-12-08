@@ -58,7 +58,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   default, 8K, 32K and 128K where its window holds them, and its window (the most it was trained for), each with the
   memory it would take and what is free, here or on the server; a size that won't fit can't be chosen, and says why. A
   loaded or loading model's row says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
-  context it has; to load one with another, unload it first. A search at the top
+  context it has; to load one with another, unload it first. Hosted with no Fornax4j server (the launch line's `fornax` is
+  `null`), the list has no Load either, and says the host's server is off and that it is turned on in the host. A search at the top
   filters both lists by name, engine, kind, repo and licence (every word must match; Esc clears it); it lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
@@ -187,14 +188,14 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. The launch line:
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Where the host's theme has a wallpaper, Studio draws no brick wall of its own and the desk shows the host's. The launch line:
 
 | Field | |
 |---|---|
 | `schema` | `1` |
 | `deskSession` | `{ secret, workspace: "fornax-studio", origin }`: this launch's secret, and the origin Studio listens on |
 | `listen` | `{ host: "127.0.0.1", port }` |
-| `fornax` | `{ origin, key }`, the host's Fornax4j server and its key, or `null` |
+| `fornax` | `{ origin, key }`, the host's Fornax4j server and its key, or `null` when it has none running: the backend then runs no model, and Models says the host's server is off |
 | `dataDir` | an absolute path: Studio's own folder (`FORNAX_STUDIO_HOME`) |
 | `java` | optional: the absolute path of the host's `java` executable (`<java home>/bin/java`, not the Java home), a Java of at least `deskHost.hostJava.feature` and with its `modules`, with no control characters or line breaks in it. The backend runs on it, as `FORNAX_STUDIO_JAVA`. Absent or `null`, it runs on Studio's `server/jre` |
 
