@@ -26,10 +26,21 @@ export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fo
 /** Desk's tokens that are Studio's own accent, kept when the host's theme is worn. */
 const OWN_TOKENS = new Set(['--desk-accent', '--desk-on-accent'])
 
-/** The host's theme, worn with Studio's own accent: light or dark, the look and every other token are the host's. */
+/** The root's attribute that says the host gave a wallpaper: Studio's own wall is then not drawn over it (theme.css). */
+export const HOST_WALLPAPER = 'data-host-wallpaper'
+
+/**
+ * The host's theme, worn with Studio's own accent: light or dark, the look and every other token are the host's. Where
+ * it has a wallpaper (its own, or a `--desk-wallpaper` token), the root says so, and the desk shows it in place of
+ * Studio's fornax wall.
+ */
 export function wearHostTheme(theme: DeskTheme, root?: HTMLElement): void {
   const tokens = Object.fromEntries(Object.entries(theme.tokens ?? {}).filter(([name]) => !OWN_TOKENS.has(name)))
   applyTheme({ ...theme, tokens }, root)
+  const on = root ?? document.documentElement
+  // An empty one draws nothing, so Studio's wall stays; Desk lets the wallpaper field win over the token.
+  if ((theme.wallpaper ?? tokens['--desk-wallpaper'])?.trim()) on.setAttribute(HOST_WALLPAPER, '')
+  else on.removeAttribute(HOST_WALLPAPER)
 }
 
 /** The bridge's one-time login token, which Desk's `DeskHostBridge` doesn't declare: the host adds it. */
