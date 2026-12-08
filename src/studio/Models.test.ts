@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
-import { ModelLists, Models, NoMatches } from './Models'
+import { ModelLists, Models, NoMatches, detailWithContext, sized, stillSizing } from './Models'
 import { HOST_SERVER_OFF, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
@@ -315,5 +315,68 @@ describe('with a server, the server\'s models', () => {
     const html = draw('')
     expect(html).toContain(`Studio couldn&#x27;t list the server&#x27;s models: can&#x27;t reach the server (${SERVER})`)
     expect(html).toContain(`${SERVER} serves no model Studio runs yet.`)
+  })
+})
+
+describe('a context size, for a model that takes one (#103)', () => {
+  const SERVER = 'https://fornax.example:8443'
+  const THERE: ModelActions = { load: true, pin: true, note: null }
+  const sizedModel = (extra: Partial<Model> = {}) =>
+    model('chat:qwen3-0.6b', 'Qwen3 0.6B', { parts: [], takesContext: true, contextLength: 8192, maxContextLength: 40960, ...extra })
+  /** The buttons in the model's action cell, by their words, each pressed. */
+  const press = (m: Model) => {
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null }))
+    const cell = table.columns.find(c => c.key === 'action')?.render?.(m as never)
+    const found: ReactElement<{ onClick: () => void; children: ReactNode }>[] = []
+    const walk = (node: unknown) => {
+      if (!isValidElement<{ children?: ReactNode }>(node)) return
+      if (node.type === Button) found.push(node as ReactElement<{ onClick: () => void; children: ReactNode }>)
+      ;[node.props.children].flat().forEach(walk)
+    }
+    walk(cell)
+    for (const b of found) b.props.onClick()
+    return found.map(b => b.props.children)
+  }
+
+  it('asks which size before it loads or pins one not loaded, and loads or pins any other at once', () => {
+    const load = vi.fn(), pin = vi.fn()
+    given({ ...status(sizedModel()), cacheRoot: null, server: SERVER } as unknown as Status)
+    studio.current = { ...studio.current, load, pin }
+    expect(press(sizedModel())).toEqual(['Load…', 'Pin…'])
+    expect(load).not.toHaveBeenCalled()
+    expect(pin).not.toHaveBeenCalled()
+    // loaded, it is pinned with the context it has
+    expect(press(sizedModel({ loaded: true }))).toEqual(['Unload', 'Pin'])
+    expect(pin).toHaveBeenCalledWith('chat:qwen3-0.6b', true)
+    // one that takes no size (an embedding model), or from a backend that doesn't say, loads at once
+    expect(press(sizedModel({ takesContext: false }))).toEqual(['Load', 'Pin'])
+    expect(load).toHaveBeenCalledWith('chat:qwen3-0.6b')
+    expect(press(model('chat:old', 'old', { parts: [] }))).toEqual(['Load', 'Pin'])
+  })
+
+  it('loads or pins with the size chosen', async () => {
+    const load = vi.fn(async () => {}), pin = vi.fn(async () => {})
+    await sized('load', 'chat:qwen3-0.6b', 32768, { load, pin })
+    expect(load).toHaveBeenCalledWith('chat:qwen3-0.6b', 32768)
+    await sized('pin', 'chat:qwen3-0.6b', 40960, { load, pin })
+    expect(pin).toHaveBeenCalledWith('chat:qwen3-0.6b', true, 40960)
+  })
+
+  it('closes the picker once the model is loaded or loading elsewhere, stops offering a size, or is gone, and draws it with the model as listed now', () => {
+    expect(stillSizing('chat:qwen3-0.6b', [sizedModel({ contextLength: 16384 })])?.contextLength).toBe(16384)
+    expect(stillSizing('chat:qwen3-0.6b', [sizedModel({ loaded: true })])).toBeNull()
+    expect(stillSizing('chat:qwen3-0.6b', [sizedModel({ loading: true })])).toBeNull()
+    expect(stillSizing('chat:qwen3-0.6b', [sizedModel({ takesContext: false })])).toBeNull()
+    expect(stillSizing('chat:qwen3-0.6b', [])).toBeNull()
+    expect(stillSizing(null, [sizedModel()])).toBeNull()
+  })
+
+  it('says a loaded or loading model\'s context of its window on its row, and nothing of one not loaded', () => {
+    expect(detailWithContext(sizedModel({ loaded: true, contextLength: 32768 }), SERVER)).toBe(`On ${SERVER} · Context 32K of 40K`)
+    expect(detailWithContext(sizedModel({ loading: true, contextLength: 32768 }), SERVER)).toBe(`On ${SERVER} · Context 32K of 40K`)
+    expect(detailWithContext(sizedModel(), SERVER)).toBe(`On ${SERVER}`)
+    given({ ...status(sizedModel({ loaded: true, contextLength: 32768 })), cacheRoot: null, server: SERVER } as unknown as Status)
+    expect(rows(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)[0])
+      .toContain('Context 32K of 40K')
   })
 })

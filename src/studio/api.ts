@@ -44,6 +44,26 @@ export interface Model {
    * null), or failed, with the server's code and words. Neither is available. Absent for this computer's models.
    */
   download?: ModelDownload | null
+  /** Whether a load or pin may choose its context size (a chat or vision model's); absent from an older backend. */
+  takesContext?: boolean
+  /** The context it is loaded or loading with, else what a load without a size would give, in tokens; null where unknown. */
+  contextLength?: number | null
+  /** The longest context it was trained for, in tokens; null where unknown. */
+  maxContextLength?: number | null
+}
+
+/**
+ * What loading a model with one context size would take, and whether it would fit now: `availableBytes` is what is
+ * free of the whole budget (`budgetBytes`) for it, counting it unloaded; `memoryBytes` is -1 where it can't be told, and
+ * `reason` says why it won't fit.
+ */
+export interface ContextEstimate {
+  contextLength: number
+  memoryBytes: number
+  fits: boolean
+  budgetBytes: number
+  availableBytes: number
+  reason: 'context_too_large' | 'insufficient_memory' | null
 }
 
 export type ModelDownload =
@@ -84,15 +104,25 @@ async function json<T>(res: Response): Promise<T> {
 export const loadStatus = (): Promise<Status> =>
   fetch('/api/models', { cache: 'no-store', signal: AbortSignal.timeout(15_000) }).then(r => json<Status>(r))
 
-export const loadModel = (id: string) =>
-  fetch('/api/models/load', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ loadSeconds: number | null }>(r))
+/** Loads a model, with a context of `contextLength` tokens where it takes one, else the default. */
+export const loadModel = (id: string, contextLength?: number) =>
+  fetch('/api/models/load', { method: 'POST', body: JSON.stringify(sized({ id }, contextLength)) }).then(r => json<{ loadSeconds: number | null }>(r))
 
 export const unloadModel = (id: string) =>
   fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ unloaded: boolean }>(r))
 
 /** Pins a model on the server (loading it first), or lets its pin go: a server's alone; refused with none. */
-export const pinModel = (id: string, pinned: boolean) =>
-  fetch(pinned ? '/api/models/pin' : '/api/models/unpin', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ pinned: boolean }>(r))
+export const pinModel = (id: string, pinned: boolean, contextLength?: number) =>
+  fetch(pinned ? '/api/models/pin' : '/api/models/unpin', { method: 'POST', body: JSON.stringify(pinned ? sized({ id }, contextLength) : { id }) })
+    .then(r => json<{ pinned: boolean }>(r))
+
+/** What loading a model with each of these context sizes (at most 16) would take, in the order asked. */
+export const estimateContexts = (id: string, contextLengths: readonly number[], signal?: AbortSignal) =>
+  fetch('/api/models/estimate', { method: 'POST', body: JSON.stringify({ id, contextLengths }), cache: 'no-store', signal })
+    .then(r => json<{ estimates: ContextEstimate[] }>(r)).then(r => r.estimates)
+
+/** A load's or pin's body, with its size when one is chosen. */
+const sized = (body: { id: string }, contextLength: number | undefined) => (contextLength === undefined ? body : { ...body, contextLength })
 
 // ---- what the streams say ----
 

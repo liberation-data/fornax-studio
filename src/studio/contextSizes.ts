@@ -1,0 +1,67 @@
+import type { ContextEstimate, Model } from './api'
+import { bytes } from './format'
+
+/** The common sizes offered besides the model's default and its most: 8K, 32K and 128K, each where the model's window holds it. */
+export const COMMON_SIZES: readonly number[] = [8192, 32768, 131072]
+
+/** Whether a load or pin of the model offers its context sizes: one that takes a size, and says what a load gives it. */
+export const offersContext = (m: Pick<Model, 'takesContext' | 'contextLength'>): boolean =>
+  m.takesContext === true && m.contextLength != null && m.contextLength > 0
+
+/**
+ * The sizes a load of the model offers, smallest first: what a load without a size gives it (its default), the common sizes
+ * below its window, and its window, the most it was trained for. Without a known window, the default and every common size, as the server refuses one past the window and says how far it goes.
+ */
+export function contextChoices(m: Pick<Model, 'contextLength' | 'maxContextLength'>): number[] {
+  const max = m.maxContextLength != null && m.maxContextLength > 0 ? m.maxContextLength : null
+  const sizes = new Set<number>()
+  if (m.contextLength != null && m.contextLength > 0) sizes.add(m.contextLength)
+  for (const n of COMMON_SIZES) if (max === null || n < max) sizes.add(n)
+  if (max !== null) sizes.add(max)
+  return [...sizes].sort((a, b) => a - b)
+}
+
+/** A context size as Studio says it: 8K, 40K, 1M; one that isn't a whole K in tokens (40,000 tokens). */
+export function tokensWords(n: number): string {
+  if (n >= 1 << 20 && n % (1 << 20) === 0) return `${n / (1 << 20)}M`
+  if (n % 1024 === 0) return `${n / 1024}K`
+  return `${n.toLocaleString('en-US')} tokens`
+}
+
+/** A loaded model's context, for its row: "Context 32K of 40K", "Context 32K" where its window isn't known; null when its size isn't. */
+export function contextWords(m: Pick<Model, 'contextLength' | 'maxContextLength'>): string | null {
+  if (m.contextLength == null || m.contextLength <= 0) return null
+  const max = m.maxContextLength != null && m.maxContextLength > 0 ? ` of ${tokensWords(m.maxContextLength)}` : ''
+  return `Context ${tokensWords(m.contextLength)}${max}`
+}
+
+/** A size's name in the picker: its size, and which it is (the default, the model's most). */
+export function choiceLabel(n: number, m: Pick<Model, 'contextLength' | 'maxContextLength'>): string {
+  const marks = [n === m.contextLength ? 'default' : null, n === m.maxContextLength ? 'the model’s most' : null].filter(Boolean)
+  return marks.length ? `${tokensWords(n)} (${marks.join(', ')})` : tokensWords(n)
+}
+
+/**
+ * What a size would take, for its line in the picker, and why it can't be chosen where it won't fit; while the estimate is
+ * read, or where it couldn't be, it says so, and the size may still be chosen: the load says whether it fits.
+ */
+export function estimateWords(e: ContextEstimate | undefined | null): { words: string; disabled: boolean } {
+  if (e == null) return { words: '', disabled: false }
+  const needs = e.memoryBytes >= 0 ? bytes(e.memoryBytes) : null
+  if (e.fits) return { words: needs ? `About ${needs}; ${bytes(e.availableBytes)} free` : `${bytes(e.availableBytes)} free`, disabled: false }
+  if (e.reason === 'context_too_large') return { words: 'Longer than the model was trained for', disabled: true }
+  return {
+    words: needs ? `Won’t fit: needs about ${needs}, ${bytes(e.availableBytes)} free` : `Won’t fit: ${bytes(e.availableBytes)} free`,
+    disabled: true,
+  }
+}
+
+/**
+ * The size to have chosen once the sizes are weighed: the one chosen where it fits (or isn't known not to), else the
+ * largest smaller one that fits, else none, so a size that won't fit is never left chosen.
+ */
+export function fittingChoice(chosen: number | null, sizes: readonly number[], estimates: ReadonlyMap<number, ContextEstimate>): number | null {
+  const fits = (n: number) => !estimateWords(estimates.get(n)).disabled
+  if (chosen === null || fits(chosen)) return chosen
+  return sizes.filter(n => n < chosen && fits(n)).at(-1) ?? null
+}

@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { loadPlacement } from './api'
 import type { Model, Placement, Status } from './api'
+import { contextWords, offersContext } from './contextSizes'
+import { ContextSheet } from './ContextSheet'
+import type { ContextAction } from './ContextSheet'
 import { seconds } from './format'
 import { GetModels } from './GetModels'
 import { isHosted } from './hosted'
@@ -49,6 +52,13 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
   actions?: ModelActions
 } & ModelsProps) {
   const { status, problem, refresh, load, unload, pin, pending, failures } = useStudio()
+  // A Load or Pin of a model that takes a context size asks which first; any other loads or pins at once.
+  // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
+  const [sizing, setSizing] = useState<{ id: string; action: ContextAction } | null>(null)
+  const sizingModel = stillSizing(sizing?.id ?? null, status?.models ?? [])
+  useEffect(() => {
+    if (sizing && !sizingModel) setSizing(null)
+  }, [sizing, sizingModel])
   // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
@@ -96,7 +106,7 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
         return (
           <div className="studio-model-name">
             <span>{m.name}{m.stub && <span className="studio-badge">stub</span>}{m.pinned && <span className="studio-badge">pinned</span>}{m.license && <span className="studio-badge" title={m.license}>{licenseName(m.license)}</span>}</span>
-            <span className={`desk-text-caption ${failed || m.download?.state === 'failed' ? 'studio-failure' : 'desk-text-muted'}`} role={failed ? 'alert' : undefined}>{failed ?? modelDetail(m, server)}</span>
+            <span className={`desk-text-caption ${failed || m.download?.state === 'failed' ? 'studio-failure' : 'desk-text-muted'}`} role={failed ? 'alert' : undefined}>{failed ?? detailWithContext(m, server)}</span>
           </div>
         )
       },
@@ -119,10 +129,13 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
         const busy = pending.has(m.id)
         const loadButton = m.loaded
           ? <Button size="small" disabled={m.inUse || busy} onClick={() => void unload(m.id)}>Unload</Button>
-          : <Button size="small" disabled={reason !== null || m.loading || busy} onClick={() => void load(m.id)}>Load</Button>
+          : <Button size="small" disabled={reason !== null || m.loading || busy}
+            onClick={() => (offersContext(m) ? setSizing({ id: m.id, action: 'load' }) : void load(m.id))}>{offersContext(m) ? 'Load…' : 'Load'}</Button>
         const pinButton = m.pinned
           ? <Button size="small" intent="quiet" disabled={busy} onClick={() => void pin(m.id, false)}>Unpin</Button>
-          : <Button size="small" intent="quiet" disabled={reason !== null || m.loading || busy} onClick={() => void pin(m.id, true)}>Pin</Button>
+          // a loaded model is pinned with the context it has; one not loaded asks which, as Load does
+          : <Button size="small" intent="quiet" disabled={reason !== null || m.loading || busy}
+            onClick={() => (!m.loaded && offersContext(m) ? setSizing({ id: m.id, action: 'pin' }) : void pin(m.id, true))}>{!m.loaded && offersContext(m) ? 'Pin…' : 'Pin'}</Button>
         // The reason is the buttons' title, so a disabled one says why; an unload or unpin doesn't wait on it.
         // The reason is also said to a screen reader, as a disabled button takes no focus and a title isn't read out.
         const titled = (button: ReactElement, held: boolean) => (held && reason !== null ? <span title={reason}>{button}</span> : button)
@@ -179,8 +192,41 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
           />
         </Section>
       </div>
+      {sizing && sizingModel && (
+        <ContextSheet
+          model={sizingModel}
+          action={sizing.action}
+          onCancel={() => setSizing(null)}
+          onChoose={n => {
+            setSizing(null)
+            void sized(sizing.action, sizingModel.id, n, { load, pin })
+          }}
+        />
+      )}
     </Pane>
   )
+}
+
+/** What the size chosen in the picker does: loads the model with it, or pins it, loading it with it. */
+export function sized(action: ContextAction, id: string, contextLength: number,
+  { load, pin }: { load: (id: string, contextLength?: number) => Promise<void>; pin: (id: string, pinned: boolean, contextLength?: number) => Promise<void> }) {
+  return action === 'pin' ? pin(id, true, contextLength) : load(id, contextLength)
+}
+
+/**
+ * The model the size picker is open for, as the list has it now; null once it is loaded or loading (from Chat, Memory
+ * or another window), no longer offers a size, or is gone, so a stale sheet doesn't load or pin it again.
+ */
+export function stillSizing(id: string | null, models: readonly Model[]): Model | null {
+  const m = id === null ? undefined : models.find(x => x.id === id)
+  return m && !m.loaded && !m.loading && offersContext(m) ? m : null
+}
+
+/** A model's line under its name, with the context it has while it is loaded or loading: "On … · Context 32K of 40K". */
+export function detailWithContext(m: Model, server: string | null): string {
+  const detail = modelDetail(m, server)
+  const context = m.loaded || m.loading ? contextWords(m) : null
+  return context ? `${detail} · ${context}` : detail
 }
 
 /** What the list says when it has no models: what is read, and where; with Get models on, to get one above. */
