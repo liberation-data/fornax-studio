@@ -124,7 +124,7 @@ describe('the context sheet, as it is used', () => {
     await settle()
     render(qwen(), 'pin')
     expect(radios().options.map(o => o.disabled)).toEqual([false, true, true])
-    expect(radios().options[1]!.description).toBe('Over the pin cap: needs about 4.10 GB, 4.00 GB left for pins')
+    expect(radios().options[1]!.description).toBe('Over the pin cap: needs about 4.10\u00a0GB, 4.00\u00a0GB left for pins')
     expect(radios().value).toBe('8192')
   })
 

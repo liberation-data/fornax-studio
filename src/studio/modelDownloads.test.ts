@@ -45,7 +45,7 @@ describe('getModelsIn', () => {
 
 describe('where the files go', () => {
   it('here, says the size against the free disk, and gives the Hub this computer\'s token', () => {
-    expect(localDownloads.sizeWords(plan())).toBe('2.00 GB to download, 10.0 GB free.')
+    expect(localDownloads.sizeWords(plan())).toBe('2.00\u00a0GB to download, 10.0\u00a0GB free.')
     expect(localDownloads.tooBig(plan({ freeBytes: 1 }))).toBe(true)
     expect(localDownloads.hubToken).toBe(true)
   })
@@ -53,7 +53,7 @@ describe('where the files go', () => {
   it('on a server, leaves the room to the server, and its token too', () => {
     const there = serverDownloads(SERVER)
     expect(there.sizeWords(plan({ bytesTotal: -1, freeBytes: -1 }))).toBe(`It downloads to ${SERVER}, which checks its free disk before it starts.`)
-    expect(there.sizeWords(plan({ freeBytes: -1 }))).toBe(`2.00 GB to download to ${SERVER}, which checks its free disk first.`)
+    expect(there.sizeWords(plan({ freeBytes: -1 }))).toBe(`2.00\u00a0GB to download to ${SERVER}, which checks its free disk first.`)
     expect(there.tooBig(plan({ freeBytes: -1 }))).toBe(false)
     expect(there.hubToken).toBe(false)
   })

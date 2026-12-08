@@ -23,7 +23,7 @@ describe('the Memory window', () => {
   it('shows what is loaded, and no stub nor model that only is loading', () => {
     given({ status: status(model('one'), model('two', { inUse: true }), model('coming', { loaded: false, loading: true }), model('pretend', { stub: true })) })
     const html = draw()
-    for (const shown of ['one', 'two', 'Idle', 'Working', '1.00 KB of 4.00 KB', 'VRAM, card0']) expect(html).toContain(shown)
+    for (const shown of ['one', 'two', 'Idle', 'Working', '1.00\u00a0KB of 4.00\u00a0KB', 'VRAM, card0']) expect(html).toContain(shown)
     expect(html).not.toMatch(/coming|pretend/)
     expect(button(html, 'Unload All')).not.toContain('disabled')
   })
@@ -49,19 +49,20 @@ describe('the Memory widget', () => {
   }
   it('says what is loaded, the GPU\'s memory and the engine', () => {
     given({ status: status(model('one')) })
-    for (const said of ['1 loaded', 'GPU memory', 'Vulkan', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
+    for (const said of ['1 loaded', 'GPU 1', 'Vulkan', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
   })
   it('with a server, says what is loaded there, whoever loaded it, and clears when it is unloaded', () => {
     const onServer = (...models: Model[]) => ({ ...status(...models), server: 'https://fornax.example:8443', loadedBytes: 0 }) as unknown as Status
     given({ status: onServer(model('chat:q', { sizeBytes: 2048, residentBytes: 6144 }), model('other', { loaded: false })) })
-    for (const said of ['1 loaded on the server · 6.00 KB', 'title="Files on disk: 2.00 KB"', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
+    for (const said of ['1 loaded · 6.00\u00a0KB', 'On the server', 'title="Files on disk: 2.00\u00a0KB"', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
     given({ status: onServer(model('chat:q', { sizeBytes: 2048, residentBytes: 0 })) })
-    expect(text('Vulkan')).toContain('1 loaded on the server · about 2.00 KB')
+    expect(text('Vulkan')).toContain('1 loaded · about 2.00\u00a0KB')
     expect(text('Vulkan')).not.toContain('title=')
     given({ status: status(model('one')) })
     expect(text('Vulkan')).not.toContain('title=')
+    expect(text('Vulkan')).not.toContain('On the server')
     given({ status: onServer(model('chat:q', { loaded: false })) })
-    expect(text('Vulkan')).toContain('Nothing loaded on the server')
+    expect(text('Vulkan')).toContain('Nothing loaded</span><span class="desk-text-caption desk-text-muted">On the server</span>')
     expect(text('Vulkan')).toContain('data-state="idle"')
   })
   it('says that the backend is down, and nothing it knew before', () => {

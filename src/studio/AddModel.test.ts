@@ -88,12 +88,12 @@ describe('what the sheet shows', () => {
   it('the files, their size, the licence as stated, a link to the card, and the tick unticked', () => {
     const html = body(read())
     expect(html).toContain('tiny-Q4_K_M.gguf')
-    expect(html).toContain('1 file, 600 MB')
+    expect(html).toContain('1 file, 600\u00a0MB')
     expect(html).toContain('apache-2.0')
     expect(html).toContain('href="https://huggingface.co/acme/tiny-GGUF"')
     expect(html).toContain('I accept this model&#x27;s licence')
     expect(html).toMatch(/<input[^>]*type="checkbox"(?![^>]*checked)[^>]*>/)
-    expect(html).toContain('600 MB to download, 10.0 GB free.')
+    expect(html).toContain('600\u00a0MB to download, 10.0\u00a0GB free.')
   })
 
   it('"Not stated" for a licence the card doesn\'t state, never a guess', () => {

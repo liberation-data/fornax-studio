@@ -38,8 +38,8 @@ describe('the model picker', () => {
     expect(transcriptionTraits(asr)).toBe('text only')
     expect(transcriptionTraits(turbo)).toBeNull()
     expect(transcriptionTraits({ kind: 'vision', defaults: { fast: true } })).toBeNull()
-    expect(pickerDetail(asrFast)).toBe('954 MB · loads when used · fast, text only')
-    expect(pickerDetail(turbo)).toBe('1.49 GB · loads when used')
+    expect(pickerDetail(asrFast)).toBe('954\u00a0MB · loads when used · fast, text only')
+    expect(pickerDetail(turbo)).toBe('1.49\u00a0GB · loads when used')
   })
 
   it('takes word times and a language from Whisper only', () => {
@@ -87,7 +87,7 @@ describe('a run', () => {
 
   it('loads, transcribes with progress, and is done', () => {
     const loading = events(['status', { state: 'loading', model: turbo.id, sizeBytes: 1_600_000_000 }])
-    expect(runPhase(loading, 'Whisper large-v3-turbo')).toBe('Loading Whisper large-v3-turbo (1.49 GB)…')
+    expect(runPhase(loading, 'Whisper large-v3-turbo')).toBe('Loading Whisper large-v3-turbo (1.49\u00a0GB)…')
     const going = events(['status', { state: 'loading', sizeBytes: 5 }], ['status', { state: 'loaded', loadSeconds: 2.5 }],
       ['status', { state: 'generating' }], ['progress', { percent: 40 }])
     expect(going).toMatchObject({ state: 'generating', loadSeconds: 2.5, percent: 40, done: null })
@@ -137,7 +137,7 @@ describe('a run', () => {
 
   it('says what to do about a request too big for the backend, and the backend\'s own refusals as they are', () => {
     const refused = (message: string, status: number) => Object.assign(new Error(message), { status })
-    expect(refusalWords(refused('the request is larger than 128 MB', 413))).toMatch(/up to 52 minutes.*split/)
+    expect(refusalWords(refused('the request is larger than 128\u00a0MB', 413))).toMatch(/up to 52 minutes.*split/)
     expect(refusalWords(refused('Qwen3-ASR 0.6B gives text only, with no word times: choose a Whisper model for them', 400))).toMatch(/^Qwen3-ASR/)
     expect(refusalWords(new TypeError('Failed to fetch'))).toBe('Failed to fetch')
   })

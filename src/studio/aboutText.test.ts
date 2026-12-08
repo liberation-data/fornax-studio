@@ -30,7 +30,7 @@ describe('about', () => {
     expect(row(SOME, 'stable-diffusion.cpp')).toBeUndefined()
     expect(row(SOME, 'GPU engine')).toBe('Vulkan')
     expect(row(SOME, 'GPU')).toBe('Radeon, driver RADV 26')
-    expect(row(SOME, 'Models')).toMatch(/^~\/hub \(2(\.\d+)? GB\)$/)
+    expect(row(SOME, 'Models')).toMatch(/^~\/hub \(2(\.\d+)? GB\)$/)
     expect(row({ ...SOME, packaged: false }, 'Fornax4j Studio')).toBe('0.2.1 (not packaged)')
     expect(row({ ...SOME, stubs: ['chat', 'song'] }, 'GPU engine')).toBe('Vulkan, stubs: chat, song')
     expect(row({ ...NONE, answering: false }, 'GPU engine')).toBe('not answering')

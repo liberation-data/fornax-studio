@@ -514,7 +514,7 @@ describe('Load, Unload and Pin', () => {
   })
 
   it('says a failed load on its row, in the backend\'s words', () => {
-    const refused = `the server (${SERVER}): qwen3-4b doesn't fit: it needs 9 GB, 3 GB is free`
+    const refused = `the server (${SERVER}): qwen3-4b doesn't fit: it needs 9\u00a0GB, 3\u00a0GB is free`
     given(status(model('here', 'here')), new Map([['here', refused]]))
     const [row] = rows(drawn(THERE), 'Models in the cache')
     expect(row).toContain('<span class="desk-text-caption studio-failure" role="alert">the server (https://fornax.example:8443): qwen3-4b doesn&#x27;t fit')
@@ -624,7 +624,7 @@ describe('with a server, the server\'s models', () => {
     ))
     const [down, fail] = rows(draw(''), `Models on ${SERVER}`)
     expect(down).toContain('Downloading 25%')
-    expect(down).toContain('250 B of 1000 B')
+    expect(down).toContain('250\u00a0B of 1000\u00a0B')
     expect(fail).toContain('Download failed')
     expect(fail).toContain(`Its download on ${SERVER} failed: the server&#x27;s token can&#x27;t read it`)
   })

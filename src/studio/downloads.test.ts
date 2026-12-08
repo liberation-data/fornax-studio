@@ -25,13 +25,13 @@ describe('timeLeft', () => {
 describe('progressWords', () => {
   it('says how much of how much, the rate and the time left', () => {
     const p = progress({ setBytesDone: 1.2 * 2 ** 30, setBytesTotal: 4.5 * 2 ** 30, fraction: 0.27, bytesPerSecond: 38 * 2 ** 20, etaSeconds: 90 })
-    expect(progressWords(p)).toBe('1.20 GB of 4.50 GB · 38.0 MB/s · 2 min left')
-    expect(byteRate(38 * 2 ** 20)).toBe('38.0 MB/s')
+    expect(progressWords(p)).toBe('1.20\u00a0GB of 4.50\u00a0GB · 38.0\u00a0MB/s · 2 min left')
+    expect(byteRate(38 * 2 ** 20)).toBe('38.0\u00a0MB/s')
   })
 
   it('leaves out what it doesn\'t know yet', () => {
-    expect(progressWords(progress({ setBytesDone: 512, setBytesTotal: -1, fraction: -1 }))).toBe('512 B')
-    expect(progressWords(progress({ setBytesDone: 100, fraction: 1, bytesPerSecond: 10, etaSeconds: 0 }))).toBe('100 B of 100 B · 10 B/s')
+    expect(progressWords(progress({ setBytesDone: 512, setBytesTotal: -1, fraction: -1 }))).toBe('512\u00a0B')
+    expect(progressWords(progress({ setBytesDone: 100, fraction: 1, bytesPerSecond: 10, etaSeconds: 0 }))).toBe('100\u00a0B of 100\u00a0B · 10\u00a0B/s')
   })
 
   it('says what it is doing before bytes arrive', () => {

@@ -79,7 +79,7 @@ export function useMemoryWidget(open: (() => void) | null, engine: string | null
   }), [shown, down, engine, open])
 }
 
-/** The widget's lines, read from the studio's status at each render: what is held (with a server, there), then the GPU's memory and the engine, or only that the backend is down. */
+/** The widget's lines, read from the studio's status at each render: what is held (with a server, "On the server" under it), then the GPU's memory and the engine, or only that the backend is down. */
 export function WidgetText({ engine }: { engine: string | null }) {
   const { status, problem } = useStudio()
   const held = heldPool(problem, status)
@@ -87,6 +87,7 @@ export function WidgetText({ engine }: { engine: string | null }) {
   return (
     <>
       <span className="studio-pool" title={held.detail}><span className="studio-pool-dot" data-state={held.state} aria-hidden="true" />{held.text}</span>
+      {held.where && <span className="desk-text-caption desk-text-muted">{held.where}</span>}
       {lines.map(line => <span key={line} className="desk-text-caption desk-text-muted">{line}</span>)}
     </>
   )
