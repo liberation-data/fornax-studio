@@ -74,8 +74,8 @@ describe('offered', () => {
 describe('catalogueEmpty', () => {
   it('says it is reading, that it could not, or that everything is on disk', () => {
     expect(catalogueEmpty(null, null)).toBe('Reading the catalogue…')
-    expect(catalogueEmpty([], null)).toBe('Every model Fornax knows by name is downloaded.')
-    expect(catalogueEmpty([], '404 Not Found')).toBe("Couldn't read Fornax's catalogue: 404 Not Found")
+    expect(catalogueEmpty([], null)).toBe('Every model Fornax4j knows by name is downloaded.')
+    expect(catalogueEmpty([], '404 Not Found')).toBe("Couldn't read Fornax4j's catalogue: 404 Not Found")
   })
 })
 

@@ -273,7 +273,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     <>
     <Section title="Get models">
       <Table
-        label="Models Fornax knows by name"
+        label="Models Fornax4j knows by name"
         rows={rows}
         columns={columns}
         rowId={s => s.id}

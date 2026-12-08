@@ -64,6 +64,8 @@ html, body { height: 100%; margin: 0; }
   .studio-models-search { flex: none; margin-inline-start: 0; }
   .studio-models-search > :first-child { flex: 1; width: auto; }
 }
+/* A list with nothing in it says so on one line under its title, not in a tall centred box (fornax-studio#162). */
+.studio-models .desk-table-empty { padding: var(--desk-space-1) 0; text-align: start; }
 .studio-models-none { display: flex; flex-direction: column; gap: var(--desk-space-1); }
 .studio-models-none > p { display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin: 0; }
 .studio-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--desk-space-3) var(--desk-space-5); }
