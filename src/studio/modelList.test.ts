@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, PullProgress } from './api'
-import { listedAt, listedOn, listState, modelDetail, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
+import { listedAt, listedOn, listState, modelDetail, servedAs, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
 
 const SERVER = 'https://fornax.example:8443'
 const m = (extra: Partial<Model> = {}) => ({
@@ -120,3 +120,16 @@ describe('the status, where Get models downloads to (fornax-studio#93)', () => {
     expect(listedAt(null, null)).toBeNull()
   })
 })
+
+describe('a server model titled from its reference (fornax-studio#107)', () => {
+  const ref = 'ggml-org/bge-m3-Q8_0-GGUF@9eba04c:bge-m3-q8_0.gguf'
+  it('shows the whole reference after where it is, when the title isn\u2019t it', () => {
+    expect(servedAs({ id: `embedding:${ref}`, name: 'bge-m3-q8_0' })).toBe(` \u00b7 ${ref}`)
+  })
+  it('adds nothing when the title is the reference, or the id is a catalogue set\u2019s, not a reference', () => {
+    expect(servedAs({ id: 'embedding:bge-m3', name: 'bge-m3' })).toBe('')
+    expect(servedAs({ id: 'x', name: 'x' })).toBe('')
+    expect(servedAs({ id: 'chat:qwen3-0.6b', name: 'Qwen3 0.6B' })).toBe('')
+  })
+})
+
