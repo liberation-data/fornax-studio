@@ -39,7 +39,7 @@ const KIND = {
 
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
- * One filter row narrows both lists: a segment per kind there is a model of (modelKinds), and a search across every kind
+ * One filter row narrows both lists: a segment per kind there is a model of, and Tools when one calls tools (modelKinds), and a search across every kind
  * that counts its matches in each; it lasts while the window is open and is not kept.
  *
  * With a server, the list is the server's and its models are loaded, unloaded and pinned there, when the server takes those
@@ -111,12 +111,12 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const cachedMatches = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
   const cachedCount = status ? cachedMatches.length : null
   const shown = useMemo(() => segmentsShown(
-    [...(status?.models ?? []), ...(offered ?? [])].map(m => m.kind),
-    searching ? [...cachedMatches, ...(offeredMatches ?? [])].map(m => m.kind) : null,
+    [...(status?.models ?? []), ...(offered ?? [])],
+    searching ? [...cachedMatches, ...(offeredMatches ?? [])] : null,
   ), [status, offered, searching, cachedMatches, offeredMatches])
   const segment = segmentIn(chosen, shown)
-  const cachedOfKind = status?.models.filter(m => inSegment(segment, m.kind)).length ?? 0
-  const cached = useMemo(() => cachedMatches.filter(m => inSegment(segment, m.kind)), [cachedMatches, segment])
+  const cachedOfKind = status?.models.filter(m => inSegment(segment, m)).length ?? 0
+  const cached = useMemo(() => cachedMatches.filter(m => inSegment(segment, m)), [cachedMatches, segment])
   // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path);
   // with a server, when the server lists the reference, ready (chat:<reference>).
   const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
@@ -248,7 +248,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
         {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
         {mode && ('on' in mode
           ? <GetModels onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, UNKNOWN_KIND)) onSegment(ALL) }}
+            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, { kind: UNKNOWN_KIND })) onSegment(ALL) }}
             addAsk={addAsk} addButton={addButton} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title={server ? `On ${server}` : 'In the cache'}>
@@ -257,7 +257,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             rows={cached}
             columns={columns}
             rowId={m => m.id}
-            empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting))}
+            empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
           />
         </Section>
       </div>

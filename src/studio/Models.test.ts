@@ -214,6 +214,15 @@ describe('the Models window\'s kinds', () => {
     expect(select).toHaveBeenCalled()
   })
 
+  it('narrows the list to the models that call tools under Tools, of whichever kind', () => {
+    given(status(model('qwen', 'Qwen3 0.6B', { capabilities: ['chat', 'tools'] }), model('gemma', 'Gemma 3', { kind: 'vision', capabilities: ['chat', 'vision', 'tools'] }),
+      model('plain', 'Plain chat', { capabilities: ['chat'] })))
+    const shown = rows(drawIn('', 'tools'), 'Models in the cache')
+    expect(labels()).toEqual(['All', 'Chat', 'Tools', 'Vision'])
+    expect(kinds.current?.value).toBe('tools')
+    expect(shown.map(r => r.includes('Qwen3 0.6B') || r.includes('Gemma 3'))).toEqual([true, true])
+  })
+
   it('falls back to All when the segment chosen has no models left', () => {
     const html = drawIn('', 'video')
     expect(kinds.current?.value).toBe('all')
@@ -247,6 +256,21 @@ describe('the Models window\'s models added by you', () => {
     for (const segment of ['image', 'video']) expect(drawIn('', segment)).not.toContain('Models added by you')
   })
 
+  it('aren\'t listed under Tools, Studio being told nothing of what they do', () => {
+    given(status(model('qwen', 'Qwen3 0.6B', { capabilities: ['chat', 'tools'] })))
+    const html = drawIn('', 'tools')
+    expect(kinds.current?.value).toBe('tools')
+    expect(html).not.toContain('Models added by you')
+  })
+
+  it('go to All when added under Tools', () => {
+    given(status(model('qwen', 'Qwen3 0.6B', { capabilities: ['chat', 'tools'] })))
+    const onSegment = vi.fn()
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, segment: 'tools', onSegment }))
+    getModels.current?.onAdded?.()
+    expect(onSegment).toHaveBeenLastCalledWith('all')
+  })
+
   it('are narrowed by the search, as the other lists are', () => {
     const shown = rows(drawIn('tiny', 'all'), 'Models added by you')
     expect(shown).toHaveLength(1)
@@ -256,7 +280,7 @@ describe('the Models window\'s models added by you', () => {
   it('are counted while searching in All and Chat alone, and bring Chat onto the row', () => {
     // what Get models tells the window it offers: the catalogue's sets (none here) and these
     const offered = mine.map(addedSearchable)
-    const shown = segmentsShown(['image', 'video', ...offered.map(o => o.kind)], matching(offered, 'tiny', o => o).map(o => o.kind))
+    const shown = segmentsShown([{ kind: 'image' }, { kind: 'video' }, ...offered], matching(offered, 'tiny', o => o))
     expect(shown.map(s => [s.value, s.count])).toEqual([['all', 1], ['chat', 1], ['image', 0], ['video', 0]])
     expect(offered.every(o => o.kind === UNKNOWN_KIND)).toBe(true)
   })
@@ -265,6 +289,13 @@ describe('the Models window\'s models added by you', () => {
     expect(matching(mine, 'unknown', addedSearchable)).toEqual([])
     expect(drawIn('unknown', 'all')).not.toContain('Models added by you')
     expect(matching(mine, 'acme/other-GGUF', addedSearchable)).toEqual([mine[1]])
+  })
+
+  it('leave a catalogue set\'s capabilities on what Get models offers, so a set that calls tools brings Tools onto the row', () => {
+    const set = { id: 'qwen3', title: 'Qwen3', kind: 'chat', engine: 'llama.cpp', parts: [], license: null, capabilities: ['chat', 'tools'] }
+    const offered = offeredSearchable([set as unknown as Parameters<typeof offeredSearchable>[0][number]], mine, () => false)
+    expect(segmentsShown(offered, null).map(s => s.value)).toEqual(['all', 'chat', 'tools'])
+    expect(segmentsShown(offered, matching(offered, 'qwen', o => o)).map(s => [s.value, s.count])).toEqual([['all', 1], ['chat', 1], ['tools', 1]])
   })
 
   it('are offered to get until downloaded, then left to the cache to count', () => {

@@ -43,6 +43,11 @@ export interface Model {
   /** With a server, whether it is pinned there: kept loaded until it is unpinned or unloaded. Absent for this computer's models. */
   pinned?: boolean
   /**
+   * What it does, as `/v1/models` spells it ("chat", "tools", "thinking", "vision", "image_edit", …); absent from an older
+   * backend. The Models window's Tools segment holds those with "tools".
+   */
+  capabilities?: string[]
+  /**
    * With a server, what it holds of the server's memory while loading or loaded, KV cache included: more than its
    * files (`sizeBytes`) for a language model. 0 when it holds nothing, and from a server that doesn't say. Absent for
    * this computer's models.
@@ -303,6 +308,8 @@ export interface CatalogueSet {
   failure?: PullFailure | null
   /** With a Fornax4j server, the server whose disk it is on or goes to (absent here). */
   server?: string | null
+  /** What its model does, as a listed model's `capabilities` say it; absent from an older backend. */
+  capabilities?: string[]
 }
 
 export interface PullProgress {
