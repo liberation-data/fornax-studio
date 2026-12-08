@@ -84,6 +84,10 @@ describe('the words for a count', () => {
     expect(unseenWords('transcribe', 1)).toBe('1 new transcript')
     expect(unseenWords('elsewhere', 2)).toBe('2 new results')
   })
+
+  it('fall back to results for a kind named like an inherited property (fornax-studio#85)', () => {
+    for (const kind of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(unseenWords(kind, 2), kind).toBe('2 new results')
+  })
 })
 
 describe('the dock', () => {
