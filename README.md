@@ -53,10 +53,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   this computer; one still downloading, or whose download failed, is listed but can't be picked. Load, Unload, Pin and
   Unpin act on the server, hosted too: a load is strict (the server unloads nothing to make room, and says what holds
   the memory when it doesn't fit), an unload waits for the replies running on the model and unpins it, and a pinned
-  model stays loaded until it is unpinned or unloaded. Where the server's `/health` says how long it keeps an unpinned
-  model loaded unused (`idle_minutes`), the list says so under its models ("Unpinned, a model unloads after 15 idle
-  minutes; pin one to keep it loaded"), as does **Load…**; a server that never unloads one, or doesn't say, gets no such
-  line. They show when the server takes them (its `/health` says how it loads); one still downloading, or whose download failed, can't be loaded or pinned, and its buttons say why. A
+  model stays loaded until it is unpinned or unloaded. They show when the server takes them (its `/health` says how it
+  loads); one still downloading, or whose download failed, can't be loaded or pinned, and its buttons say why. Where the
+  server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the list says so under its
+  models ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
+  never unloads one, or doesn't say, gets no such line. A
   refusal is shown on the model's row in the server's words, under its name. A server older than those routes leaves
   the list without them, and says so. A chat or vision model's **Load…** and **Pin…** ask its context size first: its
   default, 8K, 32K and 128K where its window holds them, and its window (the most it was trained for), each with the
