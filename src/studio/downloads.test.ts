@@ -57,6 +57,13 @@ describe('offered', () => {
     expect(offered(sets).map(s => s.id)).toEqual(['c', 't', 'i', 'v'])
   })
 
+  it('with a server, keeps every set the backend offers, speech after Studio\'s own kinds (fornax-studio#147)', () => {
+    const sets = [set({ id: 's', kind: 'speech' }), set({ id: 'c', kind: 'chat' }), set({ id: 'i', kind: 'image' }),
+      set({ id: 't', kind: 'transcription', aliases: ['transcription:t'] }), set({ id: 'old', kind: 'transcription' }), set({ id: 'got', kind: 'speech', state: 'PRESENT' })]
+    expect(offered(sets, new Set(), true).map(s => s.id)).toEqual(['c', 't', 'old', 'i', 's'])
+    expect(offered(sets).map(s => s.id), 'here, as before').toEqual(['c', 't', 'i'])
+  })
+
   it('leaves out what is on disk, unless it is downloading or was just got', () => {
     const sets = [set({ id: 'got', state: 'PRESENT' }), set({ id: 'part', state: 'PARTIAL' }), set({ id: 'busy', state: 'PRESENT', downloading: true }),
       set({ id: 'just', state: 'PRESENT' })]

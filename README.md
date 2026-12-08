@@ -87,7 +87,9 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   refuses for a repo that isn't gated (mistyped, expired or revoked) is said as the token's fault, not as a gated repo,
   and the sheet offers to replace it, or to forget it when it is the one the app keeps. With a Fornax4j
   server (`FORNAX_SERVER`, or the host's when Studio is hosted), Get models downloads to the server's disk through its
-  download route, never to this computer: the list says what the server has, the progress and Cancel are the server's,
+  download route, never to this computer. It offers every set the server downloads, of every kind it runs (chat, vision,
+  image, song, transcription, and speech "for its other apps"), where here it offers only the kinds Studio has a window
+  for. The list says what the server has, the progress and Cancel are the server's,
   the server checks its own free disk and uses its own Hugging Face token, and a refusal (no room, a name it hasn't, a
   model it can't run) names the server. A model the server's own Hugging Face access can't read says so plainly and
   gives the command for the server's admin to install it (`fornax pull` of the name it was asked for), with a button to
