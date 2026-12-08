@@ -229,6 +229,7 @@ describe('the licence\'s tick, as the sheet is used', () => {
   let cells: unknown[]
   let tree: unknown
   let added: ModelLookup[]
+  let tokenChanges: number
   const render = (initial = '') => {
     const effects: (() => void)[] = []
     let at = 0
@@ -251,7 +252,8 @@ describe('the licence\'s tick, as the sheet is used', () => {
         effects.push(() => void f())
       },
     } as never
-    tree = AddModel({ downloads: { ...localDownloads, plan: async (name: string) => plan({ id: name }) }, initial, onCancel: () => {}, onAdd: l => added.push(l) })
+    tree = AddModel({ downloads: { ...localDownloads, plan: async (name: string) => plan({ id: name }) }, initial, onCancel: () => {}, onAdd: l => added.push(l),
+      onTokenChanged: () => { tokenChanges++ } })
     effects.forEach(f => f())
     hooks.current = null
     if (effects.length) render(initial)
@@ -272,6 +274,7 @@ describe('the licence\'s tick, as the sheet is used', () => {
   beforeEach(() => {
     cells = []
     added = []
+    tokenChanges = 0
     asked.length = 0
   })
 
@@ -324,6 +327,17 @@ describe('the licence\'s tick, as the sheet is used', () => {
     render()
     expect(sheet().accepted).toBe(false)
     expect(download().disabled).toBe(true)
+  })
+
+  it('tells the window when the token changes, so Get models clears its own refusals too (fornax-studio#94)', async () => {
+    render()
+    type(A)
+    look()
+    await answer(0, A)
+    sheet().onTokenChanged()
+    render()
+    expect(tokenChanges).toBe(1)
+    expect(asked.map(a => a.name)).toEqual([A, A])   // and the sheet looks it up again, with the new token
   })
 
   it('isn\'t carried to an older reference answering late', async () => {

@@ -74,11 +74,13 @@ export function refusalWords(failure: PullFailure, downloads: ModelDownloads): {
  * the person, that they accept the licence, without which Download stays off. `onAdd` is given what was read, once
  * Download is pressed; the download itself is the window's, through `downloads`, so it goes where models run.
  */
-export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
+export function AddModel({ downloads, initial = '', onCancel, onAdd, onTokenChanged = () => {} }: {
   downloads: ModelDownloads
   initial?: string
   onCancel: () => void
   onAdd: (lookup: ModelLookup) => void
+  /** Told when the Hugging Face token is changed here, so refusals of the token before are cleared where else they show. */
+  onTokenChanged?: () => void
 }) {
   const [text, setText] = useState(initial)
   const [problem, setProblem] = useState<string | null>(null)
@@ -143,7 +145,10 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
         accepted={accepted}
         onAccepted={setAccepted}
         downloads={downloads}
-        onTokenChanged={() => look(text)}
+        onTokenChanged={() => {
+          onTokenChanged()
+          look(text)
+        }}
       />
     </Sheet>
   )

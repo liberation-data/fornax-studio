@@ -296,7 +296,9 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
           }}
         />
       )}
-      {adding != null && <AddModel downloads={downloads} initial={adding} onCancel={() => setAdding(null)} onAdd={add} />}
+      {adding != null && <AddModel downloads={downloads} initial={adding} onCancel={() => setAdding(null)} onAdd={add}
+        // every refusal so far was of the token before this one (fornax-studio#94)
+        onTokenChanged={() => setFailures(withoutRefusals)} />}
     </Section>
     {mineShown.length > 0 && (
       <AddedByYou
