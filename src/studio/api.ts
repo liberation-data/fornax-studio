@@ -279,7 +279,7 @@ export interface TranscribeDone {
   text: string
   /** The language heard, or given; null from a model that doesn't say (Qwen3-ASR). */
   language: string | null
-  /** Each word's times, when they were asked for (Whisper alone gives them); else null. */
+  /** Each word's times, when they were asked for and the model gives them (Whisper, or a server's that does); else null. */
   words: TranscriptWord[] | null
   /** Transcribing, not loading. */
   seconds: number
