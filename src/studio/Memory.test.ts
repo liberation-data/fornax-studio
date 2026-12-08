@@ -49,7 +49,7 @@ describe('the Memory widget', () => {
   }
   it('says what is loaded, the GPU\'s memory and the engine', () => {
     given({ status: status(model('one')) })
-    for (const said of ['1 loaded', 'GPU memory', 'Vulkan', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
+    for (const said of ['1 loaded', 'GPU 1', 'Vulkan', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
   })
   it('with a server, says what is loaded there, whoever loaded it, and clears when it is unloaded', () => {
     const onServer = (...models: Model[]) => ({ ...status(...models), server: 'https://fornax.example:8443', loadedBytes: 0 }) as unknown as Status

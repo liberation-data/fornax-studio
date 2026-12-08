@@ -60,9 +60,9 @@ export function heldPool(problem: string | null, status: Status | null): Pool {
   return shown.state === 'loaded' && held.some(said) && files !== undefined ? { ...shown, detail: `Files on disk: ${bytes(files)}` } : shown
 }
 
-/** The GPU memory the whole machine is using, in a few words; null where the driver doesn't tell. A card may have both kinds. */
+/** The GPU memory the whole machine is using, in a few words, short enough for Desk's widget card on one line (fornax-studio#167); null where the driver doesn't tell. A card may have both kinds. */
 export function gpuText(gpu: readonly GpuMemory[]): string | null {
   const sum = (pick: (g: GpuMemory) => number | null) => gpu.reduce((n, g) => n + (pick(g) ?? 0), 0)
   const total = sum(g => g.vramTotal) + sum(g => g.gttTotal)
-  return total ? `GPU memory ${bytes(sum(g => g.vramUsed) + sum(g => g.gttUsed))} of ${bytes(total)}` : null
+  return total ? `GPU ${bytes(sum(g => g.vramUsed) + sum(g => g.gttUsed))} of ${bytes(total)}` : null
 }

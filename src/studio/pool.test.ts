@@ -18,7 +18,7 @@ describe('memory', () => {
     expect(loadedModels(status).map(m => m.id)).toEqual(['a'])
   })
   it('adds up the cards\' memory of both kinds', () => {
-    expect(gpuText([gpu(1 * GB, 8 * GB, 2 * GB, 16 * GB), gpu(1 * GB, 8 * GB, null, null)])).toMatch(/^GPU memory 4[.0]*\u00a0GB of 32[.0]*\u00a0GB$/)
+    expect(gpuText([gpu(1 * GB, 8 * GB, 2 * GB, 16 * GB), gpu(1 * GB, 8 * GB, null, null)])).toMatch(/^GPU 4[.0]*\u00a0GB of 32[.0]*\u00a0GB$/)
   })
   it('says nothing of a GPU whose driver doesn\'t tell', () => {
     expect(gpuText([])).toBeNull()
@@ -75,7 +75,7 @@ describe('the widget\'s words, at Desk\'s widget width (#167)', () => {
   })
   it('never splits a figure from its unit, in the GPU line either', () => {
     const line = gpuText([gpu(4.33 * GB, 48 * GB, 0, 16.7 * GB)]) ?? ''
-    expect(line).toMatch(/^GPU memory [\d.]+\u00a0GB of [\d.]+\u00a0GB$/)
+    expect(line).toMatch(/^GPU [\d.]+\u00a0GB of [\d.]+\u00a0GB$/)
     expect(line).not.toMatch(/\d (B|KB|MB|GB|TB)\b/)
   })
 })
