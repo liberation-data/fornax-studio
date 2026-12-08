@@ -68,8 +68,9 @@ describe('a short name, with a server (fornax-studio#156)', () => {
   })
   it('still reads a reference strictly, and asks for a short name too where one is taken', () => {
     expect(parseModel('acme/tiny-GGUF:Q4_K_M', true)).toEqual({ ref: 'acme/tiny-GGUF:Q4_K_M' })
-    expect(parseModel('../etc', true)).toEqual({ problem: expect.any(String) })
-    expect(parseModel('bge m3', true)).toEqual({ problem: expect.any(String) })
+    expect(parseModel('../etc', true)).toEqual({ problem: expect.stringContaining('short name, such as bge-m3') })
+    expect(parseModel('bge m3', true)).toEqual({ problem: expect.stringContaining('short name, such as bge-m3') })
+    expect(parseModel('bge m3')).toEqual({ problem: expect.not.stringContaining('short name') })
     expect(parseModel('', true)).toEqual({ problem: expect.stringContaining('short name, such as bge-m3') })
   })
 })

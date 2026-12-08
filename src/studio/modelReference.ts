@@ -43,7 +43,8 @@ export function parseModel(input: string, shortNames = false): ParsedModel {
   if (shortNames && named(s)) return { ref: s }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return fromUrl(s)
   const m = /^([^@:\s]+)(?:@([^@:\s]+))?(?::([^@:\s]+))?$/.exec(s)
-  return m?.[1] ? ref(m[1], m[2] ?? null, m[3] ?? null) : { problem: ASK }
+  const parsed = m?.[1] ? ref(m[1], m[2] ?? null, m[3] ?? null) : { problem: ASK }
+  return shortNames && 'problem' in parsed && parsed.problem === ASK ? { problem: ASK_SHORT } : parsed
 }
 
 /**
