@@ -118,7 +118,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const cachedOfKind = status?.models.filter(m => inSegment(segment, m)).length ?? 0
   const cached = useMemo(() => cachedMatches.filter(m => inSegment(segment, m)), [cachedMatches, segment])
   // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path);
-  // with a server, when the server lists the reference, ready (chat:<reference>).
+  // with a server, when the server lists the reference, ready (<kind>:<reference>, chat: where the kind isn't known).
   const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
   const inCache = useMemo(() => (repo: string, path: string) => ids.has(`chat:${repo}/${path}`), [ids])
   const onServer = useMemo(() => readyOnServer(status), [status])
@@ -248,7 +248,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
         {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
         {mode && ('on' in mode
           ? <GetModels onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, { kind: UNKNOWN_KIND })) onSegment(ALL) }}
+            failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
             addAsk={addAsk} addButton={addButton} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title={server ? `On ${server}` : 'In the cache'}>

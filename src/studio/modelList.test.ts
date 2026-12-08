@@ -70,6 +70,13 @@ describe('a model added by reference, with a server', () => {
     expect(ready('acme/other-GGUF:Q4_K_M')).toBe(false)
     expect(readyOnServer(null)('acme/Ready-GGUF:Q4_K_M')).toBe(false)
   })
+
+  it('looks for an added model under the kind its lookup said, as the server names it, and under chat when it couldn\'t tell', () => {
+    const ready = readyOnServer({ models: [m({ id: 'embedding:acme/Embed-GGUF:Q8_0', kind: 'embedding' })] })
+    expect(ready('acme/Embed-GGUF:Q8_0', 'embedding')).toBe(true)
+    expect(ready('acme/Embed-GGUF:Q8_0', null)).toBe(false)
+    expect(ready('acme/Embed-GGUF:Q8_0')).toBe(false)
+  })
 })
 
 describe('the chat model chosen first, with a server', () => {

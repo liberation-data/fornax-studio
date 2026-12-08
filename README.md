@@ -65,8 +65,10 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   `null`), the list has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
   narrows both lists: **All**, then a segment for each kind there is a model of (Chat; Tools, for the models of any kind
   that call tools, as the catalogue's and the server's capabilities say; Vision; Image; Video; Audio, for song, speech,
-  stems and transcription models; Embedding; and Rerank), which the arrow keys, Home and End move between. A model added by reference has no kind
-  Studio is told, so it is listed under All and Chat, and adding one under another segment goes to All. The search on its right
+  stems and transcription models; Embedding; and Rerank), which the arrow keys, Home and End move between. A model added by reference is listed under
+  the kind its lookup read from the start of its GGUF (an embedding model under Embedding), and under Chat when the lookup
+  couldn't tell, as for one added before Studio kept its kind; never under Tools. Adding one under a segment of another kind
+  goes to All. The search on its right
   (Tab or Ctrl+F, ⌘F on a Mac, reaches it) filters by name, engine, kind, repo and licence (every word must match; Esc
   clears it): starting one searches every kind, each segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
   below the segments, which scroll sideways. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on

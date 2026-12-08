@@ -77,7 +77,7 @@ describe('an added model the server can\'t download', () => {
   it('shows the message, the command to copy and a live region, not the server\'s words', () => {
     const m: AddedModel = {
       ref: `acme/Locked-GGUF@${COMMIT}:Q4_K_M`, license: 'other', licenseLink: null, cardUrl: 'https://huggingface.co/acme/Locked-GGUF',
-      files: ['locked-Q4_K_M.gguf'], server: 'https://fornax.example:8443', added: '2026-12-07T10:00:00.000Z',
+      files: ['locked-Q4_K_M.gguf'], server: 'https://fornax.example:8443', added: '2026-12-07T10:00:00.000Z', kind: null,
     }
     const html = renderToStaticMarkup(createElement(AddedByYou, {
       models: [m], progress: {}, downloaded: () => false, onGet: () => {}, onCancel: () => {}, onRemove: () => {},

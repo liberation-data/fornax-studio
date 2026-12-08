@@ -46,12 +46,13 @@ export function unavailableWords(m: Pick<Model, 'download'>): string {
 export const sizeWords = (n: number): string => (n >= 0 ? bytes(n) : '—')
 
 /**
- * Whether the server lists a model added by its reference ready to run (`chat:<reference>`, the server's spelling, case
- * aside): what Added by you counts as downloaded with a server. Not one still downloading there, or whose download failed.
+ * Whether the server lists a model added by its reference ready to run (`<kind>:<reference>`, the server's spelling, case
+ * aside, with `chat` for a kind the lookup couldn't tell): what Added by you counts as downloaded with a server. Not one
+ * still downloading there, or whose download failed.
  */
-export function readyOnServer(status: Pick<Status, 'models'> | null): (ref: string) => boolean {
+export function readyOnServer(status: Pick<Status, 'models'> | null): (ref: string, kind?: string | null) => boolean {
   const ready = new Set((status?.models ?? []).filter(m => m.available).map(m => m.id.toLowerCase()))
-  return ref => ready.has(`chat:${ref}`.toLowerCase())
+  return (ref, kind) => ready.has(`${kind ?? 'chat'}:${ref}`.toLowerCase())
 }
 
 /**

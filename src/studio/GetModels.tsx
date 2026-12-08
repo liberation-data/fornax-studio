@@ -56,7 +56,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   failedOnServer = NONE_FAILED, onAdded = () => {}, addAsk = null, addButton }: {
   onGot: () => void
   /** Told when "Add any model…" adds a model, after its row is listed and its download started. */
-  onAdded?: () => void
+  onAdded?: (kind: string | null) => void
   /** The latest ask to open "Add any model…"'s sheet, or null for none yet. */
   addAsk?: AddAsk | null
   /** The window's "Add any model…" button, to focus when a row of "Added by you" is removed. */
@@ -64,7 +64,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
   /** With a server, whether it lists a reference's model, ready to run. */
-  onServer?: (ref: string) => boolean
+  onServer?: (ref: string, kind: string | null) => boolean
   /** With a server, why it says a reference's last download failed, whoever started it; else null. */
   failedOnServer?: (ref: string) => PullFailure | null
   query?: string
@@ -233,16 +233,16 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     const ref = pinned(lookup)
     setAdded(addModel({
       ref, license: lookup.license, licenseLink: lookup.licenseLink, cardUrl: lookup.cardUrl,
-      files: lookup.files.map(f => f.path), server: downloads.server, added: new Date().toISOString(),
+      files: lookup.files.map(f => f.path), server: downloads.server, added: new Date().toISOString(), kind: lookup.kind ?? null,
     }))
     setAdding(null)
     watch(ref)
-    onAdded()
+    onAdded(lookup.kind ?? null)
   }, [downloads, watch, onAdded])
   const mine = useMemo(() => added.filter(m => m.server === downloads.server), [added, downloads])
-  const mineShown = useMemo(() => (inSegment(segment, { kind: UNKNOWN_KIND }) ? matching(mine, query, addedSearchable) : []), [mine, segment, query])
+  const mineShown = useMemo(() => matching(mine.filter(m => inSegment(segment, addedSearchable(m))), query, addedSearchable), [mine, segment, query])
   const downloaded = useCallback((m: AddedModel) => got.has(m.ref)
-    || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref)), [got, downloads, inCache, onServer])
+    || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref, m.kind)), [got, downloads, inCache, onServer])
   const read = sets != null
   const everyOffered = useMemo(() => offeredSearchable(all, mine, downloaded), [all, mine, downloaded])
   useEffect(() => onOffered?.(read ? everyOffered : null), [onOffered, read, everyOffered])
@@ -320,9 +320,12 @@ export function SetFailureWords({ failure }: { failure: PullFailure }) {
 /** The repo a reference names (`org/name`), without its revision or tag. */
 const repoOf = (ref: string): string => ref.split(/[@:]/)[0] ?? ref
 
-/** A model added by reference, as the search and filter row see it: by its reference, repo and licence, of unknown kind. */
+/**
+ * A model added by reference, as the search and filter row see it: by its reference, repo and licence, of the kind its
+ * lookup said, else unknown (listed under Chat).
+ */
 export const addedSearchable = (m: AddedModel): Searchable =>
-  ({ name: m.ref, engine: '', kind: UNKNOWN_KIND, parts: [{ repo: repoOf(m.ref) }], license: m.license })
+  ({ name: m.ref, engine: '', kind: m.kind ?? UNKNOWN_KIND, parts: [{ repo: repoOf(m.ref) }], license: m.license })
 
 /**
  * What Get models offers the search and filter row: the catalogue's sets, and the models added by you not yet downloaded

@@ -182,7 +182,7 @@ describe('refusals', () => {
 describe('Added by you', () => {
   const m = (extra: Partial<AddedModel> = {}): AddedModel => ({
     ref: 'acme/tiny-GGUF:Q4_K_M', license: 'apache-2.0', licenseLink: 'https://example.com/LICENSE', cardUrl: 'https://huggingface.co/acme/tiny-GGUF',
-    files: ['tiny-Q4_K_M.gguf'], server: null, added: '2026-12-07T10:00:00.000Z', ...extra,
+    files: ['tiny-Q4_K_M.gguf'], server: null, added: '2026-12-07T10:00:00.000Z', kind: null, ...extra,
   })
   const progress = { fraction: 0.25 } as PullProgress
 
