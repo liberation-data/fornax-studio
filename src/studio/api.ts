@@ -1,10 +1,19 @@
 /** What the studio's page asks of Fornax's backend, through the studio's own server (/api/* is passed on as it is). */
 
-/** A model's kind. An `embedding` model is only ever a server's: listed to load, unload and pin there for its other clients. */
-export type Kind = 'chat' | 'image' | 'song' | 'video' | 'vision' | 'transcription' | 'embedding'
+/**
+ * A model's kind. An `embedding`, `speech`, `stems` or `rerank` model is only ever a server's (SERVER_ONLY): listed to load,
+ * unload and pin there for its other clients, as no window here runs one.
+ */
+export type Kind = 'chat' | 'image' | 'song' | 'video' | 'vision' | 'transcription' | 'embedding' | 'speech' | 'stems' | 'rerank'
 
-/** The kinds a window picks a model of and runs: every kind but `embedding`, which no window here uses. */
-export type PickedKind = Exclude<Kind, 'embedding'>
+/** The kinds only a server lists, for its other clients: no window here picks or runs one. */
+export const SERVER_ONLY = ['embedding', 'speech', 'stems', 'rerank'] as const
+
+/** The kinds a window picks a model of and runs: every kind but the server-only ones. */
+export type PickedKind = Exclude<Kind, (typeof SERVER_ONLY)[number]>
+
+/** Whether a model of this kind is only a server's, for its other clients (SERVER_ONLY). */
+export const serverOnly = (kind: string): boolean => (SERVER_ONLY as readonly string[]).includes(kind)
 
 export interface Part {
   role: string

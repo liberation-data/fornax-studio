@@ -3,13 +3,13 @@ import { UNKNOWN_KIND, emptyWords, searchWords } from './modelSearch'
 export { UNKNOWN_KIND }
 
 /** A segment of the Models window's filter row: All, or one kind of model. */
-export type Segment = 'all' | 'chat' | 'vision' | 'image' | 'video' | 'audio' | 'embedding'
+export type Segment = 'all' | 'chat' | 'vision' | 'image' | 'video' | 'audio' | 'embedding' | 'rerank'
 
 export const ALL: Segment = 'all'
 
 /**
  * The kinds of model each segment holds, as the server's models (api Kind) and the catalogue's sets name them. Audio holds
- * what makes or hears sound: songs, speech and transcription. Chat also holds a model of unknown kind (one added by
+ * what makes, splits or hears sound: songs, speech, stems and transcription. Chat also holds a model of unknown kind (one added by
  * reference, UNKNOWN_KIND). No Tools segment: Studio has no flag for which models call tools,
  * so it would only repeat Chat; a tool-calling trait from Fornax4j's catalogue can bring one.
  */
@@ -18,8 +18,9 @@ const SEGMENTS: readonly { value: Exclude<Segment, 'all'>; label: string; kinds:
   { value: 'vision', label: 'Vision', kinds: ['vision'] },
   { value: 'image', label: 'Image', kinds: ['image'] },
   { value: 'video', label: 'Video', kinds: ['video'] },
-  { value: 'audio', label: 'Audio', kinds: ['song', 'speech', 'transcription'] },
+  { value: 'audio', label: 'Audio', kinds: ['song', 'speech', 'stems', 'transcription'] },
   { value: 'embedding', label: 'Embedding', kinds: ['embedding'] },
+  { value: 'rerank', label: 'Rerank', kinds: ['rerank'] },
 ]
 
 /** Whether a model of this kind is in the segment: every kind is in All. */

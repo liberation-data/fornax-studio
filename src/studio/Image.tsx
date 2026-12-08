@@ -4,7 +4,7 @@ import { Button, Pane, Slider, Split, TextField, useWindowProgress } from '@libe
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds } from './format'
-import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 
@@ -23,6 +23,7 @@ export function imageRequest(model: string, form: { prompt: string; width: numbe
 export function ImageWindow() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
+  const serverMode = useServerMode('image')
   const model = chosen('image')
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
@@ -104,7 +105,7 @@ export function ImageWindow() {
       <TextField label="Seed" inputMode="numeric" placeholder="Random" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy}
         help={width % 16 || height % 16 ? 'Width and height are multiples of 16.' : undefined} />
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || busy || !prompt.trim()} onClick={() => void generate()}>
+        <Button intent="default" disabled={!model || busy || !prompt.trim() || serverMode.unsupported} onClick={() => void generate()}>
           {busy ? 'Generating…' : 'Generate'}
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
@@ -115,6 +116,7 @@ export function ImageWindow() {
   return (
     <div className="studio-window">
       <StubNotice kind="image" />
+      <ServerModeNotice feature="image" mode={serverMode} />
       <Split side={form} size={340} remember="fornax-studio.image" label="Resize the settings">
         <div className="studio-output">
           {problem && <p className="studio-failure">{problem}</p>}

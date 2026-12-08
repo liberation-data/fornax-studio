@@ -4,7 +4,6 @@ import { Button, Led, Pane, PaneHeader, Section, SegmentedControl, Table, TextFi
 import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import { loadPlacement } from './api'
 import type { Model, Placement, Status } from './api'
 import { contextWords, offersContext } from './contextSizes'
 import { ContextSheet } from './ContextSheet'
@@ -25,6 +24,7 @@ import type { Searchable } from './modelSearch'
 import { parseModel } from './modelReference'
 import { licenseName } from './parts'
 import { useStudio } from './state'
+import { usePlacement } from './usePlacement'
 
 /** The command Ctrl+F (⌘F on a Mac) performs: in the Models window, to its search (App binds the key). */
 export const FIND_MODELS = 'studio.models.find'
@@ -32,7 +32,10 @@ export const FIND_MODELS = 'studio.models.find'
 /** What Get models offers while it is off: nothing, one array so what is worked out from it isn't worked out again. */
 const NOTHING_OFFERED: readonly Searchable[] = []
 
-const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding' } as const
+const KIND = {
+  chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding',
+  speech: 'Speech', stems: 'Stems', rerank: 'Rerank',
+} as const
 
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
@@ -313,17 +316,6 @@ export function listEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null, g
     ? `${status.server ?? 'The server'} serves no model Studio runs yet.`
     : 'Nothing in the cache that Fornax can run yet.'
   return getting ? `${none} Get one above.` : none
-}
-
-/** The backend's placement, read once as the window opens: undefined until it answers, null if it can't (an older backend). */
-function usePlacement(): Placement | null | undefined {
-  const [placement, setPlacement] = useState<Placement | null | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    loadPlacement().then(p => live && setPlacement(p), () => live && setPlacement(null))
-    return () => { live = false }
-  }, [])
-  return placement
 }
 
 /**

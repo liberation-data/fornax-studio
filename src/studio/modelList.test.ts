@@ -37,6 +37,11 @@ describe('what a row says under its name', () => {
     expect(modelDetail(m({ download: { state: 'failed', code: 'hub_access_denied', message: 'no access' } }), SERVER)).toBe(`Its download on ${SERVER} failed: no access`)
     expect(modelDetail(m({ download: { state: 'failed', code: null, message: null } }), SERVER)).toBe(`Its download on ${SERVER} failed`)
   })
+  it('on a server, for a kind no window here runs: that it is there for the server\'s other apps', () => {
+    for (const kind of ['embedding', 'speech', 'stems', 'rerank'] as const)
+      expect(modelDetail(m({ kind, parts: [] }), SERVER)).toBe(`On ${SERVER}, for its other apps`)
+    expect(modelDetail(m({ kind: 'image', parts: [] }), SERVER)).toBe(`On ${SERVER}`)
+  })
 })
 
 describe('a picker', () => {

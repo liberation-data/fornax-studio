@@ -4,7 +4,7 @@ import { Button, CodeBlock, Pane, Slider, Split, TextField } from '@liberation-d
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, SongDone } from './api'
 import { bytes, seconds } from './format'
-import { Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
+import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 
@@ -40,6 +40,7 @@ export function songRequest(model: string, form: { caption: string; lyrics: stri
 export function Song() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
+  const serverMode = useServerMode('song')
   const model = chosen('song')
   const yue2 = isYue2(model?.engine)
   const [caption, setCaption] = useState('modern country rock, male baritone vocal with a southern twang, telecaster, pedal steel, driving drums, big singalong chorus')
@@ -125,7 +126,7 @@ export function Song() {
         </>
       )}
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || busy || !caption.trim()} onClick={() => void generate()}>{busy ? 'Generating…' : 'Generate'}</Button>
+        <Button intent="default" disabled={!model || busy || !caption.trim() || serverMode.unsupported} onClick={() => void generate()}>{busy ? 'Generating…' : 'Generate'}</Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop waiting</Button>}
       </div>
     </Pane>
@@ -134,6 +135,7 @@ export function Song() {
   return (
     <div className="studio-window">
       <StubNotice kind="song" />
+      <ServerModeNotice feature="song" mode={serverMode} />
       <Split side={form} size={360} remember="fornax-studio.song" label="Resize the settings">
         <Pane label="Songs made" padded>
           {problem && <p className="studio-failure">{problem}</p>}

@@ -8,6 +8,7 @@ import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
 import { pickerEmpty, sizeWords, unavailableWords } from './modelList'
 import { useStudio } from './state'
+import { featureUse, usePlacement } from './usePlacement'
 import { transcriptionTraits } from './transcription'
 
 /**
@@ -154,6 +155,38 @@ export function StubNotice({ kind }: { kind: PickedKind }) {
       made without loading the model (FORNAX_STUDIO_STUB={status.stubs.join(',')}). The request is the real one.
     </p>
   )
+}
+
+/** The work each window does, as its server-mode notice says it: the features /api/placement may name unsupported. */
+const RUNS: Record<ServerModeFeature, string> = { image: 'images', song: 'songs', video: 'videos', transcription: 'transcripts' }
+
+/** A window's feature that Studio may not run on a server yet (fornax4j#417), by the key /api/placement names it with. */
+export type ServerModeFeature = 'image' | 'song' | 'video' | 'transcription'
+
+/**
+ * What a window says when the placement has its feature unsupported with a server: the server may list and load its models,
+ * for its other apps, but Studio doesn't run the work there yet, and never runs it on this computer instead.
+ */
+export function serverModeWords(feature: ServerModeFeature, server: string | null): string {
+  return `Studio doesn’t make ${RUNS[feature]} on ${server ?? 'a server'} yet. In Models, you can still load and pin its models there for the server’s other apps.`
+}
+
+/** Whether a window's feature is unsupported with the server the placement names, and that server. */
+export interface ServerMode {
+  unsupported: boolean
+  server: string | null
+}
+
+/** Whether `feature` is unsupported with the server the placement names: the window then runs nothing. */
+export function useServerMode(feature: ServerModeFeature): ServerMode {
+  const placement = usePlacement()
+  return { unsupported: featureUse(placement, feature) === 'unsupported', server: placement?.server ?? null }
+}
+
+/** Said in front of a window whose feature the placement has unsupported with a server (the window's useServerMode). */
+export function ServerModeNotice({ feature, mode: { unsupported, server } }: { feature: ServerModeFeature; mode: ServerMode }) {
+  if (!unsupported) return null
+  return <p className="studio-stub" role="note"><strong>Not supported in server mode yet.</strong> {serverModeWords(feature, server)}</p>
 }
 
 /** What a load said while a request waited for it. */

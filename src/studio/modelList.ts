@@ -1,3 +1,4 @@
+import { serverOnly } from './api'
 import type { Model, PullFailure, Status } from './api'
 import { progressWords } from './downloads'
 import { bytes, partsWords } from './format'
@@ -23,11 +24,14 @@ export function listState(m: Model, pending: boolean, server: string | null = nu
   return { color: 'off', words: server ? 'Not loaded' : 'In the cache' }
 }
 
-/** What the list says under a model's name: its download, where it is (the server), or its files here. */
+/**
+ * What the list says under a model's name: its download, where it is (the server, and for a kind no window here runs, that
+ * it is there for the server's other apps), or its files here.
+ */
 export function modelDetail(m: Model, server: string | null | undefined): string {
   if (m.download?.state === 'failed') return `Its download on ${server ?? 'the server'} failed${m.download.message ? `: ${m.download.message}` : ''}`
   if (m.download?.state === 'downloading') return m.download.progress ? progressWords(m.download.progress) : `Downloading to ${server ?? 'the server'}…`
-  if (server) return `On ${server}`
+  if (server) return serverOnly(m.kind) ? `On ${server}, for its other apps` : `On ${server}`
   return m.available ? partsWords(m.parts) : `Missing: ${m.parts.filter(p => !p.present).map(p => `${p.repo} ${p.file}`).join('; ')}`
 }
 
