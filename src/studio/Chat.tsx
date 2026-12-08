@@ -3,11 +3,13 @@
 import { Button, Composer, Tabs, Thread, Toggle, Toolbar } from '@liberation-data/desk/react'
 import type { Message as ThreadMessage } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AssistantMessage, ChatDone, LoadStatus, ToolResult } from './api'
+import type { AssistantMessage, ChatDone, LoadStatus, Model, ToolResult } from './api'
 import { rate, seconds, splitThinking } from './format'
 import { Figures, ModelPicker, StubNotice } from './parts'
 import { postStream } from './sse'
 import { useStudio } from './state'
+import type { LargerContext } from './state'
+import { CONTEXT_FULL, contextChoices, largerChoice, offersContext, tooLongWords } from './contextSizes'
 
 type Mode = 'chat' | 'tools'
 
@@ -22,6 +24,8 @@ interface Turn {
   tools?: ToolResult[]
   done?: ChatDone
   failed?: string
+  /** Where the prompt was longer than the model's context and it offers a larger one: the model, and the size it had. */
+  larger?: LargerContext
   streaming?: boolean
 }
 
@@ -32,7 +36,19 @@ function history(turns: readonly Turn[]) {
     .map(t => ({ role: t.from === 'me' ? 'user' : 'assistant', content: t.from === 'me' ? t.text : splitThinking(t.text).answer }))
 }
 
-function Reply({ turn, showThinking }: { turn: Turn; showThinking: boolean }) {
+/**
+ * A chat's failure as the reply says it: a prompt longer than the model's context (the server's context_length_exceeded)
+ * in words that say what to do, with the larger context to ask for where the model offers one; any other in the server's.
+ */
+export function chatFailure(data: Record<string, unknown>, model: Pick<Model, 'id' | 'name' | 'takesContext' | 'contextLength' | 'maxContextLength' | 'pinned'>):
+  Pick<Turn, 'failed' | 'larger'> {
+  if (data.code !== CONTEXT_FULL) return { failed: String(data.message ?? 'failed') }
+  const context = model.contextLength ?? null
+  const larger = offersContext(model) && largerChoice(contextChoices(model), context) !== null
+  return { failed: tooLongWords(model.name, context, larger), ...(larger ? { larger: { id: model.id, above: context, pinned: model.pinned === true } } : {}) }
+}
+
+function Reply({ turn, showThinking, onLarger }: { turn: Turn; showThinking: boolean; onLarger: (ask: LargerContext) => void }) {
   const { thinking, answer, thinkingOpen } = splitThinking(turn.text)
   const reasoning = turn.reasoning ?? thinking
   return (
@@ -53,6 +69,9 @@ function Reply({ turn, showThinking }: { turn: Turn; showThinking: boolean }) {
       ) : null}
       {answer ? <p className="studio-answer">{answer}</p> : turn.streaming && !thinkingOpen ? <p className="studio-answer desk-text-muted">…</p> : null}
       {turn.failed && <p className="studio-failure-inline">{turn.failed}</p>}
+      {turn.larger && (
+        <p><Button size="small" onClick={() => turn.larger && onLarger(turn.larger)}>Unload and choose a larger context…</Button></p>
+      )}
       {turn.done && (
         <p className="studio-reply-stats desk-text-caption desk-text-muted">
           {rate(turn.done.tokensPerSecond)} · {turn.done.generatedTokens} tokens · first token {seconds(turn.done.firstTokenSeconds)} · {seconds(turn.done.seconds)}
@@ -72,7 +91,7 @@ const SUGGESTIONS: Record<Mode, string[]> = {
 
 /** A conversation with a chat model, streamed; or, in Tools, the model calling the backend's tools through chatJson. */
 function Conversation({ mode, think }: { mode: Mode; think: boolean }) {
-  const { chosen, refresh } = useStudio()
+  const { chosen, refresh, unload, askLargerContext } = useStudio()
   const model = chosen('chat')
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
@@ -129,7 +148,7 @@ function Conversation({ mode, think }: { mode: Mode; think: boolean }) {
         } else if (e.event === 'done') {
           update(reply.id, t => ({ ...t, streaming: false, done: data as unknown as ChatDone }))
         } else if (e.event === 'error') {
-          update(reply.id, t => ({ ...t, streaming: false, failed: String(data.message ?? 'failed') }))
+          update(reply.id, t => ({ ...t, streaming: false, ...chatFailure(data, model) }))
         }
       }, controller.signal)
     } catch (e) {
@@ -143,13 +162,19 @@ function Conversation({ mode, think }: { mode: Mode; think: boolean }) {
     }
   }, [model, busy, turns, mode, think, update, refresh])
 
+  // The model is unloaded first, as a loaded one keeps its size; the Models window opens its picker once it is.
+  const larger = useCallback((ask: LargerContext) => {
+    void unload(ask.id)
+    askLargerContext(ask)
+  }, [unload, askLargerContext])
+
   const messages = useMemo<ThreadMessage[]>(() => turns.map(t => ({
     id: t.id,
     from: t.from,
     authorName: t.from === 'me' ? 'You' : model?.name ?? 'Fornax',
-    body: t.from === 'me' ? <p className="studio-answer">{t.text}</p> : <Reply turn={t} showThinking={think || mode === 'tools'} />,
+    body: t.from === 'me' ? <p className="studio-answer">{t.text}</p> : <Reply turn={t} showThinking={think || mode === 'tools'} onLarger={larger} />,
     state: t.failed && t.failed !== 'Stopped.' ? 'failed' : 'sent',
-  })), [turns, model, think, mode])
+  })), [turns, model, think, mode, larger])
 
   const liveRate = live.first != null && live.now > live.first ? ((live.tokens - 1) * 1000) / (live.now - live.first) : null
 

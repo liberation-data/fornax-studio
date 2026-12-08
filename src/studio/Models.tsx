@@ -51,14 +51,23 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
   /** The actions as given (a test's), else as the backend's placement says. */
   actions?: ModelActions
 } & ModelsProps) {
-  const { status, problem, refresh, load, unload, pin, pending, failures } = useStudio()
+  const { status, problem, refresh, load, unload, pin, pending, failures, largerContext, askLargerContext } = useStudio()
   // A Load or Pin of a model that takes a context size asks which first; any other loads or pins at once.
   // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
-  const [sizing, setSizing] = useState<{ id: string; action: ContextAction } | null>(null)
+  const [sizing, setSizing] = useState<{ id: string; action: ContextAction; above?: number | null } | null>(null)
   const sizingModel = stillSizing(sizing?.id ?? null, status?.models ?? [])
   useEffect(() => {
     if (sizing && !sizingModel) setSizing(null)
   }, [sizing, sizingModel])
+  // A larger context asked for from the chat: the picker opens once the model is unloaded, and the ask is dropped
+  // where it can't be (the unload failed, or the model is gone or takes no size).
+  useEffect(() => {
+    if (!largerContext || !status) return
+    const next = largerContextStep(largerContext.id, status.models, failures)
+    if (next === 'wait') return
+    if (next === 'open') setSizing({ id: largerContext.id, action: largerContext.pinned ? 'pin' : 'load', above: largerContext.above })
+    askLargerContext(null)
+  }, [largerContext, status, failures, askLargerContext])
   // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
@@ -196,6 +205,7 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
         <ContextSheet
           model={sizingModel}
           action={sizing.action}
+          above={sizing.above}
           onCancel={() => setSizing(null)}
           onChoose={n => {
             setSizing(null)
@@ -220,6 +230,16 @@ export function sized(action: ContextAction, id: string, contextLength: number,
 export function stillSizing(id: string | null, models: readonly Model[]): Model | null {
   const m = id === null ? undefined : models.find(x => x.id === id)
   return m && !m.loaded && !m.loading && offersContext(m) ? m : null
+}
+
+/**
+ * What to do with a larger context asked for: open the picker once the model is one it can be drawn for (unloaded, and
+ * taking a size), wait while it is still loaded or loading, and drop the ask where the unload failed or the model is gone.
+ */
+export function largerContextStep(id: string, models: readonly Model[], failures: ReadonlyMap<string, string>): 'open' | 'wait' | 'drop' {
+  const m = models.find(x => x.id === id)
+  if (!m || failures.has(id) || !offersContext(m)) return 'drop'
+  return stillSizing(id, models) ? 'open' : 'wait'
 }
 
 /** A model's line under its name, with the context it has while it is loaded or loading: "On … · Context 32K of 40K". */

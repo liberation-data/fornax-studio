@@ -5,7 +5,7 @@ import type { RadioOption } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useState } from 'react'
 import { estimateContexts } from './api'
 import type { ContextEstimate, Model } from './api'
-import { choiceLabel, contextChoices, estimateWords, fittingChoice } from './contextSizes'
+import { choiceLabel, contextChoices, estimateWords, fittingChoice, largerChoice } from './contextSizes'
 
 /** What the sheet does with the size chosen: load the model with it, or pin it, loading it with it. */
 export type ContextAction = 'load' | 'pin'
@@ -16,6 +16,8 @@ export interface ContextSheetProps {
   /** Called with the size chosen; the sheet is closed by its caller. */
   readonly onChoose: (contextLength: number) => void
   readonly onCancel: () => void
+  /** A context that was too small (a chat's prompt was longer): the sheet starts on the smallest size above it. */
+  readonly above?: number | null
   /** How the sizes are weighed: the backend's estimate, but in tests. */
   readonly estimate?: (id: string, sizes: readonly number[], signal: AbortSignal) => Promise<ContextEstimate[]>
 }
@@ -24,12 +26,13 @@ export interface ContextSheetProps {
  * Load or Pin, for a model that takes a context size: the sizes it offers (its default, the common ones under its window,
  * and its window), each with what it would take of the memory now and whether it fits. A size that won't fit can't be
  * chosen, and says why; while the sizes are weighed, or if they couldn't be, any may be, as the load says whether it fits.
- * The default is chosen to start with, so Return loads as Load did before; where the estimate says it won't fit, the
- * largest smaller size that does, else none.
+ * The default is chosen to start with, so Return loads as Load did before (or, asked for one larger than a size that was
+ * too small, the smallest above it); where the estimate says it won't fit, the
+ * largest smaller size that does (but none at or below the size that was too small), else none.
  */
-export function ContextSheet({ model, action, onChoose, onCancel, estimate = estimateContexts }: ContextSheetProps) {
+export function ContextSheet({ model, action, onChoose, onCancel, above = null, estimate = estimateContexts }: ContextSheetProps) {
   const sizes = useMemo(() => contextChoices(model), [model.contextLength, model.maxContextLength])
-  const [chosen, setChosen] = useState<number | null>(model.contextLength ?? sizes[0] ?? null)
+  const [chosen, setChosen] = useState<number | null>(largerChoice(sizes, above) ?? model.contextLength ?? sizes[0] ?? null)
   const [estimates, setEstimates] = useState<ReadonlyMap<number, ContextEstimate> | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -43,7 +46,11 @@ export function ContextSheet({ model, action, onChoose, onCancel, estimate = est
         if (ask.signal.aborted) return
         const weighed = new Map(all.map(e => [e.contextLength, e]))
         setEstimates(weighed)
-        setChosen(c => fittingChoice(c, sizes, weighed))
+        // Asked for a larger one, the size that was too small (or one below it) is never fallen back to: it would fail again.
+        setChosen(c => {
+          const fitting = fittingChoice(c, sizes, weighed)
+          return above != null && fitting != null && fitting <= above ? null : fitting
+        })
       },
       (e: unknown) => { if (!ask.signal.aborted) setFailure(e instanceof Error ? e.message : String(e)) },
     )

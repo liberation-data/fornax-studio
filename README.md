@@ -84,6 +84,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   with one) and shows in the list as any GGUF chat model does. **Added by you** lists what you added, with each
   licence and card; Remove forgets one there and leaves its files.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
+  A conversation longer than the model's context says so, with its size; where the model takes a larger one,
+  **Unload and choose a larger context…** unloads it and opens the Models window's picker on the next size up (to pin it again, where it was pinned).
   **Thinking** shows the model's reasoning (off asks it to answer without, where its chat template can). **Tools**
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
   its answer handed back.

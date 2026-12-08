@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
-import { ModelLists, Models, NoMatches, detailWithContext, sized, stillSizing } from './Models'
+import { ModelLists, Models, NoMatches, detailWithContext, largerContextStep, sized, stillSizing } from './Models'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
 
@@ -363,5 +363,20 @@ describe('a context size, for a model that takes one (#103)', () => {
     given({ ...status(sizedModel({ loaded: true, contextLength: 32768 })), cacheRoot: null, server: SERVER } as unknown as Status)
     expect(rows(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)[0])
       .toContain('Context 32K of 40K')
+  })
+})
+
+describe('a larger context asked for from the chat', () => {
+  const sizedModel = (extra: Partial<Model> = {}) => model('chat:qwen3', 'Qwen3', { takesContext: true, contextLength: 8192, maxContextLength: 40960, ...extra })
+  it('waits while the model is still loaded or loading, then opens the picker', () => {
+    expect(largerContextStep('chat:qwen3', [sizedModel({ loaded: true })], new Map())).toBe('wait')
+    expect(largerContextStep('chat:qwen3', [sizedModel({ loading: true })], new Map())).toBe('wait')
+    expect(largerContextStep('chat:qwen3', [sizedModel()], new Map())).toBe('open')
+  })
+
+  it('is dropped where the unload failed, or the model is gone or takes no size', () => {
+    expect(largerContextStep('chat:qwen3', [sizedModel({ loaded: true })], new Map([['chat:qwen3', 'refused']]))).toBe('drop')
+    expect(largerContextStep('chat:qwen3', [], new Map())).toBe('drop')
+    expect(largerContextStep('chat:qwen3', [sizedModel({ takesContext: false })], new Map())).toBe('drop')
   })
 })
