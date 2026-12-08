@@ -3,7 +3,7 @@
 import { Button, Pane, Slider, Split, TextField, useWindowProgress } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
-import { bytes, seconds } from './format'
+import { bytes, seconds, serverFinishes } from './format'
 import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
@@ -21,7 +21,7 @@ export function imageRequest(model: string, form: { prompt: string; width: numbe
 
 /** Said when the page stops waiting: here the backend cancels at its next step; a server finishes the image anyway. */
 export const stoppedImage = (on: string | null): string => on
-  ? `Stopped waiting. ${on} finishes the image anyway, and it isn't shown here.`
+  ? serverFinishes(on, 'image')
   : 'Stopped. The backend cancels the image at its next step.'
 
 /** A prompt in, an image out, through stable-diffusion.cpp: with the steps as they go and the time each took. */
@@ -113,7 +113,7 @@ export function ImageWindow() {
         <Button intent="default" disabled={!model || busy || !prompt.trim() || serverMode.unsupported} onClick={() => void generate()}>
           {busy ? 'Generating…' : 'Generate'}
         </Button>
-        {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
+        {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>{serverMode.on ? 'Stop waiting' : 'Stop'}</Button>}
       </div>
     </Pane>
   )

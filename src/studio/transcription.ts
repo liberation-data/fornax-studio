@@ -5,7 +5,7 @@
  */
 
 import type { LoadStatus, Model, Status, TranscribeDone } from './api'
-import { bytes, seconds } from './format'
+import { bytes, seconds, serverFinishes } from './format'
 
 /**
  * Whether the model times each word and takes the language spoken: Whisper does; Qwen3-ASR (its `words` default false)
@@ -127,7 +127,7 @@ export function refusalWords(e: unknown): string {
 export const failureWords = (run: Run, e: unknown, stopped: boolean, on: string | null = null) =>
   run.done || run.problem ? null
     // a server goes on to the end when the page hangs up (fornax-studio#143)
-    : stopped ? on ? `Stopped waiting. ${on} finishes the transcript anyway, and it isn't shown here.` : STOPPED
+    : stopped ? on ? serverFinishes(on, 'transcript') : STOPPED
     : refusalWords(e)
 
 /** A time in the audio, as m:ss.s: "0:03.2", "12:40.0". */

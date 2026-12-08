@@ -3,7 +3,7 @@
 import { Button, CodeBlock, Pane, Slider, Split, TextField } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, SongDone } from './api'
-import { bytes, seconds } from './format'
+import { bytes, seconds, serverFinishes } from './format'
 import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
@@ -27,7 +27,7 @@ Runs on diesel and a broken old part`
 
 /** Said when the page stops waiting: the song is finished anyway, here or on the server, as the engines can't be stopped. */
 export const stoppedSong = (on: string | null): string => on
-  ? `Stopped waiting. ${on} finishes the song anyway, and it isn't shown here.`
+  ? serverFinishes(on, 'song')
   : 'Stopped waiting. The backend finishes the song anyway (the song engines report no progress to stop at).'
 
 /**

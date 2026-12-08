@@ -225,7 +225,7 @@ export function TranscribeWindow() {
         <Button intent="default" disabled={!model || !clip || busy || reading || !languageGood || serverMode.unsupported} onClick={() => void transcribe()}>
           {busy ? 'Transcribing…' : 'Transcribe'}
         </Button>
-        {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
+        {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>{serverMode.on ? 'Stop waiting' : 'Stop'}</Button>}
       </div>
     </Pane>
   )

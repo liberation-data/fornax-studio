@@ -26,6 +26,10 @@ export function partsWords(parts: readonly { role: string; repo: string; file: s
   return parts.length === 1 ? `${parts[0]?.repo} · ${parts[0]?.file}` : `${parts.length} files: ${parts.map(p => p.role).join(', ')}`
 }
 
+/** Said when the page stops waiting on a server, which goes on to the end when the page hangs up (fornax-studio#143). */
+export const serverFinishes = (server: string, what: string): string =>
+  `Stopped waiting. ${server} finishes the ${what} anyway, and it isn't shown here.`
+
 export function rate(perSecond: number | null | undefined, unit = 'tok/s'): string {
   if (perSecond == null || !Number.isFinite(perSecond) || perSecond <= 0) return '—'
   return `${perSecond >= 100 ? perSecond.toFixed(0) : perSecond.toFixed(1)} ${unit}`
