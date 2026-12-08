@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Placement } from './api'
 import { ImageWindow } from './Image'
+import { Song } from './Song'
+import { TranscribeWindow } from './Transcribe'
+import { VideoWindow } from './Video'
 
 const { studio, placement } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
@@ -47,5 +50,27 @@ describe('a window whose feature the placement has unsupported with a server (fo
       expect(html).not.toContain('Not supported in server mode yet.')
       expect(generate(html)).not.toContain('disabled')
     }
+  })
+
+  it('says so in the Song and Video windows, and turns their Generate off only then', () => {
+    for (const [window, feature, words] of [[Song, 'song', 'songs'], [VideoWindow, 'video', 'videos']] as const) {
+      const model = { ...image, id: `${feature}:x`, kind: feature }
+      studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
+      placement.current = { ...placed('unsupported'), features: { [feature]: 'unsupported' } }
+      const html = renderToStaticMarkup(createElement(window))
+      expect(html).toContain(`Studio doesn’t make ${words} on ${SERVER} yet.`)
+      expect(generate(html)).toContain('disabled')
+      placement.current = { ...placed('server'), features: { [feature]: 'server' } }
+      expect(generate(renderToStaticMarkup(createElement(window)))).not.toContain('disabled')
+    }
+  })
+
+  it('says so in the Transcribe window, by the placement\'s transcription feature', () => {
+    const model = { ...image, id: 'transcription:x', kind: 'transcription' as const }
+    studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
+    placement.current = { ...placed('unsupported'), features: { transcription: 'unsupported' } }
+    expect(renderToStaticMarkup(createElement(TranscribeWindow))).toContain(`Studio doesn’t make transcripts on ${SERVER} yet.`)
+    placement.current = { ...placed('server'), features: { transcription: 'server' } }
+    expect(renderToStaticMarkup(createElement(TranscribeWindow))).not.toContain('Not supported in server mode yet.')
   })
 })
