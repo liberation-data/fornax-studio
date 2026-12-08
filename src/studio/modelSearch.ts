@@ -9,6 +9,13 @@ export interface Searchable {
   license: string | null
 }
 
+/**
+ * The kind of a model added by reference ("Added by you"): Studio is told none for one (an AddedModel, and the lookup it
+ * comes from, carry no kind and no pooling type), so it is unknown, and an unknown kind is listed under Chat (modelKinds).
+ * It is Studio's word, not the model's, so the search doesn't match on it.
+ */
+export const UNKNOWN_KIND = 'unknown'
+
 /** A model in the cache, as the search sees it. */
 export const cachedSearchable = (m: Model): Searchable => m
 
@@ -18,9 +25,9 @@ export const catalogueSearchable = (s: CatalogueSet): Searchable => ({ ...s, nam
 /** The words typed, lower case: what each must match. */
 export const searchWords = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean)
 
-/** Whether every word typed is in the model's name, engine, kind, a repo or its licence, case aside. Nothing typed matches all. */
+/** Whether every word typed is in the model's name, engine, known kind, a repo or its licence, case aside. Nothing typed matches all. */
 export function matches(query: string, m: Searchable): boolean {
-  const fields = [m.name, m.engine, m.kind, m.license ?? '', ...m.parts.map(p => p.repo)].map(f => f.toLowerCase())
+  const fields = [m.name, m.engine, m.kind === UNKNOWN_KIND ? '' : m.kind, m.license ?? '', ...m.parts.map(p => p.repo)].map(f => f.toLowerCase())
   return searchWords(query).every(word => fields.some(f => f.includes(word)))
 }
 

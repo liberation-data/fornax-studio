@@ -14,7 +14,10 @@ import { HubToken } from './HubToken'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
 import { localDownloads } from './modelDownloads'
 import type { ModelDownloads } from './modelDownloads'
-import { catalogueSearchable, emptyWords, matching } from './modelSearch'
+import { catalogueSearchable, matching } from './modelSearch'
+import type { Searchable } from './modelSearch'
+import { ALL, UNKNOWN_KIND, emptyIn, inSegment } from './modelKinds'
+import type { Segment } from './modelKinds'
 import { licenseName } from './parts'
 
 const KIND: Record<CatalogueSet['kind'], string> = {
@@ -35,13 +38,16 @@ const NONE_FAILED = (): PullFailure | null => null
  * Fornax's catalogue, to get from inside the studio: each set's state, a Get button, and while it downloads its progress
  * (MB/s, time left) and Cancel. The download belongs to the backend: closing the window doesn't stop it, and opening the
  * window again shows it. Before a download, a sheet says what it is: its licence, its size against the free disk, and for
- * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` is the Models window's search: only
- * the sets it matches are listed, and `onMatches` is told how many (null until the catalogue is read). `downloads` is where
- * the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
+ * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` and `segment` are the Models window's
+ * search and filter row: only the sets and added models both match are listed, and `onOffered` is told every one offered
+ * (null until the catalogue is read), for the row's segments and counts; `onAdded` is told when "Add a model…" adds one.
+ * `downloads` is where the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
-export function GetModels({ onGot, query = '', onMatches, downloads = localDownloads, inCache = () => false, onServer = () => false,
-  failedOnServer = NONE_FAILED }: {
+export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloads = localDownloads, inCache = () => false, onServer = () => false,
+  failedOnServer = NONE_FAILED, onAdded = () => {} }: {
   onGot: () => void
+  /** Told when "Add a model…" adds a model, after its row is listed and its download started. */
+  onAdded?: () => void
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
   /** With a server, whether it lists a reference's model, ready to run. */
@@ -49,7 +55,8 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
   /** With a server, why it says a reference's last download failed, whoever started it; else null. */
   failedOnServer?: (ref: string) => PullFailure | null
   query?: string
-  onMatches?: (count: number | null) => void
+  segment?: Segment
+  onOffered?: (offered: readonly Searchable[] | null) => void
   downloads?: ModelDownloads
 }) {
   const [sets, setSets] = useState<CatalogueSet[] | null>(null)
@@ -206,9 +213,8 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
   ], [progress, failures, pulling, ask, refresh, downloads])
 
   const all = useMemo(() => offered(sets ?? [], got), [sets, got])
-  const rows = useMemo(() => matching(all, query, catalogueSearchable), [all, query])
-  const read = sets != null
-  useEffect(() => onMatches?.(read ? rows.length : null), [onMatches, read, rows.length])
+  const ofKind = useMemo(() => all.filter(s => inSegment(segment, s.kind)), [all, segment])
+  const rows = useMemo(() => matching(ofKind, query, catalogueSearchable), [ofKind, query])
 
   const add = useCallback((lookup: ModelLookup) => {
     const ref = pinned(lookup)
@@ -218,10 +224,15 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
     }))
     setAdding(null)
     watch(ref)
-  }, [downloads, watch])
+    onAdded()
+  }, [downloads, watch, onAdded])
   const mine = useMemo(() => added.filter(m => m.server === downloads.server), [added, downloads])
+  const mineShown = useMemo(() => (inSegment(segment, UNKNOWN_KIND) ? matching(mine, query, addedSearchable) : []), [mine, segment, query])
   const downloaded = useCallback((m: AddedModel) => got.has(m.ref)
     || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref)), [got, downloads, inCache, onServer])
+  const read = sets != null
+  const everyOffered = useMemo(() => offeredSearchable(all, mine, downloaded), [all, mine, downloaded])
+  useEffect(() => onOffered?.(read ? everyOffered : null), [onOffered, read, everyOffered])
   // each added reference's failure: this page's own pull's, else the one the server lists, as a set's (setFailure)
   const addedFailures = useMemo(() => addedFailuresOf(mine, { failures, failedOnServer, ended, pulling, downloaded }),
     [mine, failures, failedOnServer, ended, pulling, downloaded])
@@ -236,7 +247,7 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
         rows={rows}
         columns={columns}
         rowId={s => s.id}
-        empty={emptyWords(all.length, catalogueEmpty(sets, problem))}
+        empty={emptyIn(all.length, ofKind.length, catalogueEmpty(sets, problem))}
       />
       {asking && (
         <BeforeDownload
@@ -257,9 +268,9 @@ export function GetModels({ onGot, query = '', onMatches, downloads = localDownl
       )}
       {adding != null && <AddModel downloads={downloads} initial={adding} onCancel={() => setAdding(null)} onAdd={add} />}
     </Section>
-    {mine.length > 0 && (
+    {mineShown.length > 0 && (
       <AddedByYou
-        models={mine}
+        models={mineShown}
         progress={progress}
         failures={addedFailures}
         downloaded={downloaded}
@@ -289,6 +300,17 @@ export function SetFailureWords({ failure }: { failure: PullFailure }) {
 
 /** The repo a reference names (`org/name`), without its revision or tag. */
 const repoOf = (ref: string): string => ref.split(/[@:]/)[0] ?? ref
+
+/** A model added by reference, as the search and filter row see it: by its reference, repo and licence, of unknown kind. */
+export const addedSearchable = (m: AddedModel): Searchable =>
+  ({ name: m.ref, engine: '', kind: UNKNOWN_KIND, parts: [{ repo: repoOf(m.ref) }], license: m.license })
+
+/**
+ * What Get models offers the search and filter row: the catalogue's sets, and the models added by you not yet downloaded
+ * (one downloaded is the cache's, or the server's, to count, not one to get).
+ */
+export const offeredSearchable = (sets: readonly CatalogueSet[], added: readonly AddedModel[], downloaded: (m: AddedModel) => boolean): Searchable[] =>
+  [...sets.map(catalogueSearchable), ...added.filter(m => !downloaded(m)).map(addedSearchable)]
 
 /** What a download is before it starts: licence, size against free disk, and when the Hub has refused it, why, its terms and the token. */
 function BeforeDownload({ asking, downloads, lastDownload, onCancel, onGet, onTokenChanged }: {

@@ -4,7 +4,7 @@ import { createDesk } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
-  useOpenSettings,
+  useOpenSettings, useShortcuts,
 } from '@liberation-data/desk/react'
 import type { DeskApp } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -18,7 +18,7 @@ import { HOSTED_NOTE, isHosted, shownWhen, signIn, useOnHostWallpaper, wearHostT
 import type { SignIn } from './hosted'
 import { InspectWindow } from './Inspect'
 import { Logs } from './Logs'
-import { Models } from './Models'
+import { FIND_MODELS, Models } from './Models'
 import { Song } from './Song'
 import { Memory, useMemoryWidget } from './Memory'
 import { HELP_LINKS, studioMenus } from './menus'
@@ -118,6 +118,9 @@ const DOCK = [
   // Desk adds the gear and About after Memory, from the app's declaration.
 ]
 
+/** Studio's own keys: Ctrl+F (⌘F) to the search of the window that has one; anywhere else, the browser's find. */
+const KEYS = { 'mod+f': FIND_MODELS }
+
 function Studio({ hosted }: { hosted: boolean }) {
   const { refresh, problem, unseen, status } = useStudio()
   // Until the models are first read, as if they were a server's: Unload Every Model mustn't reach a shared server unasked.
@@ -126,6 +129,7 @@ function Studio({ hosted }: { hosted: boolean }) {
   const about = useAbout()
   useDocumentTitle(title, { app: shortAbout(about, problem) })
   const openSettings = useOpenSettings()
+  useShortcuts(KEYS)
   // Once the desk is on screen, whose size says where windows open; once only: the query names what to open at start.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => openFromQuery(window.location.search, desk, openSettings), [])

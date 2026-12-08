@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Led, Pane, PaneHeader, Section, Table, TextField } from '@liberation-data/desk/react'
+import { Button, Led, Pane, PaneHeader, Section, SegmentedControl, Table, TextField, useCommand } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
@@ -17,15 +17,25 @@ import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
 import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
-import { cachedSearchable, clearOnEscape, emptyWords, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
+import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
+import type { Segment } from './modelKinds'
+import { cachedSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
+import type { Searchable } from './modelSearch'
 import { licenseName } from './parts'
 import { useStudio } from './state'
+
+/** The command Ctrl+F (⌘F on a Mac) performs: in the Models window, to its search (App binds the key). */
+export const FIND_MODELS = 'studio.models.find'
+
+/** What Get models offers while it is off: nothing, one array so what is worked out from it isn't worked out again. */
+const NOTHING_OFFERED: readonly Searchable[] = []
 
 const KIND = { chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding' } as const
 
 /**
  * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
- * One search filters both lists; it lasts while the window is open and is not kept.
+ * One filter row narrows both lists: a segment per kind there is a model of (modelKinds), and a search across every kind
+ * that counts its matches in each; it lasts while the window is open and is not kept.
  *
  * With a server, the list is the server's and its models are loaded, unloaded and pinned there, when the server takes those
  * requests (modelActions), hosted too: a host's Studio is where the person gets models for the host's server and loads
@@ -39,13 +49,19 @@ export interface ModelsProps {
 
 export function Models({ hosted = isHosted() }: ModelsProps) {
   const [query, setQuery] = useState('')
-  return <ModelLists query={query} onQuery={setQuery} hosted={hosted} />
+  const [segment, setSegment] = useState<Segment>(ALL)
+  return <ModelLists query={query} onQuery={setQuery} segment={segment} onSegment={setSegment} hosted={hosted} />
 }
 
-/** The Models window with its search as given: `onQuery` is told what is typed, and '' to clear it. */
-export function ModelLists({ query, onQuery, hosted = false, getModels, actions: givenActions }: {
+/**
+ * The Models window with its search and segment as given: `onQuery` is told what is typed, and '' to clear it; `onSegment`
+ * the segment chosen, All as a search starts, and All as "Add a model…" adds one the segment would hide.
+ */
+export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = () => {}, hosted = false, getModels, actions: givenActions }: {
   query: string
   onQuery: (query: string) => void
+  segment?: Segment
+  onSegment?: (segment: Segment) => void
   /** Get models as given (a test's), else as the backend's placement says. */
   getModels?: GetModelsMode | null
   /** The actions as given (a test's), else as the backend's placement says. */
@@ -78,12 +94,22 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
   const placedActions = useMemo(() => modelActions(placement, hosted, server), [placement, hosted, server])
   const actions = givenActions ?? placedActions
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
-  const [gettable, setOfferedCount] = useState<number | null>(null)
+  const [gettable, setOffered] = useState<readonly Searchable[] | null>(null)
   const getting = mode != null && 'on' in mode
-  const offeredCount = getting ? gettable : 0
+  const offered = getting ? gettable : NOTHING_OFFERED
   const searching = searchWords(query).length > 0
-  const cached = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
-  const cachedCount = status ? cached.length : null
+  // The search spans every kind: the counts and what is said are of every match, and the segment narrows what is listed.
+  const offeredMatches = useMemo(() => offered && matching(offered, query, s => s), [offered, query])
+  const offeredCount = offeredMatches?.length ?? null
+  const cachedMatches = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
+  const cachedCount = status ? cachedMatches.length : null
+  const shown = useMemo(() => segmentsShown(
+    [...(status?.models ?? []), ...(offered ?? [])].map(m => m.kind),
+    searching ? [...cachedMatches, ...(offeredMatches ?? [])].map(m => m.kind) : null,
+  ), [status, offered, searching, cachedMatches, offeredMatches])
+  const segment = segmentIn(chosen, shown)
+  const cachedOfKind = status?.models.filter(m => inSegment(segment, m.kind)).length ?? 0
+  const cached = useMemo(() => cachedMatches.filter(m => inSegment(segment, m.kind)), [cachedMatches, segment])
   // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path);
   // with a server, when the server lists the reference, ready (chat:<reference>).
   const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
@@ -98,6 +124,14 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
     onQuery('')
     input.current?.focus()
   }
+  const type = (next: string) => {
+    onSegment(segmentOnTyping(query, next, segment))
+    onQuery(next)
+  }
+  useCommand(FIND_MODELS, () => {
+    input.current?.focus()
+    input.current?.select()
+  })
 
   const columns = useMemo(() => {
     const all: Column<Model>[] = [
@@ -170,26 +204,38 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
       <div className="studio-models">
         {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
         {!problem && status?.problem && <p className="studio-failure">Studio couldn&apos;t list the server&apos;s models: {status.problem}</p>}
-        <div className="studio-models-search">
-          <TextField
-            ref={input}
-            label="Search models"
-            labelHidden
-            type="search"
-            placeholder="Name, engine, kind, repo or licence"
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={e => onQuery(e.target.value)}
-            onKeyDown={e => clearOnEscape(e, query, clear)}
-          />
-          <p className="studio-sr" role="status">{announced}</p>
-          {nothing && <NoMatches query={query} onClear={clear} />}
+        <div className="studio-models-filter">
+          {shown.length > 1 && (
+            <div className="studio-models-kinds">
+              <SegmentedControl
+                label="Models by kind"
+                options={shown.map(s => ({ value: s.value, label: segmentLabel(s), accessibleLabel: segmentAccessibleLabel(s) }))}
+                value={segment}
+                onChange={onSegment}
+              />
+            </div>
+          )}
+          <div className="studio-models-search">
+            <TextField
+              ref={input}
+              label="Search models"
+              labelHidden
+              type="search"
+              placeholder="Name, engine, kind, repo or licence"
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              onChange={e => type(e.target.value)}
+              onKeyDown={e => clearOnEscape(e, query, clear)}
+            />
+          </div>
         </div>
+        <p className="studio-sr" role="status">{announced}</p>
+        {nothing && <NoMatches query={query} onClear={clear} />}
         {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
         {mode && ('on' in mode
-          ? <GetModels onGot={refresh} query={query} onMatches={setOfferedCount} downloads={mode.on} inCache={inCache} onServer={onServer}
-            failedOnServer={failedOnServer} />
+          ? <GetModels onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
+            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, UNKNOWN_KIND)) onSegment(ALL) }} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title={server ? `On ${server}` : 'In the cache'}>
           <Table
@@ -197,7 +243,7 @@ export function ModelLists({ query, onQuery, hosted = false, getModels, actions:
             rows={cached}
             columns={columns}
             rowId={m => m.id}
-            empty={emptyWords(status?.models.length ?? 0, listEmpty(status, getting))}
+            empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting))}
           />
         </Section>
       </div>
