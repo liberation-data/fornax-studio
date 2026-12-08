@@ -4,6 +4,7 @@ import { defaultModel } from './state'
 import { pickerDetail } from './parts'
 import { toClip } from './Transcribe'
 import {
+  offersWordTimes,
   noWordTimes, saysSure,
   MAX_REQUEST_BYTES, MAX_SAMPLES, MAX_WAV_BYTES, STOPPED, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isFast,
   isWavBytes, languageOk, mixDown, modelHint, refusalWords, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong,
@@ -304,5 +305,19 @@ describe('saysSure', () => {
   it('keeps the Sure column for Whisper\'s words and leaves it out for a server\'s, which carry none (fornax-studio#150)', () => {
     expect(saysSure([{ probability: 0.9 }, { probability: null }])).toBe(true)
     expect(saysSure([{ probability: null }, { probability: null }])).toBe(false)
+  })
+})
+
+describe('offersWordTimes', () => {
+  const whisper = { defaults: { words: true }, capabilities: ['transcription'] }
+  const qwen = { defaults: { words: false }, capabilities: ['transcription'] }
+  it('goes by the model\'s own default where the listing names word_times for no model, as a server from before it (fornax4j#584)', () => {
+    expect(offersWordTimes(whisper, [whisper, qwen])).toBe(true)
+    expect(offersWordTimes(qwen, [whisper, qwen])).toBe(false)
+  })
+  it('goes by the listing where it names word_times for any model', () => {
+    const timing = { defaults: {}, capabilities: ['transcription', 'word_times'] }
+    expect(offersWordTimes(timing, [timing, whisper])).toBe(true)
+    expect(offersWordTimes(whisper, [timing, whisper])).toBe(false)
   })
 })

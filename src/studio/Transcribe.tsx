@@ -10,7 +10,7 @@ import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 import {
   TRANSCRIBE_RATE, audioStart, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isWavBytes,
-  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, runPhase, saysSure, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
+  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, offersWordTimes, runPhase, saysSure, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
 } from './transcription'
 import type { Run } from './transcription'
 
@@ -104,7 +104,7 @@ export function TranscribeWindow() {
   const finished = useFinished()
   const serverMode = useServerMode('transcription')
   const model = chosen('transcription')
-  const timed = timesWords(model)
+  const timed = offersWordTimes(model, status?.models ?? [])
   const spoken = takesLanguage(model)
   const cannot = cannotTranscribe(status)
   const [clip, setClip] = useState<Clip | null>(null)
@@ -154,7 +154,7 @@ export function TranscribeWindow() {
     abort.current = controller
     setAskedWords(timed && words)
     try {
-      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words }), e => {
+      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: timed && words }), e => {
         current = stepRun(current, e)
         setRun(current)
         if (e.event === 'status' && current.state === 'loaded') refresh()

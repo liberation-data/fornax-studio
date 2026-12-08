@@ -13,6 +13,17 @@ import { bytes, seconds, serverFinishes } from './format'
  */
 export const timesWords = (model: Pick<Model, 'defaults'> | null | undefined) => model?.defaults.words !== false
 
+/**
+ * Whether the window offers word times for the model, among the models listed with it. A listing that names
+ * `word_times` for any model knows the trait, and answers for each; one that names it for none (a server from before
+ * it, fornax4j#584) doesn't, so the model's own default does ({@link timesWords}).
+ */
+export const offersWordTimes = (model: Pick<Model, 'defaults' | 'capabilities'> | null | undefined,
+  listed: readonly Pick<Model, 'capabilities'>[]) =>
+  listed.some(m => m.capabilities?.includes('word_times'))
+    ? model?.capabilities?.includes('word_times') === true
+    : timesWords(model)
+
 /** Whether the model takes the language spoken: one that times words does, but for Whisper's English-only models (base.en). */
 export const takesLanguage = (model: Pick<Model, 'id' | 'defaults'> | null | undefined) =>
   timesWords(model) && !model?.id.endsWith('.en')
