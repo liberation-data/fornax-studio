@@ -226,7 +226,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   ], [progress, failures, pulling, ask, refresh, downloads])
 
   const all = useMemo(() => offered(sets ?? [], got), [sets, got])
-  const ofKind = useMemo(() => all.filter(s => inSegment(segment, s.kind)), [all, segment])
+  const ofKind = useMemo(() => all.filter(s => inSegment(segment, s)), [all, segment])
   const rows = useMemo(() => matching(ofKind, query, catalogueSearchable), [ofKind, query])
 
   const add = useCallback((lookup: ModelLookup) => {
@@ -240,7 +240,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     onAdded()
   }, [downloads, watch, onAdded])
   const mine = useMemo(() => added.filter(m => m.server === downloads.server), [added, downloads])
-  const mineShown = useMemo(() => (inSegment(segment, UNKNOWN_KIND) ? matching(mine, query, addedSearchable) : []), [mine, segment, query])
+  const mineShown = useMemo(() => (inSegment(segment, { kind: UNKNOWN_KIND }) ? matching(mine, query, addedSearchable) : []), [mine, segment, query])
   const downloaded = useCallback((m: AddedModel) => got.has(m.ref)
     || (downloads.server == null ? m.files[0] != null && inCache(repoOf(m.ref), m.files[0]) : onServer(m.ref)), [got, downloads, inCache, onServer])
   const read = sets != null

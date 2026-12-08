@@ -256,7 +256,7 @@ describe('the Models window\'s models added by you', () => {
   it('are counted while searching in All and Chat alone, and bring Chat onto the row', () => {
     // what Get models tells the window it offers: the catalogue's sets (none here) and these
     const offered = mine.map(addedSearchable)
-    const shown = segmentsShown(['image', 'video', ...offered.map(o => o.kind)], matching(offered, 'tiny', o => o).map(o => o.kind))
+    const shown = segmentsShown([{ kind: 'image' }, { kind: 'video' }, ...offered], matching(offered, 'tiny', o => o))
     expect(shown.map(s => [s.value, s.count])).toEqual([['all', 1], ['chat', 1], ['image', 0], ['video', 0]])
     expect(offered.every(o => o.kind === UNKNOWN_KIND)).toBe(true)
   })
