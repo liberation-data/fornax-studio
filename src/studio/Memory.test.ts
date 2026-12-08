@@ -51,6 +51,14 @@ describe('the Memory widget', () => {
     given({ status: status(model('one')) })
     for (const said of ['1 loaded', 'GPU memory', 'Vulkan', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
   })
+  it('with a server, says what is loaded there, whoever loaded it, and clears when it is unloaded', () => {
+    const onServer = (...models: Model[]) => ({ ...status(...models), server: 'https://fornax.example:8443', loadedBytes: 0 }) as unknown as Status
+    given({ status: onServer(model('chat:q', { sizeBytes: 2048 }), model('other', { loaded: false })) })
+    for (const said of ['1 loaded on the server · 2.00 KB', 'data-state="loaded"']) expect(text('Vulkan')).toContain(said)
+    given({ status: onServer(model('chat:q', { loaded: false })) })
+    expect(text('Vulkan')).toContain('Nothing loaded on the server')
+    expect(text('Vulkan')).toContain('data-state="idle"')
+  })
   it('says that the backend is down, and nothing it knew before', () => {
     given({ status: status(model('one')), problem: 'HTTP 502' })
     expect(text('Vulkan')).toContain('Fornax backend not answering')
