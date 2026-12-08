@@ -101,13 +101,15 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     expect(html).toContain('A server takes no BPM or key: put the tempo and key in the style.')
   })
 
-  it('in Transcribe, says so and offers no word times, which a server run doesn\'t give yet', () => {
+  it('in Transcribe, says so and offers word times from a Whisper model there (fornax-studio#150)', () => {
     const model = { ...image, id: 'transcription:whisper-base.en', kind: 'transcription' as const, engine: 'whisper.cpp' }
     studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
     placement.current = { ...placed('server'), features: { transcription: 'server' } }
     const html = renderToStaticMarkup(createElement(TranscribeWindow))
     expect(html).toContain(`Speech to text on ${SERVER}: its transcription models hear the recording there.`)
-    expect(html).toContain(`Not from ${SERVER} yet: a server run gives the text alone.`)
+    expect(html).not.toContain('Not from')
+    expect(html).toContain('When each word starts and ends.')
+    expect(html).toMatch(/<input [^>]*type="checkbox"(?![^>]*disabled)[^>]*\/><span class="desk-check-text"><label [^>]*>Word times</)
     expect(html).not.toContain('in the JVM')
   })
 })

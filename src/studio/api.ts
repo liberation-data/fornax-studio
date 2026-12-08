@@ -271,7 +271,8 @@ export interface TranscriptWord {
   start: number
   end: number
   text: string
-  probability: number
+  /** How sure Whisper was of it, 0 to 1; null from a server, which doesn't say. */
+  probability: number | null
 }
 
 export interface TranscribeDone {

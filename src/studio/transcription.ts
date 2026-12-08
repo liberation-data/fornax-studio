@@ -68,6 +68,15 @@ export interface Run {
   problem: string | null
 }
 
+/**
+ * Said under a transcript asked for word times that came back without them: a model on a server that times nothing
+ * gives the text alone, and Studio can't always tell that before it asks. Null when they came, or weren't asked for.
+ */
+export const noWordTimes = (done: Pick<TranscribeDone, 'text' | 'words' | 'ranOn'>, asked: boolean): string | null =>
+  asked && done.text.trim() !== '' && !done.words?.length
+    ? `${done.ranOn && done.ranOn !== 'this computer' ? done.ranOn : 'The model'} gave no word times for this one: the text alone.`
+    : null
+
 export const startRun = (model: string): Run =>
   ({ state: 'starting', model, sizeBytes: null, loadSeconds: null, percent: null, done: null, problem: null })
 

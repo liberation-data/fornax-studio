@@ -47,8 +47,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
   Song and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
-  goes, and a run's figures say which server it ran on. A server run gives no word times yet, so Transcribe doesn't offer
-  them there, and stopping only stops waiting: the server finishes the work. The Video window, and any window whose
+  goes, and a run's figures say which server it ran on. A server's word times come without how sure it was of each, and where a
+  model there times nothing the transcript says so; stopping only stops waiting: the server finishes the work. The Video window, and any window whose
   feature the backend doesn't run on the server, says "Not supported in server mode yet" and runs nothing, here or there. Embedding, speech, stems and rerank models,
   which no window here runs, are there "for its other apps": Studio loads them for the server's other clients (a
   Desk host's apps). Each is listed with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
