@@ -88,7 +88,7 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
   const asks = useMemo(latest, [])
 
   const look = (input: string) => {
-    const parsed = parseModel(input)
+    const parsed = parseModel(input, downloads.server != null)
     setAccepted(false)
     if ('problem' in parsed) {
       setProblem(parsed.problem)
@@ -100,7 +100,7 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
     const { ref } = parsed
     setAt({ step: 'asking', ref })
     asks(lookupModel(ref).then(async lookup => {
-      try { return { lookup, plan: await downloads.plan(ref), planFailure: null } }
+      try { return { lookup, plan: await downloads.plan(lookup.id), planFailure: null } }
       catch (e) { return { lookup, plan: null, planFailure: e instanceof Error ? e.message : String(e) } }
     }), ({ lookup, plan, planFailure }) => setAt({ step: 'read', ref, lookup, plan, planFailure }), (e: unknown) => {
       const { failure, message } = e as Error & { failure?: PullFailure }
@@ -119,7 +119,9 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
       open
       onDismiss={onCancel}
       title="Add any model"
-      description="Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax's catalogue has it."
+      description={downloads.server == null
+        ? 'Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax\'s catalogue has it.'
+        : `Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax's catalogue has it, or one of ${downloads.server}'s embedding models by its short name.`}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={!ready} onClick={() => at.step === 'read' && onAdd(at.lookup)}>Download</Button>
@@ -178,7 +180,7 @@ export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAc
           spellCheck={false}
           value={text}
           onChange={e => onText(e.target.value)}
-          help="org/name:Q4_K_M, org/name@commit:Q4_K_M, or https://huggingface.co/org/name"
+          help={`org/name:Q4_K_M, org/name@commit:Q4_K_M, ${downloads.server == null ? 'or ' : ''}https://huggingface.co/org/name${downloads.server == null ? '' : ', or an embedding model\'s short name, such as bge-m3'}`}
           error={problem ?? undefined}
         />
         <Button type="submit" disabled={!text.trim() || at.step === 'asking'}>Look up</Button>

@@ -132,6 +132,13 @@ describe('what the sheet shows', () => {
   })
 })
 
+describe('the reference field (fornax-studio#156)', () => {
+  it('offers a server\'s embedding short names only with a server', () => {
+    expect(body({ step: 'idle' }, false, serverDownloads(SERVER))).toContain('an embedding model&#x27;s short name, such as bge-m3')
+    expect(body({ step: 'idle' })).not.toContain('short name')
+  })
+})
+
 describe('refusals', () => {
   const failure = (reason: string, message = `${reason} said`) => ({ id: 'acme/x', reason, message, termsUrl: 'https://huggingface.co/acme/x' })
 
