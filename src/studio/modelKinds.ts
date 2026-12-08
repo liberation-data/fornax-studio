@@ -47,6 +47,10 @@ export function segmentsShown(kinds: readonly string[], matched: readonly string
 /** A segment's words: its name, with its count while searching ("Chat (10)"). */
 export const segmentLabel = (s: SegmentShown): string => (s.count == null ? s.label : `${s.label} (${s.count})`)
 
+/** What a screen reader says for a segment: its label's words first, then the count in words ("Chat, 6 matches"). */
+export const segmentAccessibleLabel = (s: SegmentShown): string =>
+  s.count == null ? s.label : `${s.label}, ${s.count} ${s.count === 1 ? 'match' : 'matches'}`
+
 /** The segment the lists are narrowed to: the one chosen while the row has it, else All (its last model went). */
 export const segmentIn = (chosen: Segment, shown: readonly SegmentShown[]): Segment =>
   shown.some(s => s.value === chosen) ? chosen : ALL

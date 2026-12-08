@@ -17,7 +17,7 @@ import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
 import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
-import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
+import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import type { Segment } from './modelKinds'
 import { cachedSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import type { Searchable } from './modelSearch'
@@ -209,7 +209,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             <div className="studio-models-kinds">
               <SegmentedControl
                 label="Models by kind"
-                options={shown.map(s => ({ value: s.value, label: segmentLabel(s) }))}
+                options={shown.map(s => ({ value: s.value, label: segmentLabel(s), accessibleLabel: segmentAccessibleLabel(s) }))}
                 value={segment}
                 onChange={onSegment}
               />

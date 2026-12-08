@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL, NONE_OF_KIND, UNKNOWN_KIND, emptyIn, inSegment, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
+import { ALL, NONE_OF_KIND, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import { NONE_HERE } from './modelSearch'
 
 describe('inSegment', () => {
@@ -64,6 +64,15 @@ describe('segmentLabel', () => {
     expect(segmentLabel({ value: 'chat', label: 'Chat', count: null })).toBe('Chat')
     expect(segmentLabel({ value: 'chat', label: 'Chat', count: 10 })).toBe('Chat (10)')
     expect(segmentLabel({ value: 'image', label: 'Image', count: 0 })).toBe('Image (0)')
+  })
+})
+
+describe('segmentAccessibleLabel', () => {
+  it('says the name first, then its count in words while searching', () => {
+    expect(segmentAccessibleLabel({ value: 'chat', label: 'Chat', count: null })).toBe('Chat')
+    expect(segmentAccessibleLabel({ value: 'chat', label: 'Chat', count: 6 })).toBe('Chat, 6 matches')
+    expect(segmentAccessibleLabel({ value: 'image', label: 'Image', count: 1 })).toBe('Image, 1 match')
+    expect(segmentAccessibleLabel({ value: 'audio', label: 'Audio', count: 0 })).toBe('Audio, 0 matches')
   })
 })
 

@@ -62,7 +62,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   context it has; to load one with another, unload it first. Hosted with no Fornax4j server (the launch line's `fornax` is
   `null`), the list has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
   narrows both lists: **All**, then a segment for each kind there is a model of (Chat; Vision; Image; Video; Audio, for song,
-  speech and transcription models; and Embedding), which the arrow keys move between. A model added by reference has no kind
+  speech and transcription models; and Embedding), which the arrow keys, Home and End move between. A model added by reference has no kind
   Studio is told, so it is listed under All and Chat, and adding one under another segment goes to All. The search on its right
   (Tab or Ctrl+F, ⌘F on a Mac, reaches it) filters by name, engine, kind, repo and licence (every word must match; Esc
   clears it): starting one searches every kind, each segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
