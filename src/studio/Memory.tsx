@@ -5,7 +5,7 @@ import type { Column, Widget } from '@liberation-data/desk/react'
 import { useMemo } from 'react'
 import type { Model } from './api'
 import { bytes } from './format'
-import { gpuText, loadedModels, pool, unloadable } from './pool'
+import { gpuText, heldPool, loadedModels, unloadable } from './pool'
 import { Meter, gpuMeters } from './meters'
 import { useStudio } from './state'
 
@@ -79,14 +79,14 @@ export function useMemoryWidget(open: (() => void) | null, engine: string | null
   }), [shown, down, engine, open])
 }
 
-/** The widget's lines, read from the studio's status at each render: what is held, then the GPU's memory and the engine, or only that the backend is down. */
+/** The widget's lines, read from the studio's status at each render: what is held (with a server, there), then the GPU's memory and the engine, or only that the backend is down. */
 export function WidgetText({ engine }: { engine: string | null }) {
   const { status, problem } = useStudio()
-  const held = pool(problem, loadedModels(status).length, status?.loadedBytes)
+  const held = heldPool(problem, status)
   const lines = problem ? [] : [gpuText(status?.gpu ?? []), engine].filter(line => line != null)
   return (
     <>
-      <span className="studio-pool"><span className="studio-pool-dot" data-state={held.state} aria-hidden="true" />{held.text}</span>
+      <span className="studio-pool" title={held.detail}><span className="studio-pool-dot" data-state={held.state} aria-hidden="true" />{held.text}</span>
       {lines.map(line => <span key={line} className="desk-text-caption desk-text-muted">{line}</span>)}
     </>
   )
