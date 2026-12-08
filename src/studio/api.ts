@@ -366,6 +366,12 @@ export interface Placement {
   problem: string | null
   local: 'on' | 'off'
   features: Partial<Record<string, FeatureUse>>
+  /**
+   * With a server whose health says it (liberation-data/fornax4j#542), how long an unpinned model stays loaded unused
+   * there, in minutes; null when that server never unloads one for being idle. Absent where it isn't known: no server, an
+   * older server or backend.
+   */
+  idleMinutes?: number | null
 }
 
 export const loadPlacement = (): Promise<Placement> =>

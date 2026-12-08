@@ -12,7 +12,7 @@ import { seconds } from './format'
 import { GetModels } from './GetModels'
 import type { AddAsk } from './GetModels'
 import { isHosted } from './hosted'
-import { loadReason, modelActions } from './modelActions'
+import { idleLine, idleSpan, loadReason, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
 import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
@@ -100,6 +100,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const canAdd = mode != null && 'on' in mode
   const placedActions = useMemo(() => modelActions(placement, hosted, server), [placement, hosted, server])
   const actions = givenActions ?? placedActions
+  // How long a load lasts on the server, unpinned: said where Pin is offered, as that is what keeps one loaded.
+  const idle = actions.pin ? idleSpan(placement) : null
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
   const [gettable, setOffered] = useState<readonly Searchable[] | null>(null)
   const getting = mode != null && 'on' in mode
@@ -259,6 +261,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             rowId={m => m.id}
             empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
           />
+          {idle && <p className="desk-text-caption desk-text-muted">{idleLine(idle)}</p>}
         </Section>
       </div>
       {sizing && sizingModel && (
@@ -266,6 +269,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
           model={sizingModel}
           action={sizing.action}
           above={sizing.above}
+          idle={idle}
           onCancel={() => setSizing(null)}
           onChoose={n => {
             setSizing(null)

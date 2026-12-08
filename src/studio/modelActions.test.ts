@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { HOST_SERVER_OFF, loadReason, modelActions } from './modelActions'
+import { HOST_SERVER_OFF, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
 
 const SERVER = 'https://fornax.example:8443'
 const placement = (p: Partial<Placement> = {}): Placement => ({
@@ -57,5 +57,25 @@ describe('loadReason', () => {
     expect(loadReason(m({ available: false, download: { state: 'failed', code: null, message: null } }), SERVER))
       .toBe('Its download failed: get it again to load it')
     expect(loadReason(m({ available: false }), null)).toBe('Some of its files aren’t here')
+  })
+})
+
+describe('idleSpan (fornax-studio#140)', () => {
+  const onServer = (idleMinutes?: number | null): Placement => ({ placement: 'server', server: 'https://fornax.example:8443', provided: true,
+    valid: true, problem: null, local: 'off', features: { load: 'server' }, ...(idleMinutes === undefined ? {} : { idleMinutes }) })
+
+  it('says the server\'s idle timeout in the unit it reads best in', () => {
+    expect([15, 1, 1.5, 0.5, 0.001, 60, 120, 90].map(n => idleSpan(onServer(n)))).toEqual([
+      '15 idle minutes', '1 idle minute', '1.5 idle minutes', '30 idle seconds', '1 idle second', '1 idle hour', '2 idle hours', '90 idle minutes'])
+    expect(idleLine('15 idle minutes')).toBe('Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded.')
+  })
+
+  it('says nothing for a server that never unloads one, one that doesn\'t say, and models here', () => {
+    expect(idleSpan(onServer(null))).toBeNull()
+    expect(idleSpan(onServer())).toBeNull()
+    expect([0, -5, Number.NaN, Number.POSITIVE_INFINITY].map(n => idleSpan(onServer(n)))).toEqual([null, null, null, null])
+    expect(idleSpan({ ...onServer(15), placement: 'local', server: null })).toBeNull()
+    expect(idleSpan(null)).toBeNull()
+    expect(idleSpan(undefined)).toBeNull()
   })
 })

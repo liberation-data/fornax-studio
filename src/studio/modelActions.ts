@@ -43,6 +43,24 @@ export function modelActions(placement: Placement | null | undefined, hosted: bo
 }
 
 /**
+ * How long an unpinned model stays loaded unused on the placement's server (fornax-studio#140), in words: `15 idle
+ * minutes`, `30 idle seconds`, `2 idle hours`. Null where nothing is to be said: no server, a server that never unloads an
+ * idle model (so Load says nothing of unloading), and one that doesn't say (so Load says what it said before).
+ */
+export function idleSpan(placement: Placement | null | undefined): string | null {
+  const minutes = placement?.placement === 'server' ? placement.idleMinutes : null
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return null
+  if (minutes < 1) return count(Math.max(1, Math.round(minutes * 60)), 'idle second')
+  if (minutes >= 60 && minutes % 60 === 0) return count(minutes / 60, 'idle hour')
+  return count(Math.round(minutes * 10) / 10, 'idle minute')
+}
+
+const count = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
+
+/** The line under a server's models, from idleSpan: what Load does there and what Pin is for. */
+export const idleLine = (span: string): string => `Unpinned, a model unloads after ${span}; pin one to keep it loaded.`
+
+/**
  * Why a model can't be loaded or pinned now, or null when it can: one still downloading to the server, or whose
  * download failed there, has nothing to load yet; one of this computer's is missing files. Unloading and unpinning
  * aren't held back by it.

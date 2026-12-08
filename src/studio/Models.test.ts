@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADDED_KEY } from './addedModels'
 import type { AddedModel } from './addedModels'
-import type { Model, Status } from './api'
+import type { Model, Placement, Status } from './api'
 import { GetModels, addedSearchable, offeredSearchable } from './GetModels'
 import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, referenceIn, sized, stillSizing } from './Models'
 import { HOST_SERVER_OFF, modelActions } from './modelActions'
@@ -16,6 +16,9 @@ import { matching } from './modelSearch'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
+/** The backend's placement as the window reads it: undefined (not yet read), as a static render has it, unless a test says. */
+const { placed } = vi.hoisted(() => ({ placed: { current: undefined as Placement | null | undefined } }))
+vi.mock('./usePlacement', async original => ({ ...(await original<typeof import('./usePlacement')>()), usePlacement: () => placed.current }))
 /** The props the search field was last drawn with, to type into it and press keys. */
 const { field } = vi.hoisted(() => ({ field: { current: {} as { onChange?: (e: unknown) => void; onKeyDown?: (e: unknown) => void; ref?: { current: unknown } } } }))
 /** The columns the models' table was last drawn with, to draw a row's cells and press its buttons. */
@@ -411,8 +414,22 @@ describe('Load, Unload and Pin', () => {
   const HERE: ModelActions = { load: true, pin: false, note: null }
   const THERE: ModelActions = { load: true, pin: true, note: null }
   beforeEach(() => given(status(model('here', 'here'), model('there', 'there', { loaded: true }))))
+  afterEach(() => { placed.current = undefined })
   const drawn = (actions?: ModelActions, hosted = false) =>
     renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, actions, getModels: null }))
+
+  it('says under a server\'s models how long an unpinned one stays loaded, where the server says (fornax-studio#140)', () => {
+    const onServer = (idleMinutes?: number | null): Placement => ({ placement: 'server', server: SERVER, provided: true, valid: true,
+      problem: null, local: 'off', features: { load: 'server' }, ...(idleMinutes === undefined ? {} : { idleMinutes }) })
+    placed.current = onServer(15)
+    expect(drawn(THERE)).toContain('<p class="desk-text-caption desk-text-muted">Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded.</p>')
+    placed.current = onServer(null)
+    expect(drawn(THERE), 'a server that never unloads one').not.toContain('unloads after')
+    placed.current = onServer()
+    expect(drawn(THERE), 'a server that doesn\'t say').not.toContain('unloads after')
+    placed.current = onServer(15)
+    expect(drawn(HERE), 'nowhere to pin').not.toContain('unloads after')
+  })
   /** Each row's buttons, in order: its words, "disabled", and the title that says why. */
   const buttons = (html: string) =>
     [...html.matchAll(/(<span title="([^"]*)">)?(<button[^>]*>)(Load|Unload|Pin|Unpin)</g)].map(m => `${m[4]}${/\bdisabled\b/.test(m[3] ?? '') ? ' disabled' : ''}${m[2] ? ` (${m[2]})` : ''}`)
