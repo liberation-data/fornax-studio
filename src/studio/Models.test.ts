@@ -390,6 +390,14 @@ describe('Add any model…', () => {
     expect(lists(null)).not.toContain('Add any model…')
   })
 
+  it('is the search row\'s last control, right after the field, and no section title carries it (fornax-studio#162)', () => {
+    const html = lists({ on: localDownloads })
+    const row = searchRow(html)
+    expect(row.indexOf('<input')).toBeGreaterThanOrEqual(0)
+    expect(row.indexOf('Add any model…'), 'after the field it acts with').toBeGreaterThan(row.indexOf('<input'))
+    expect(html, 'not at the far end of a section\'s title').not.toContain('desk-section-actions')
+  })
+
   it('opens the sheet with the search when the search is a reference or model page, so it is looked up at once', () => {
     expect(referenceIn('  acme/tiny-GGUF:Q4_K_M ')).toBe('acme/tiny-GGUF:Q4_K_M')
     expect(referenceIn('https://huggingface.co/acme/tiny-GGUF')).toBe('https://huggingface.co/acme/tiny-GGUF')

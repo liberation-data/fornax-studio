@@ -58,8 +58,8 @@ export function offered(sets: readonly CatalogueSet[], keep: ReadonlySet<string>
 
 /** What the list says with no rows: that it is still reading, that it couldn't, or that everything is on disk. */
 export function catalogueEmpty(sets: readonly CatalogueSet[] | null, problem: string | null): string {
-  if (problem) return `Couldn't read Fornax's catalogue: ${problem}`
-  return sets ? 'Every model Fornax knows by name is downloaded.' : 'Reading the catalogue…'
+  if (problem) return `Couldn't read Fornax4j's catalogue: ${problem}`
+  return sets ? 'Every model Fornax4j knows by name is downloaded.' : 'Reading the catalogue…'
 }
 
 /**

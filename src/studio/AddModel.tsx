@@ -120,8 +120,8 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
       onDismiss={onCancel}
       title="Add any model"
       description={downloads.server == null
-        ? 'Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax\'s catalogue has it.'
-        : `Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax's catalogue has it, or one of ${downloads.server}'s embedding models by its short name.`}
+        ? 'Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax4j\'s catalogue has it.'
+        : `Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax4j's catalogue has it, or one of ${downloads.server}'s embedding models by its short name.`}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={!ready} onClick={() => at.step === 'read' && onAdd(at.lookup)}>Download</Button>
