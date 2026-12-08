@@ -50,9 +50,11 @@ export function modelActions(placement: Placement | null | undefined, hosted: bo
 export function idleSpan(placement: Placement | null | undefined): string | null {
   const minutes = placement?.placement === 'server' ? placement.idleMinutes : null
   if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return null
-  if (minutes < 1) return count(Math.max(1, Math.round(minutes * 60)), 'idle second')
-  if (minutes >= 60 && minutes % 60 === 0) return count(minutes / 60, 'idle hour')
-  return count(Math.round(minutes * 10) / 10, 'idle minute')
+  // Rounded before the unit is chosen, so 0.999 minutes is a minute and 59.99 an hour, not "60 idle seconds" or minutes.
+  const secs = Math.max(1, Math.round(minutes * 60))
+  if (secs < 60) return count(secs, 'idle second')
+  const mins = Math.round(secs / 6) / 10
+  return mins % 60 === 0 ? count(mins / 60, 'idle hour') : count(mins, 'idle minute')
 }
 
 const count = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`

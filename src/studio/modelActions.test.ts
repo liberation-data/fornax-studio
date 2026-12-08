@@ -67,6 +67,8 @@ describe('idleSpan (fornax-studio#140)', () => {
   it('says the server\'s idle timeout in the unit it reads best in', () => {
     expect([15, 1, 1.5, 0.5, 0.001, 60, 120, 90].map(n => idleSpan(onServer(n)))).toEqual([
       '15 idle minutes', '1 idle minute', '1.5 idle minutes', '30 idle seconds', '1 idle second', '1 idle hour', '2 idle hours', '90 idle minutes'])
+    // Rounded before the unit is chosen, so a timeout a hair under a minute or an hour isn't "60 idle seconds" or "60 idle minutes".
+    expect([0.999, 59.99, 119.999].map(n => idleSpan(onServer(n)))).toEqual(['1 idle minute', '1 idle hour', '2 idle hours'])
     expect(idleLine('15 idle minutes')).toBe('Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded.')
   })
 
