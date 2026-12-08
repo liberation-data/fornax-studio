@@ -28,11 +28,11 @@ interface VideoForm {
   audio: boolean
 }
 
-/**
- * LTX takes 8n + 1 frames. There is no upper limit: how long a clip can be depends on memory and the backend, not on
- * the model (Endless Country's clips run to 313 frames).
- */
-export const framesAllowed = (n: number) => Number.isInteger(n) && n >= 9 && n % 8 === 1
+/** The longest clip the backend takes, in frames (fornax4j's Requests.videoFrames): Endless Country's clips run to it. */
+export const MAX_FRAMES = 313
+
+/** LTX takes 8n + 1 frames, from 9 to {@link MAX_FRAMES}, as the backend checks them (fornax-studio#158). */
+export const framesAllowed = (n: number) => Number.isInteger(n) && n >= 9 && n <= MAX_FRAMES && n % 8 === 1
 
 /**
  * Past this many video tokens (32×32 pixels by 8 frames each, at the clip's size), Vulkan's output comes out as haze
@@ -329,8 +329,8 @@ export function VideoWindow() {
         <TextField label="Height" type="number" step={16} min={128} max={1536} value={height} onChange={e => { setHeight(Number(e.target.value)); typed() }} disabled={busy} />
       </div>
       <div className="studio-pair">
-        <TextField label="Frames" type="number" step={8} min={9} value={frames} onChange={e => setFrames(Number(e.target.value))} disabled={busy}
-          help={!framesAllowed(frames) ? 'Frames are 8n + 1: 49, 97, 121…'
+        <TextField label="Frames" type="number" step={8} min={9} max={MAX_FRAMES} value={frames} onChange={e => setFrames(Number(e.target.value))} disabled={busy}
+          help={!framesAllowed(frames) ? `Frames are 8n + 1, from 9 to ${MAX_FRAMES}: 49, 97, 121…`
             : `${seconds(frames / Math.max(1, fps))} at ${fps} fps` + (longClip({ frames, width, height, twoStage })
               ? '. A clip this long at this size comes out as haze on a Vulkan build; on AMD, a ROCm build handles it, and faster.'
               : '')} />
