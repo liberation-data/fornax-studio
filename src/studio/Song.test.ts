@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isYue2, songRequest } from './Song'
+import { isYue2, songRequest, stoppedSong } from './Song'
 import { licenseName } from './parts'
 
 const form = { caption: ' country rock ', lyrics: '[Verse]\nla', duration: 30, bpm: 96, keyscale: ' ', steps: 8, seed: '' }
@@ -21,5 +21,12 @@ describe('songRequest', () => {
   it('names a license by what comes before its words', () => {
     expect(licenseName('CC BY-NC 4.0: no commercial use of the weights or of what they make')).toBe('CC BY-NC 4.0')
     expect(licenseName('MIT')).toBe('MIT')
+  })
+})
+
+describe('stoppedSong (fornax-studio#143)', () => {
+  it('says a server finishes the song anyway when the page stops waiting, and what stopping does here', () => {
+    expect(stoppedSong('http://127.0.0.1:54154')).toBe("Stopped waiting. http://127.0.0.1:54154 finishes the song anyway, and it isn't shown here.")
+    expect(stoppedSong(null)).toContain('The backend finishes the song anyway')
   })
 })

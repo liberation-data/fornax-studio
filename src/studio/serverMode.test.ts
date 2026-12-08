@@ -74,3 +74,39 @@ describe('a window whose feature the placement has unsupported with a server (fo
     expect(renderToStaticMarkup(createElement(TranscribeWindow))).not.toContain('Not supported in server mode yet.')
   })
 })
+
+describe('a window whose feature the placement runs on a server (fornax-studio#143)', () => {
+  beforeEach(() => {
+    studio.current = { status: { models: [image], stubs: [], server: SERVER }, chosen: () => image, refresh: () => {}, choose: () => {}, pending: new Set() }
+  })
+
+  it('says where the work runs in place of this computer\'s engines, with no notice', () => {
+    placement.current = placed('server')
+    const html = renderToStaticMarkup(createElement(ImageWindow))
+    expect(html).not.toContain('Not supported in server mode yet.')
+    expect(html).toContain(`On ${SERVER}: its image models make the image there, and it comes back here.`)
+    expect(html).not.toContain('in the JVM')
+    placement.current = placed('local')
+    expect(renderToStaticMarkup(createElement(ImageWindow))).toContain('stable-diffusion.cpp, in the JVM.')
+  })
+
+  it('says so in the Song window', () => {
+    const model = { ...image, id: 'song:x', kind: 'song' as const }
+    studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
+    placement.current = { ...placed('server'), features: { song: 'server' } }
+    const html = renderToStaticMarkup(createElement(Song))
+    expect(html).toContain(`On ${SERVER}: its song models write the song there, and it comes back here.`)
+    expect(html).not.toContain('in the JVM')
+  })
+
+  it('in Transcribe, says so and offers no word times, which a server run doesn\'t give yet', () => {
+    const model = { ...image, id: 'transcription:whisper-base.en', kind: 'transcription' as const, engine: 'whisper.cpp' }
+    studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
+    placement.current = { ...placed('server'), features: { transcription: 'server' } }
+    const html = renderToStaticMarkup(createElement(TranscribeWindow))
+    expect(html).toContain(`Speech to text on ${SERVER}: its transcription models hear the recording there.`)
+    expect(html).toContain(`Not from ${SERVER} yet: a server run gives the text alone.`)
+    expect(html).not.toContain('in the JVM')
+  })
+})
+

@@ -5,7 +5,7 @@ import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TranscriptWord } from './api'
 import { seconds } from './format'
-import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, useServerMode } from './parts'
+import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, ranOnFigure, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 import {
@@ -152,7 +152,7 @@ export function TranscribeWindow() {
     const controller = new AbortController()
     abort.current = controller
     try {
-      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words }), e => {
+      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: words && !serverMode.on }), e => {
         current = stepRun(current, e)
         setRun(current)
         if (e.event === 'status' && current.state === 'loaded') refresh()
@@ -167,7 +167,7 @@ export function TranscribeWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, clip, busy, language, words, refresh, finished])
+  }, [model, clip, busy, language, words, refresh, finished, serverMode.on])
 
   const done = run?.done ?? null
   const failure = problem ?? run?.problem ?? null
@@ -218,8 +218,9 @@ export function TranscribeWindow() {
       <TextField label="Language" placeholder="Detect" value={spoken ? language : ''} onChange={e => setLanguage(e.target.value)} disabled={busy || !spoken}
         help={!spoken ? `${model?.name ?? 'This model'} ${timed ? 'hears English only' : 'detects the language itself'}.`
           : languageGood ? 'The language spoken, as de or en; empty to detect it.' : 'A language code, as de, en or ja.'} />
-      <Checkbox checked={timed && words} onChange={setWords} disabled={busy || !timed} label="Word times"
-        description={timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
+      <Checkbox checked={timed && words && !serverMode.on} onChange={setWords} disabled={busy || !timed || serverMode.on != null} label="Word times"
+        description={serverMode.on ? `Not from ${serverMode.on} yet: a server run gives the text alone.`
+          : timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
       <div className="studio-actions">
         <Button intent="default" disabled={!model || !clip || busy || reading || !languageGood || serverMode.unsupported} onClick={() => void transcribe()}>
           {busy ? 'Transcribing…' : 'Transcribe'}
@@ -251,6 +252,7 @@ export function TranscribeWindow() {
                 ...(done.realtime != null ? [['Speed', `${done.realtime.toFixed(1)}× real time`] as const] : []),
                 ...(run?.loadSeconds != null ? [['Load', seconds(run.loadSeconds)] as const] : []),
                 ...(done.language ? [['Language', done.language] as const] : []),
+                ...ranOnFigure(done.ranOn),
               ]} />
               <div className="studio-transcript-head">
                 <span className="desk-text-small desk-text-muted">{modelName}{done.stub ? ' (stub)' : ''}</span>
@@ -268,7 +270,9 @@ export function TranscribeWindow() {
           ) : (
             <div className="studio-hint">
               <h2>Transcribe</h2>
-              <p>Speech to text in the JVM: Whisper through whisper.cpp, with each word’s times, or Qwen3-ASR through llama.cpp, faster, the text alone. Drop a recording on the left.</p>
+              <p>{serverMode.on
+                ? `Speech to text on ${serverMode.on}: its transcription models hear the recording there. Drop a recording on the left.`
+                : 'Speech to text in the JVM: Whisper through whisper.cpp, with each word’s times, or Qwen3-ASR through llama.cpp, faster, the text alone. Drop a recording on the left.'}</p>
             </div>
           )}
         </div>

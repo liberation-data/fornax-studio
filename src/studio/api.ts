@@ -196,12 +196,15 @@ export interface ImageDone {
   file: string
   width: number
   height: number
-  steps: number
-  cfg: number
+  /** Null where a server chose them (no preset or request set them). */
+  steps: number | null
+  cfg: number | null
   seed: number
   seconds: number
-  secondsPerStep: number
+  secondsPerStep: number | null
   stub: boolean
+  /** Where it ran: "this computer", or the server's address (fornax-studio#143); absent from an older backend. */
+  ranOn?: string
 }
 
 export interface SongDone {
@@ -210,11 +213,14 @@ export interface SongDone {
   seconds: number
   audioSeconds: number
   realtime: number
-  request: Record<string, unknown>
+  /** Null for a run on a server, which doesn't say how it resolved the request. */
+  request: Record<string, unknown> | null
   /** The ABC score YuE2 composed before it sang (null for ACE-Step). */
   score: string | null
   license: string | null
   stub: boolean
+  /** Where it ran: "this computer", or the server's address (fornax-studio#143); absent from an older backend. */
+  ranOn?: string
 }
 
 /** A sampling step of a video: of the draft (stage 1) or the refine (stage 2) in the two-stage recipe. */
@@ -280,6 +286,8 @@ export interface TranscribeDone {
   /** The text may be cut short (a piece of Qwen3-ASR's); absent from an older backend. */
   cutShort?: boolean
   stub: boolean
+  /** Where it ran: "this computer", or the server's address (fornax-studio#143); absent from an older backend. */
+  ranOn?: string
 }
 
 // ---- getting models (the backend's /api/catalogue and /api/models/pull) ----

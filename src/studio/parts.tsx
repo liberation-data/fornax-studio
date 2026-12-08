@@ -175,13 +175,21 @@ export function serverModeWords(feature: ServerModeFeature, server: string | nul
 export interface ServerMode {
   unsupported: boolean
   server: string | null
+  /** The server the window's work runs on, where the placement runs it there (fornax-studio#143); null where it runs here. */
+  on: string | null
 }
 
-/** Whether `feature` is unsupported with the server the placement names: the window then runs nothing. */
+/** Whether `feature` is unsupported with the server the placement names (the window then runs nothing), or runs there. */
 export function useServerMode(feature: ServerModeFeature): ServerMode {
   const placement = usePlacement()
-  return { unsupported: featureUse(placement, feature) === 'unsupported', server: placement?.server ?? null }
+  const use = featureUse(placement, feature)
+  const server = placement?.server ?? null
+  return { unsupported: use === 'unsupported', server, on: use === 'server' ? server ?? 'the server' : null }
 }
+
+/** Where a run's done says it ran, as a figure: the server's address, or nothing for this computer (or an older backend). */
+export const ranOnFigure = (ranOn: string | null | undefined): (readonly [string, string])[] =>
+  ranOn && ranOn !== 'this computer' ? [['On', ranOn] as const] : []
 
 /** Said in front of a window whose feature the placement has unsupported with a server (the window's useServerMode). */
 export function ServerModeNotice({ feature, mode: { unsupported, server } }: { feature: ServerModeFeature; mode: ServerMode }) {

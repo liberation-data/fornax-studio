@@ -4,7 +4,7 @@ import { Button, CodeBlock, Pane, Slider, Split, TextField } from '@liberation-d
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, SongDone } from './api'
 import { bytes, seconds } from './format'
-import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
+import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 
@@ -24,6 +24,11 @@ Chrome on his knuckles and his eyes burned bright
 [Chorus]
 Oh, he's a machine with a honky-tonk heart
 Runs on diesel and a broken old part`
+
+/** Said when the page stops waiting: the song is finished anyway, here or on the server, as the engines can't be stopped. */
+export const stoppedSong = (on: string | null): string => on
+  ? `Stopped waiting. ${on} finishes the song anyway, and it isn't shown here.`
+  : 'Stopped waiting. The backend finishes the song anyway (the song engines report no progress to stop at).'
 
 /**
  * The request the form makes, as the backend's /api/song takes it (it writes the engine's own from it): for YuE2, the
@@ -84,7 +89,7 @@ export function Song() {
           const s = data as unknown as LoadStatus
           if (s.state === 'loading') setPhase(`Loading ${model.name} (${bytes(s.sizeBytes)})…`)
           if (s.state === 'loaded') loadSeconds = s.loadSeconds ?? null
-          if (s.state === 'generating') setPhase('Writing the song…')
+          if (s.state === 'generating') setPhase(serverMode.on ? `Writing the song on ${serverMode.on}…` : 'Writing the song…')
         } else if (e.event === 'done') {
           const done = data as unknown as SongDone
           setMade(all => [{ ...done, caption: request.caption, loadSeconds, modelName: model.name }, ...all])
@@ -94,14 +99,14 @@ export function Song() {
         }
       }, controller.signal)
     } catch (e) {
-      setProblem(controller.signal.aborted ? 'Stopped waiting. The backend finishes the song anyway (the song engines report no progress to stop at).' : e instanceof Error ? e.message : String(e))
+      setProblem(controller.signal.aborted ? stoppedSong(serverMode.on) : e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
       setPhase(null)
       abort.current = null
       refresh()
     }
-  }, [model, busy, caption, lyrics, duration, bpm, keyscale, steps, seed, refresh, finished])
+  }, [model, busy, caption, lyrics, duration, bpm, keyscale, steps, seed, refresh, finished, serverMode.on])
 
   const form = (
     <Pane label="Song settings" padded>
@@ -148,7 +153,9 @@ export function Song() {
           {made.length === 0 && !busy && (
             <div className="studio-hint">
               <h2>Song</h2>
-              <p>ACE-Step 1.5 through acestep.cpp, or YuE2 through yue2.cpp, in the JVM: a style and lyrics in, 48 kHz stereo out.</p>
+              <p>{serverMode.on
+                ? `On ${serverMode.on}: its song models write the song there, and it comes back here.`
+                : 'ACE-Step 1.5 through acestep.cpp, or YuE2 through yue2.cpp, in the JVM: a style and lyrics in, 48 kHz stereo out.'}</p>
             </div>
           )}
           {made.map((m, i) => (
@@ -159,13 +166,16 @@ export function Song() {
                 ['Audio', seconds(m.audioSeconds)],
                 ['Speed', `${m.realtime.toFixed(1)}× real time`],
                 ...(m.loadSeconds != null ? [['Load', seconds(m.loadSeconds)] as const] : []),
+                ...ranOnFigure(m.ranOn),
               ]} />
               <p className="desk-text-small desk-text-muted">{m.modelName} · {m.caption}</p>
               {m.license && <p className="desk-text-small desk-text-muted">Weights: {m.license}.</p>}
-              <details>
-                <summary className="desk-text-small">Request as {m.modelName} resolved it</summary>
-                <CodeBlock language="json" label={`${m.modelName} request`} code={JSON.stringify(m.request, null, 2)} />
-              </details>
+              {m.request && (
+                <details>
+                  <summary className="desk-text-small">Request as {m.modelName} resolved it</summary>
+                  <CodeBlock language="json" label={`${m.modelName} request`} code={JSON.stringify(m.request, null, 2)} />
+                </details>
+              )}
               {m.score && (
                 <details>
                   <summary className="desk-text-small">Score YuE2 wrote first (ABC)</summary>
