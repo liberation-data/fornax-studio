@@ -55,7 +55,7 @@ const NONE_FAILED = (): PullFailure | null => null
 export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloads = localDownloads, inCache = () => false, onServer = () => false,
   failedOnServer = NONE_FAILED, onAdded = () => {}, addAsk = null, addButton }: {
   onGot: () => void
-  /** Told when "Add any model…" adds a model, after its row is listed and its download started. */
+  /** Told when "Add any model…" adds a model, with its lookup's kind, after its row is listed and its download started. */
   onAdded?: (kind: string | null) => void
   /** The latest ask to open "Add any model…"'s sheet, or null for none yet. */
   addAsk?: AddAsk | null
@@ -63,10 +63,10 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   addButton?: RefObject<HTMLButtonElement | null>
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
-  /** With a server, whether it lists a reference's model, ready to run. */
+  /** With a server, whether it lists a reference's model, ready to run, by the kind its lookup said. */
   onServer?: (ref: string, kind: string | null) => boolean
   /** With a server, why it says a reference's last download failed, whoever started it; else null. */
-  failedOnServer?: (ref: string) => PullFailure | null
+  failedOnServer?: (ref: string, kind: string | null) => PullFailure | null
   query?: string
   segment?: Segment
   onOffered?: (offered: readonly Searchable[] | null) => void

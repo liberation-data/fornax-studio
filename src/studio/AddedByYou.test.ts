@@ -44,6 +44,15 @@ describe('listedFailure', () => {
     expect(listedFailure(failedThere)('acme/other-GGUF:Q4_K_M')).toBeNull()
     expect(listedFailure(null)(REF)).toBeNull()
   })
+  it('is found under the kind the lookup said, and under chat, which a server lists a download by until it reads the file (fornax-studio#139)', () => {
+    const under = (kind: string) => ({ models: [{ ...failedThere.models[0], id: `${kind}:${REF}` }] }) as unknown as Status
+    expect(listedFailure(under('embedding'))(REF, 'embedding')).toBe(disk)
+    expect(listedFailure(under('chat'))(REF, 'embedding')).toBe(disk)
+    expect(listedFailure(under('embedding'))(REF, null)).toBeNull()
+    expect(addedFailuresOf([{ ...added, kind: 'embedding' }], {
+      failures: {}, failedOnServer: listedFailure(under('embedding')), ended: new Set(), pulling: new Set(), downloaded: () => false,
+    })).toEqual({ [REF]: disk })
+  })
   it('is none when a copy is ready or downloading: the failure was of a download before it', () => {
     const also = (extra: object) => ({ models: [...failedThere.models, { id: `chat:${REF.toLowerCase()}`, ...extra }] }) as unknown as Status
     expect(listedFailure(also({ available: true, download: null }))(REF)).toBeNull()
