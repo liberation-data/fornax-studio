@@ -604,6 +604,25 @@ describe('with a server, the server\'s models', () => {
     expect(fail).toContain(`Its download on ${SERVER} failed: the server&#x27;s token can&#x27;t read it`)
   })
 
+  it('finds a model added by you under the kind its lookup said: ready, or failed (fornax-studio#139)', () => {
+    const embed = (ref: string): AddedModel => ({
+      ref, license: 'apache-2.0', licenseLink: null, cardUrl: `https://huggingface.co/${ref.split(':')[0]}`, files: ['embed-Q8_0.gguf'],
+      server: SERVER, added: '2026-12-07T10:00:00.000Z', kind: 'embedding',
+    })
+    const store = new Map([[ADDED_KEY, JSON.stringify([embed('acme/ready-GGUF:Q8_0'), embed('acme/fail-GGUF:Q8_0')])]])
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: () => {} } })
+    given(onServer(
+      served('embedding:acme/ready-GGUF:Q8_0', 'ready', { kind: 'embedding' }),
+      served('embedding:acme/fail-GGUF:Q8_0', 'fail', { kind: 'embedding', available: false, download: { state: 'failed', code: 'insufficient_disk', message: 'no room' } }),
+    ))
+    const html = renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: serverDownloads(SERVER) } }))
+    vi.unstubAllGlobals()
+    const [ready, fail] = rows(html, 'Models added by you')
+    expect(ready).toContain('On the server')
+    expect(fail).toContain('Failed')
+    expect(fail).toContain('no room')
+  })
+
   it('says why it listed nothing when the server couldn\'t be asked', () => {
     given({ ...onServer(), problem: `can't reach the server (${SERVER})` } as Status)
     const html = draw('')
