@@ -5,7 +5,7 @@ import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TranscriptWord } from './api'
 import { seconds } from './format'
-import { Figures, LicenseNote, ModelPicker, StubNotice } from './parts'
+import { Figures, LicenseNote, ModelPicker, ServerModeNotice, StubNotice, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 import {
@@ -102,6 +102,7 @@ function CopyButton({ text }: { text: string }) {
 export function TranscribeWindow() {
   const { chosen, status, refresh } = useStudio()
   const finished = useFinished()
+  const serverMode = useServerMode('transcription')
   const model = chosen('transcription')
   const timed = timesWords(model)
   const spoken = takesLanguage(model)
@@ -220,7 +221,7 @@ export function TranscribeWindow() {
       <Checkbox checked={timed && words} onChange={setWords} disabled={busy || !timed} label="Word times"
         description={timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || !clip || busy || reading || !languageGood} onClick={() => void transcribe()}>
+        <Button intent="default" disabled={!model || !clip || busy || reading || !languageGood || serverMode.unsupported} onClick={() => void transcribe()}>
           {busy ? 'Transcribing…' : 'Transcribe'}
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
@@ -231,6 +232,7 @@ export function TranscribeWindow() {
   return (
     <div className="studio-window">
       <StubNotice kind="transcription" />
+      <ServerModeNotice feature="transcription" mode={serverMode} />
       <Split side={form} size={360} remember="fornax-studio.transcribe" label="Resize the settings">
         <div className="studio-output">
           {failure && <p className="studio-failure" role="alert">{failure}</p>}

@@ -1,0 +1,51 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Model, Placement } from './api'
+import { ImageWindow } from './Image'
+
+const { studio, placement } = vi.hoisted(() => ({
+  studio: { current: {} as Record<string, unknown> },
+  placement: { current: undefined as Placement | null | undefined },
+}))
+vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
+vi.mock('./usePlacement', async original => ({
+  ...(await original<typeof import('./usePlacement')>()),
+  usePlacement: () => placement.current,
+}))
+
+const SERVER = 'http://127.0.0.1:54154'
+const image: Model = {
+  id: 'image:qwen-image-edit', kind: 'image', name: 'Qwen-Image-Edit 2511', engine: 'stable-diffusion.cpp', available: true,
+  sizeBytes: 2 ** 30, parts: [], defaults: {}, loaded: false, inUse: false, loading: false, lastUsed: null, loadSeconds: null,
+  stub: false, license: null,
+}
+const placed = (use: 'server' | 'unsupported' | 'local'): Placement => ({
+  placement: use === 'local' ? 'local' : 'server', server: use === 'local' ? null : SERVER, provided: true, valid: true, problem: null,
+  local: 'off', features: { image: use },
+})
+/** The Generate button's markup, from the window's. */
+const generate = (html: string) => html.match(/<button[^>]*>Generate<\/button>/)?.[0] ?? ''
+
+describe('a window whose feature the placement has unsupported with a server (fornax-studio#141)', () => {
+  beforeEach(() => {
+    studio.current = { status: { models: [image], stubs: [], server: SERVER }, chosen: () => image, refresh: () => {}, choose: () => {}, pending: new Set() }
+  })
+
+  it('says so, and offers no Generate, while the server still lists the model', () => {
+    placement.current = placed('unsupported')
+    const html = renderToStaticMarkup(createElement(ImageWindow))
+    expect(html).toContain('Not supported in server mode yet.')
+    expect(html).toContain(`Studio doesn’t make images on ${SERVER} yet.`)
+    expect(generate(html)).toContain('disabled')
+  })
+
+  it('says nothing and offers Generate where the feature runs, or before the placement answers', () => {
+    for (const p of [placed('local'), undefined, null]) {
+      placement.current = p
+      const html = renderToStaticMarkup(createElement(ImageWindow))
+      expect(html).not.toContain('Not supported in server mode yet.')
+      expect(generate(html)).not.toContain('disabled')
+    }
+  })
+})

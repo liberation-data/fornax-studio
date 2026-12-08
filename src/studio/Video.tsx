@@ -4,7 +4,7 @@ import { Button, Checkbox, Pane, Slider, Split, TextField, useWindowProgress } f
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
-import { Figures, ModelPicker, StubNotice, TextArea } from './parts'
+import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 
@@ -157,6 +157,7 @@ export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] |
 export function VideoWindow() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
+  const serverMode = useServerMode('video')
   const model = chosen('video')
   const [prompt, setPrompt] = useState('A slow push in on a potter at a wheel, clay spinning, warm light from a kiln behind, the hum of the wheel')
   const [image, setImage] = useState<{ name: string; url: string; width: number; height: number } | null>(null)
@@ -346,7 +347,7 @@ export function VideoWindow() {
       <TextField label="Seed" inputMode="numeric" placeholder="Random" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy}
         help={sizeOk ? undefined : 'Width and height are multiples of 16, from 128 to 1536.'} />
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || busy || !prompt.trim() || !sizeOk || pictureProblem !== null || !framesAllowed(frames)} onClick={() => void generate()}>
+        <Button intent="default" disabled={!model || busy || !prompt.trim() || !sizeOk || pictureProblem !== null || !framesAllowed(frames) || serverMode.unsupported} onClick={() => void generate()}>
           {busy ? 'Generating…' : 'Generate'}
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
@@ -360,6 +361,7 @@ export function VideoWindow() {
   return (
     <div className="studio-window">
       <StubNotice kind="video" />
+      <ServerModeNotice feature="video" mode={serverMode} />
       <Split side={form} size={360} remember="fornax-studio.video" label="Resize the settings">
         <div className="studio-output">
           {problem && <p className="studio-failure">{problem}</p>}

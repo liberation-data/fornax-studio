@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, PickedKind, Status } from './api'
-import { ModelPicker, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder } from './parts'
+import { ModelPicker, ServerModeNotice, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder, serverModeWords } from './parts'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -104,5 +104,25 @@ describe('ModelPicker', () => {
 
   it('says nothing beside an empty picker', () => {
     expect(draw()).not.toContain('role="status"')
+  })
+})
+
+describe('the server-mode notice', () => {
+  const server = 'http://127.0.0.1:54154'
+  const notice = (unsupported: boolean, srv: string | null = server) =>
+    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, server: srv } }))
+
+  it('says Studio does not make the work on the server yet, and that its models can still be loaded there for other apps', () => {
+    expect(serverModeWords('image', server)).toBe(`Studio doesn’t make images on ${server} yet. In Models, you can still load and pin its models there for the server’s other apps.`)
+    expect(serverModeWords('song', server)).toContain('make songs on')
+    expect(serverModeWords('video', server)).toContain('make videos on')
+    expect(serverModeWords('transcription', server)).toContain('make transcripts on')
+    expect(serverModeWords('image', null)).toContain('on a server yet')
+  })
+
+  it('is shown, as a note, only when the placement has the feature unsupported', () => {
+    expect(notice(true)).toContain('role="note"')
+    expect(notice(true)).toContain('Not supported in server mode yet.')
+    expect(notice(false)).toBe('')
   })
 })
