@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, Status } from './api'
-import { gpuText, loadedModels, pool } from './pool'
+import { gpuText, heldModels, heldPool, loadedModels, pool } from './pool'
 
 const model = (id: string, loaded: boolean, stub = false) => ({ id, loaded, stub }) as Model
 const gpu = (vramUsed: number | null, vramTotal: number | null, gttUsed: number | null, gttTotal: number | null) => ({ card: 'card0', vramUsed, vramTotal, gttUsed, gttTotal })
@@ -29,5 +29,29 @@ describe('memory', () => {
 describe('with a server', () => {
   it('nothing is loaded on this computer: the models listed are the server\'s', () => {
     expect(loadedModels({ server: 'https://fornax.example:8443', models: [model('chat:q', true)] } as unknown as Status)).toEqual([])
+  })
+  it('the widget holds what is loaded on the server, as the Models window lists it', () => {
+    const status = { server: 'https://fornax.example:8443', loadedBytes: 0, models: [model('chat:q', true), model('image:z', false)] } as unknown as Status
+    expect(heldModels(status).map(m => m.id)).toEqual(['chat:q'])
+    expect(heldPool(null, status)).toMatchObject({ state: 'loaded', text: expect.stringMatching(/^1 loaded on the server · /) as string })
+    expect(heldPool('HTTP 502', status)).toEqual({ state: 'down', text: 'Fornax backend not answering' })
+  })
+  it('the widget doesn\'t size what the server doesn\'t, nor say nothing is loaded when it couldn\'t list the models', () => {
+    const sized = (id: string, sizeBytes: number) => ({ ...model(id, true), sizeBytes })
+    const status = (problem: string | null, ...models: Model[]) => ({ server: 'https://fornax.example:8443', problem, loadedBytes: 0, models }) as unknown as Status
+    expect(heldPool(null, status(null, sized('a', 2048), sized('b', 1024))).text).toBe('2 loaded on the server · 3.00 KB')
+    expect(heldPool(null, status(null, sized('a', 2048), sized('b', -1))).text).toBe('2 loaded on the server · —')
+    expect(heldPool(null, status('can\'t reach the server'))).toEqual({ state: 'down', text: 'Couldn\'t list the server\'s models' })
+    expect(heldPool(null, { ...status('the server set in Settings is not a URL'), server: null })).toEqual({ state: 'down', text: 'Couldn\'t list the server\'s models' })
+    expect(heldPool('HTTP 502', status('can\'t reach the server'))).toEqual({ state: 'down', text: 'Fornax backend not answering' })
+  })
+})
+
+describe('on this computer', () => {
+  it('the widget holds this computer\'s pool, as before', () => {
+    const status = { loadedBytes: 3e9, models: [model('a', true), model('s', true, true)] } as unknown as Status
+    expect(heldModels(status).map(m => m.id)).toEqual(['a'])
+    expect(heldPool(null, status)).toMatchObject({ state: 'loaded', text: expect.stringMatching(/^1 loaded · /) as string })
+    expect(heldPool(null, { loadedBytes: 0, models: [] } as unknown as Status)).toEqual({ state: 'idle', text: 'Nothing loaded' })
   })
 })
