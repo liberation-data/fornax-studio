@@ -46,7 +46,7 @@ jobs:
       version: ${{ steps.fornax.outputs.version }}
     name: Backend (${{ inputs.backend }}, ${{ inputs.runner }})
     runs-on: ${{ inputs.runner }}
-    # The engines take a while from cold: five copies of ggml, and on Vulkan its shaders five times over. The cache
+    # The engines take a while from cold: six copies of ggml, and on Vulkan its shaders six times over. The cache
     # below keeps them between runs while native/ and the engines' commits stay the same.
     timeout-minutes: 150
     env:
@@ -130,10 +130,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: fornax/build/native
-          key: natives-${{ runner.os }}-${{ runner.arch }}-${{ inputs.backend }}-${{ env.VULKAN_SDK_VERSION }}-${{ hashFiles('fornax/native/**', 'fornax/fornax-llama/native/**', 'fornax/fornax-acestep/native/**', 'fornax/fornax-yue2/native/**', 'fornax/fornax-whisper/native/**') }}
+          key: natives-${{ runner.os }}-${{ runner.arch }}-${{ inputs.backend }}-${{ env.VULKAN_SDK_VERSION }}-${{ hashFiles('fornax/native/**', 'fornax/fornax-llama/native/**', 'fornax/fornax-acestep/native/**', 'fornax/fornax-yue2/native/**', 'fornax/fornax-whisper/native/**', 'fornax/fornax-tts/native/**', 'fornax/fornax-demucs/native/**') }}
 
       # Every engine the studio runs: chat, vision and Qwen3-ASR (llama), images and video (sd), ACE-Step and YuE2 songs,
-      # and Whisper transcription.
+      # and Whisper transcription; and the two only the fornax command it installs uses: text to speech (tts, fornax
+      # speak) and stems (demucs, fornax server's /v1/audio/stems) (fornax-studio#160).
       - name: Build the native libraries
         if: steps.natives.outputs.cache-hit != 'true'
         working-directory: fornax
@@ -148,7 +149,7 @@ jobs:
             # 1.4.x the loader is in lib/VulkanLoader/lib, not lib.
             export LIBRARY_PATH="$VULKAN_SDK/lib/VulkanLoader/lib:$VULKAN_SDK/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
           fi
-          native/build.sh ${{ inputs.backend }} llama sd acestep yue2 whisper
+          native/build.sh ${{ inputs.backend }} llama tts sd acestep yue2 whisper demucs
 
       - name: Build the backend and its Java runtime
         env:
@@ -167,11 +168,11 @@ jobs:
         run: |
           set -euo pipefail
           ls -l server/native
-          for lib in libfornax_llama libstable-diffusion libfornax_acestep libfornax_yue2 libfornax_whisper; do
+          for lib in libfornax_llama libfornax_tts libstable-diffusion libfornax_acestep libfornax_yue2 libfornax_whisper libfornax_demucs; do
             [ -f server/native/"$lib".so ] || [ -f server/native/"$lib".dylib ] || { echo "::error::no $lib in server/native"; exit 1; }
           done
           count=$(ls server/native | grep -cE '\.(so|dylib)$')
-          [ "$count" = 5 ] || { echo "::error::expected 5 native libraries in server/native, found $count"; exit 1; }
+          [ "$count" = 7 ] || { echo "::error::expected 7 native libraries in server/native, found $count"; exit 1; }
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get install -y -qq libvulkan1 > /dev/null
             for lib in server/native/*.so; do

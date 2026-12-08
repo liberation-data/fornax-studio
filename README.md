@@ -287,9 +287,9 @@ with only the modules the jar and the fornax command use, `deskHost.hostJava.mod
 GitHub Actions builds what a release ships, from the Fornax commit in `fornax.ref` (bump it to take a newer Fornax). For a release,
 that must be the commit of the Fornax release of the same version, and `package.json` must say that version too, or the build fails:
 
-- `fornax-backend.yml`, called by the three below: checks out Fornax, builds the engines the studio runs
-  (`native/build.sh vulkan|metal llama sd acestep yue2 whisper`, cached), the backend jar and its jlink'd Java runtime,
-  and checks that all five libraries are there and that the backend starts on it.
+- `fornax-backend.yml`, called by the three below: checks out Fornax, builds the engines the studio and the fornax
+  command run (`native/build.sh vulkan|metal llama tts sd acestep yue2 whisper demucs`, cached), the backend jar and its
+  jlink'd Java runtime, and checks that all seven libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
   unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
   upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`).
