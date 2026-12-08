@@ -10,7 +10,7 @@ const { answers, waitForServer, backendCommand, keptFromKiln } = require('./serv
 const { tokenStore, sendToken } = require('./hub-token.cjs');
 const fornaxCommand = require('./fornax-command.cjs');
 const { appMenu } = require('./app-menu.cjs');
-const { aboutFacts } = require('./about.cjs');
+const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
 
@@ -23,7 +23,9 @@ const isDev = process.env.ELECTRON_DEV === '1';
 // this process), so a web page in the user's browser can't drive the backend on 127.0.0.1.
 // In development the studio's server runs on its own (npm run dev) and doesn't have it, so there is none.
 const SECRET = isDev ? null : require('crypto').randomBytes(32).toString('hex');
-const HOME = process.env.FORNAX_STUDIO_HOME ?? keptFromKiln(path.join(os.homedir(), '.fornax-studio'), path.join(os.homedir(), '.kiln-studio'));
+// Asked each time: the backend moves ~/.kiln-studio, from before the rename, to ~/.fornax-studio when it starts, and keeps
+// the old one only when it can't be moved (StudioServer.defaultHome).
+const home = () => process.env.FORNAX_STUDIO_HOME ?? keptFromKiln(path.join(os.homedir(), '.fornax-studio'), path.join(os.homedir(), '.kiln-studio'));
 
 // A log file, since a packaged app has no terminal to write to, and what the Logs window shows (log.cjs).
 const logPath = path.join(os.tmpdir(), 'fornax-studio-electron.log');
@@ -338,7 +340,7 @@ async function uninstallFornax() {
 // Shows an image or song the studio made in the file manager: only a file in the studio's outputs, only from its page.
 ipcMain.on('studio:show-file', (event, file) => {
   if (!event.senderFrame?.url.startsWith(URL) || typeof file !== 'string') return;
-  const outputs = path.join(HOME, 'outputs') + path.sep;
+  const outputs = path.join(home(), 'outputs') + path.sep;
   const resolved = path.resolve(file);
   if (resolved.startsWith(outputs) && fs.existsSync(resolved)) shell.showItemInFolder(resolved);
 });
@@ -365,9 +367,11 @@ ipcMain.handle('studio:about', event => (fromStudio(event) ? aboutFacts({
   app: { version: app.getVersion(), packaged: app.isPackaged }, versions: process.versions,
   system: `${process.platform === 'darwin' ? `macOS ${process.getSystemVersion()}` : `${os.type()} ${os.release()}`} ${os.arch()}`,
   gpuInfo: () => app.getGPUInfo('complete'),
+  // In a world of its own, so the page's scripts neither see nor change it.
+  webglRenderer: () => event.sender.executeJavaScriptInIsolatedWorld(1001, [{ code: WEBGL_RENDERER }]),
   backend: backendUrl(), secret: SECRET,
-  // HOME can name another folder than the account's: a path in either is shortened.
-  homes: [os.homedir(), os.userInfo().homedir], logPath, outputs: path.join(HOME, 'outputs'),
+  // The home can name another folder than the account's: a path in either is shortened.
+  homes: [os.homedir(), os.userInfo().homedir], logPath, outputs: path.join(home(), 'outputs'),
 }) : null));
 
 ipcMain.handle('studio:hub-token', event => {

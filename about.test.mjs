@@ -61,6 +61,48 @@ describe('aboutFacts', () => {
     }
   })
 
+  // What Electron 45 gives on Linux (Fedora, Wayland, Radeon 8060S): the PCI ids alone, though the GPU process draws with ANGLE.
+  const LINUX = { auxAttributes: { glImplementationParts: '(gl=none,angle=none)', inProcessGpu: true }, gpuDevice: [{ active: true, deviceId: 5510, gpuPreference: 0, vendorId: 4098 }] }
+  const display = async (gpuInfo, webglRenderer) => {
+    const f = await aboutFacts(given(HEALTH, { gpuInfo: async () => gpuInfo, ...(webglRenderer ? { webglRenderer } : {}) }))
+    return [f.displayGpu, f.displayGpuDriver]
+  }
+
+  it('names the display GPU from WebGL\'s renderer where Electron gives only its ids (Linux)', async () => {
+    const webgl = async () => 'ANGLE (AMD, AMD Radeon 8060S Graphics (radeonsi strix_halo ACO), OpenGL ES 3.2)'
+    expect(await display(LINUX, webgl)).toEqual(['AMD Radeon 8060S Graphics', null])
+    expect(await display(LINUX, async () => 'ANGLE (AMD, AMD Radeon 8060S Graphics (radeonsi strix_halo ACO), OpenGL ES 3.2 Mesa 26.2.8)'))
+      .toEqual(['AMD Radeon 8060S Graphics', 'Mesa 26.2.8'])
+    expect(await display(LINUX, async () => 'ANGLE (Mesa, llvmpipe (LLVM 21.1.8 256 bits), OpenGL ES 3.2)')).toEqual([null, null])
+  })
+
+  it('names it by vendor and device id when nothing else does', async () => {
+    expect(await display(LINUX)).toEqual(['AMD, device 0x1586', null])
+    expect(await display(LINUX, async () => { throw new Error('page gone') })).toEqual(['AMD, device 0x1586', null])
+    expect(await display(LINUX, async () => null)).toEqual(['AMD, device 0x1586', null])
+    expect(await display({ gpuDevice: [{ active: true, vendorId: 0x10de, deviceId: 0x2684 }] })).toEqual(['NVIDIA, device 0x2684', null])
+    expect(await display({ gpuDevice: [{ active: true, vendorId: 0x1234, deviceId: 1 }] })).toEqual([null, null])
+  })
+
+  it('reads ANGLE\'s renderer as macOS and Windows give it, with the device\'s driver', async () => {
+    expect(await display({ auxAttributes: { glRenderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)' },
+      gpuDevice: [{ active: true, vendorId: 0x106b, deviceId: 0 }] })).toEqual(['Apple M4 Max', null])
+    expect(await display({ auxAttributes: { glRenderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)' },
+      gpuDevice: [{ active: false, vendorId: 0x8086, driverVersion: '31.0.101' }, { active: true, vendorId: 0x10de, deviceId: 0x2684, driverVersion: '32.0.15.6094' }] }))
+      .toEqual(['NVIDIA GeForce RTX 4090', '32.0.15.6094'])
+  })
+
+  it('waits for a page that does not answer only so long', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      const facts = display(LINUX, () => new Promise(() => {}))
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(await facts).toEqual(['AMD, device 0x1586', null])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does not measure the model folder again when it is read again soon after', async () => {
     const walk = vi.spyOn(fs.promises, 'readdir')
     const read = () => aboutFacts(given({ ...HEALTH, cacheRoot: dir }))

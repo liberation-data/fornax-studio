@@ -35,7 +35,7 @@ export interface AboutFacts {
 export const STUDIO_NAME = 'Fornax4j Studio'
 export const UNKNOWN = 'unknown'
 const or = (value: string | null | undefined) => value ?? UNKNOWN
-/** Fornax's engines, whose versions are unknown until the backend says them. */
+/** The engines Studio ships, shown as unknown when the backend doesn't say them (one from before it did). */
 const ENGINES = ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp']
 
 export const ROCM_GUIDE = 'https://fornax4j.org/docs/platforms/#linux-amd-with-rocm'
@@ -59,14 +59,14 @@ export function aboutSections(f: AboutFacts): readonly AboutSection[] {
   return [
     { facts: [
       ...(onVulkan && f.rocm
-        ? [fact('GPU engine', engine, 'ROCm is installed too. It is faster for long video, with engines built for it.', { label: 'Fornax on ROCm', url: ROCM_GUIDE })]
+        ? [fact('GPU engine', engine, 'ROCm is installed too. It is faster for long video, with engines built for it.', { label: 'Fornax4j on ROCm', url: ROCM_GUIDE })]
         : [fact('GPU engine', engine)]),
       fact('GPU', `${or(f.gpu)}, driver ${or(f.gpuDriver)}`),
       pathFact('Native libraries', or(f.libraries)),
     ] },
     { title: 'Components', facts: [
       fact(STUDIO_NAME, `${or(f.studio)}${f.packaged ? '' : ' (not packaged)'}`),
-      fact('Fornax engine', f.fornaxCommit ? `${or(f.fornax)} (${f.fornaxCommit})` : `${or(f.fornax)}, commit ${UNKNOWN}`),
+      fact('Fornax4j', f.fornaxCommit ? `${or(f.fornax)} (${f.fornaxCommit})` : `${or(f.fornax)}, commit ${UNKNOWN}`),
       ...engines.map(e => fact(e.name, or(e.version))),
       fact('Java', or(f.java)),
       fact('Electron', `${or(f.electron)}, Chromium ${or(f.chromium)}, Node ${or(f.node)}`),
@@ -84,4 +84,4 @@ export function aboutSections(f: AboutFacts): readonly AboutSection[] {
 /** What is running in a few words, for the window's title: the app and its version, and the engine's when it is known.
  * And that the backend is down: the Memory widget says it, but is behind the windows, and not there at all on a small desk. */
 export const shortAbout = (f: AboutFacts | null, problem: string | null = null): string =>
-  `${STUDIO_NAME}${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`
+  `${STUDIO_NAME}${f?.studio ? ` ${f.studio}` : ''}${f?.fornax ? ` · Fornax4j ${f.fornax}` : ''}${problem ? ` · ${pool(problem, 0, 0).text}` : ''}`

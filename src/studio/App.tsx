@@ -69,7 +69,7 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
   description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
   links: HELP_LINKS,
   ...(desktop ? { facts: useStudioFacts } : { note: hosted ? HOSTED_NOTE : 'What is running is told by the desktop app, and this is a browser.' }),
-  legal: 'Fornax is open source, under the Apache License 2.0. © Liberation Data',
+  legal: 'Fornax4j is open source, under the Apache License 2.0. © Liberation Data',
   settings: { appearance: { scheme: true, theme: <Colours /> } },
 })
 

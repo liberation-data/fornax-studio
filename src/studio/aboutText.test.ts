@@ -20,12 +20,12 @@ const row = (f: AboutFacts, name: string) => aboutRows(f).find(([n]) => n === na
 describe('about', () => {
   it('says unknown for everything it wasn\'t told, and leaves no line out', () => {
     for (const [name, value] of aboutRows(NONE)) expect(value, name).toContain('unknown')
-    expect(aboutRows(NONE).map(([n]) => n)).toEqual(['GPU engine', 'GPU', 'Native libraries', 'Fornax4j Studio', 'Fornax engine', 'llama.cpp',
+    expect(aboutRows(NONE).map(([n]) => n)).toEqual(['GPU engine', 'GPU', 'Native libraries', 'Fornax4j Studio', 'Fornax4j', 'llama.cpp',
       'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp', 'Java', 'Electron', 'System', 'Display GPU', 'Models', 'Outputs', 'Logs'])
   })
   it('says what it was told', () => {
     expect(row(SOME, 'Fornax4j Studio')).toBe('0.2.1')
-    expect(row(SOME, 'Fornax engine')).toBe('0.4.0 (d955e5a)')
+    expect(row(SOME, 'Fornax4j')).toBe('0.4.0 (d955e5a)')
     expect(row(SOME, 'llama.cpp')).toBe('b9000')
     expect(row(SOME, 'stable-diffusion.cpp')).toBeUndefined()
     expect(row(SOME, 'GPU engine')).toBe('Vulkan')
@@ -34,6 +34,15 @@ describe('about', () => {
     expect(row({ ...SOME, packaged: false }, 'Fornax4j Studio')).toBe('0.2.1 (not packaged)')
     expect(row({ ...SOME, stubs: ['chat', 'song'] }, 'GPU engine')).toBe('Vulkan, stubs: chat, song')
     expect(row({ ...NONE, answering: false }, 'GPU engine')).toBe('not answering')
+  })
+  it('shows each engine the backend says it ships, as it says it, and the five Studio runs when it says none', () => {
+    const engines = [{ name: 'llama.cpp', version: '22b9912 + 19 Fornax4j patches' }, { name: 'whisper.cpp', version: 'v1.9.6 + 12 Fornax4j patches' },
+      { name: 'stems.cpp', version: 'v0.1.8 + 14 Fornax4j patches' }]
+    const told = { ...SOME, engines }
+    expect(aboutRows(told).filter(([n]) => n.endsWith('.cpp'))).toEqual(engines.map(e => [e.name, e.version]))
+    expect(aboutRows({ ...SOME, engines: [] }).filter(([n]) => n.endsWith('.cpp'))).toEqual(
+      ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp'].map(n => [n, 'unknown']))
+    expect(row({ ...SOME, fornaxCommit: null }, 'Fornax4j')).toBe('0.4.0, commit unknown')
   })
   it('is all of it, a line each, as Desk\'s About copies it', () => {
     const copied = aboutText({ name: 'Fornax4j Studio', version: '0.2.1' }, aboutSections(SOME)).split('\n').filter(line => line.includes(': '))
@@ -64,7 +73,7 @@ describe('about', () => {
   it('has a short form for the title', () => {
     expect(shortAbout(null)).toBe('Fornax4j Studio')
     expect(shortAbout({ ...NONE, studio: '0.2.1' })).toBe('Fornax4j Studio 0.2.1')
-    expect(shortAbout(SOME)).toBe('Fornax4j Studio 0.2.1 · Fornax 0.4.0')
-    expect(shortAbout(SOME, 'HTTP 502')).toBe('Fornax4j Studio 0.2.1 · Fornax 0.4.0 · Fornax backend not answering')
+    expect(shortAbout(SOME)).toBe('Fornax4j Studio 0.2.1 · Fornax4j 0.4.0')
+    expect(shortAbout(SOME, 'HTTP 502')).toBe('Fornax4j Studio 0.2.1 · Fornax4j 0.4.0 · Fornax backend not answering')
   })
 })
