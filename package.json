@@ -2,7 +2,7 @@
   "name": "fornax-studio",
   "productName": "Fornax Studio",
   "//": "productName (here and in build), name and build.appId stay \"Fornax Studio\"/fornax-studio: they name the install folder, the app bundle and the settings folder, so installs and settings don't move. The name people read is \"Fornax4j Studio\" (build.linux.desktop, build.mac.extendInfo, and the app's own text).",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "deskHost": {
     "protocol": 1,
     "unhosted": [
