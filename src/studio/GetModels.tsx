@@ -3,6 +3,7 @@
 import { Button, Led, Section, Sheet, Table } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { AddModel, pinned } from './AddModel'
 import { AddedByYou } from './AddedByYou'
 import { addModel, loadAdded, removeAdded } from './addedModels'
@@ -31,6 +32,12 @@ interface Asking {
   failure: PullFailure | null
 }
 
+/** What "Add any model…" is asked to open with: `text` to look up ('' for none); `n` counts the asks, so each opens it. */
+export interface AddAsk {
+  readonly text: string
+  readonly n: number
+}
+
 /** No reference failed on a server (here, or none said): one function, so an effect on it runs once. */
 const NONE_FAILED = (): PullFailure | null => null
 
@@ -40,14 +47,20 @@ const NONE_FAILED = (): PullFailure | null => null
  * window again shows it. Before a download, a sheet says what it is: its licence, its size against the free disk, and for
  * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` and `segment` are the Models window's
  * search and filter row: only the sets and added models both match are listed, and `onOffered` is told every one offered
- * (null until the catalogue is read), for the row's segments and counts; `onAdded` is told when "Add a model…" adds one.
+ * (null until the catalogue is read), for the row's segments and counts; `onAdded` is told when "Add any model…" adds one.
+ * The window's "Add any model…" (beside its search, and where it matches nothing) opens the sheet here through `addAsk`;
+ * `addButton` is that button, where focus goes when an added model's row is removed.
  * `downloads` is where the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
 export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloads = localDownloads, inCache = () => false, onServer = () => false,
-  failedOnServer = NONE_FAILED, onAdded = () => {} }: {
+  failedOnServer = NONE_FAILED, onAdded = () => {}, addAsk = null, addButton }: {
   onGot: () => void
-  /** Told when "Add a model…" adds a model, after its row is listed and its download started. */
+  /** Told when "Add any model…" adds a model, after its row is listed and its download started. */
   onAdded?: () => void
+  /** The latest ask to open "Add any model…"'s sheet, or null for none yet. */
+  addAsk?: AddAsk | null
+  /** The window's "Add any model…" button, to focus when a row of "Added by you" is removed. */
+  addButton?: RefObject<HTMLButtonElement | null>
   /** Whether this computer's cache has the model's first file, the one Chat loads (repo, path): for "Added by you". */
   inCache?: (repo: string, path: string) => boolean
   /** With a server, whether it lists a reference's model, ready to run. */
@@ -78,7 +91,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   const [problem, setProblem] = useState<string | null>(null)
   /** The references the backend is downloading, which are watched again as the catalogue's sets are. */
   const [following, setFollowing] = useState<readonly string[]>([])
-  /** "Add a model…": open, with the reference to look up ('' for none), or closed. */
+  /** "Add any model…": open, with the reference to look up ('' for none), or closed. */
   const [adding, setAdding] = useState<string | null>(null)
   /** "Added by you", for where these downloads go: read once, then as this window changes it. */
   const [added, setAdded] = useState<AddedModel[]>(() => loadAdded())
@@ -236,12 +249,17 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   // each added reference's failure: this page's own pull's, else the one the server lists, as a set's (setFailure)
   const addedFailures = useMemo(() => addedFailuresOf(mine, { failures, failedOnServer, ended, pulling, downloaded }),
     [mine, failures, failedOnServer, ended, pulling, downloaded])
-  // Remove takes its row (and with the last, the list) away, so focus goes to "Add a model…" rather than to nowhere.
-  const addButton = useRef<HTMLButtonElement>(null)
+  // Each new ask opens the sheet, with its text to look up: set as it is drawn, as React has a prop's change followed.
+  // The ask there is when this is first drawn (Get models off, then on again) was made before it, and isn't reopened.
+  const [asked, setAsked] = useState<AddAsk | null>(addAsk)
+  if (addAsk !== asked) {
+    setAsked(addAsk)
+    if (addAsk) setAdding(addAsk.text)
+  }
 
   return (
     <>
-    <Section title="Get models" actions={<Button ref={addButton} size="small" onClick={() => setAdding('')}>Add a model…</Button>}>
+    <Section title="Get models">
       <Table
         label="Models Fornax knows by name"
         rows={rows}
@@ -279,7 +297,8 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
         onCancel={m => void downloads.cancel(m.ref).finally(refresh)}
         onRemove={m => {
           setAdded(removeAdded(m.ref, m.server))
-          addButton.current?.focus()
+          // Remove takes its row (and with the last, the list) away, so focus goes to "Add any model…" rather than to nowhere.
+          addButton?.current?.focus()
         }}
       />
     )}

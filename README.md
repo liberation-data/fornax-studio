@@ -81,9 +81,12 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   model it can't run) names the server. A model the server's own Hugging Face access can't read says so plainly and
   gives the command for the server's admin to install it (`fornax pull` of the name it was asked for), with a button to
   copy it. A server that doesn't download on request (`--no-download-route`) turns Get
-  models off, and the window says who manages the models. **Add a model…** gets a GGUF model the catalogue doesn't
-  name: paste a Hugging Face reference (`org/name:Q4_K_M`, `org/name@<commit>:Q4_K_M`) or the model's huggingface.co
-  page, and nothing else. Before anything downloads, the sheet shows the files and their size, the licence as the
+  models off, and the window says who manages the models. **Add any model…**, beside the search and where the search
+  matches nothing, gets a GGUF model the catalogue doesn't name: paste a Hugging Face reference (`org/name:Q4_K_M`,
+  `org/name@<commit>:Q4_K_M`) or the model's huggingface.co page, and nothing else; a search that is one is looked up
+  at once. The sheet first says that the model's own licence applies, that a gated repo needs its terms accepted on
+  Hugging Face and a token (and whose: this computer's, and with a server its own as well), and which files come (the quantisation
+  after the colon, or the repo's only GGUF model, with all of a split model's parts). Before anything downloads, the sheet shows the files and their size, the licence as the
   model's card states it (or "not stated") and a link to the card, and Download stays off until you tick "I accept
   this model's licence", which is never ticked for you. A gated repo, a repo with no GGUF, an architecture llama.cpp
   doesn't run, or too little disk is refused in words; with a server, the admin's `fornax pull` for a repo its access

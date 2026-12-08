@@ -1,5 +1,5 @@
 /**
- * What "Add a model…" takes: a Hugging Face reference, as `fornax pull` does (`org/name[:TAG]`, `org/name@revision[:TAG]`),
+ * What "Add any model…" takes: a Hugging Face reference, as `fornax pull` does (`org/name[:TAG]`, `org/name@revision[:TAG]`),
  * or a huggingface.co model URL, read as the reference it names. Nothing else: no other site, no path, no file URL that
  * isn't a GGUF. The backend parses the reference again, and its grammar is the wider one, so this is the strict half.
  */
