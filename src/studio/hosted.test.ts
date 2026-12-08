@@ -24,17 +24,17 @@ describe('hosted', () => {
     expect(isHosted()).toBe(true)
   })
 
-  it('leaves out songs, video and Memory, and keeps the rest; unhosted, everything', () => {
-    expect(['models', 'chat', 'image', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
-    expect(['song', 'video', 'memory'].some(shownWhen(true))).toBe(false)
+  it('leaves out video and Memory, and keeps the rest, songs included (fornax-studio#143); unhosted, everything', () => {
+    expect(['models', 'chat', 'image', 'song', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
+    expect(['video', 'memory'].some(shownWhen(true))).toBe(false)
     expect(['song', 'video', 'memory'].every(shownWhen(false))).toBe(true)
   })
 
   it('has a dock of the work the host’s server does, each with a PNG on Studio’s origin for the host to draw', () => {
     const items = dockFor(true).filter(entry => entry.type === 'item')
-    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'inspect', 'transcribe'])
+    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'song', 'inspect', 'transcribe'])
     for (const item of items) expect(item.type === 'item' && item.image).toBe(`/dock/${item.id}.png`)
-    expect(dockFor(false)).toHaveLength(dockFor(true).length + 3)
+    expect(dockFor(false)).toHaveLength(dockFor(true).length + 2)
   })
 
   it('has a PNG in public/dock for every glyph, as scripts/dock-images.ts makes them', () => {
@@ -51,21 +51,21 @@ describe('hosted', () => {
     expect(menus.map(menu => menu.id)).toEqual(['studio'])
     const labels: string[] = (typeof menus[0]!.items === 'function' ? menus[0]!.items() : menus[0]!.items).flatMap(item => ('label' in item && item.label ? [item.label] : []))
     expect(labels.slice(0, 2)).toEqual(['Reload the Cache', 'Window'])
-    expect(labels).toEqual(expect.arrayContaining(['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']))
-    expect(labels.some(label => ['song', 'video', 'memory', 'Memory…', 'Unload Every Model'].includes(label))).toBe(false)
+    expect(labels).toEqual(expect.arrayContaining(['models', 'chat', 'image', 'song', 'inspect', 'transcribe', 'logs']))
+    expect(labels.some(label => ['video', 'memory', 'Memory…', 'Unload Every Model'].includes(label))).toBe(false)
   })
 
-  it('opens from ?open= only the windows it has, so a link can’t bring back songs, video or Memory', () => {
+  it('opens from ?open= only the windows it has, so a link can’t bring back video or Memory', () => {
     vi.stubGlobal('window', {})
     vi.stubGlobal('deskHost', bridge())
     const desk = createDesk()
     openFromQuery('?open=song,video,memory,chat', desk, () => {})
-    expect(desk.getState().windows.map(w => w.id)).toEqual(['chat'])
+    expect(desk.getState().windows.map(w => w.id)).toEqual(['song', 'chat'])
   })
 
   it('draws nothing for a window it has no place for, however it was opened', () => {
-    for (const id of ['song', 'video', 'memory']) expect(renderHostedWindow(id)).toBeNull()
-    for (const id of ['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
+    for (const id of ['video', 'memory']) expect(renderHostedWindow(id)).toBeNull()
+    for (const id of ['models', 'chat', 'image', 'song', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
   })
 
   it('says in About what a workspace leaves out', () => {
