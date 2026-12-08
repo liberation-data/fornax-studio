@@ -182,7 +182,7 @@ describe('refusals', () => {
 describe('Added by you', () => {
   const m = (extra: Partial<AddedModel> = {}): AddedModel => ({
     ref: 'acme/tiny-GGUF:Q4_K_M', license: 'apache-2.0', licenseLink: 'https://example.com/LICENSE', cardUrl: 'https://huggingface.co/acme/tiny-GGUF',
-    files: ['tiny-Q4_K_M.gguf'], server: null, added: '2026-12-07T10:00:00.000Z', ...extra,
+    files: ['tiny-Q4_K_M.gguf'], server: null, added: '2026-12-07T10:00:00.000Z', kind: null, ...extra,
   })
   const progress = { fraction: 0.25 } as PullProgress
 
@@ -280,6 +280,18 @@ describe('the licence\'s tick, as the sheet is used', () => {
     expect(download().disabled).toBe(false)
     download().onClick()
     expect(added.map(l => l.id)).toEqual([A])
+  })
+
+  it('gives what was read to be added, with the kind the lookup said (fornax-studio#139)', async () => {
+    render()
+    type(A)
+    look()
+    asked[0]!.answer(lookup({ id: A, kind: 'embedding' }))
+    await settle()
+    render()
+    tick()
+    download().onClick()
+    expect(added.map(l => l.kind)).toEqual(['embedding'])
   })
 
   it('is taken back when the text changes, when it is looked up again, and when the token changes', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ADDED_KEY, addModel, loadAdded, removeAdded } from './addedModels'
+import { ADDED_KEY, addModel, addedKind, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
 
 function memory(initial: Record<string, string> = {}): Storage {
@@ -16,7 +16,7 @@ function memory(initial: Record<string, string> = {}): Storage {
 
 const added = (ref: string, extra: Partial<AddedModel> = {}): AddedModel => ({
   ref, license: 'apache-2.0', licenseLink: null, cardUrl: `https://huggingface.co/${ref.split(':')[0]}`, files: ['tiny-Q4_K_M.gguf'],
-  server: null, added: '2026-12-07T10:00:00.000Z', ...extra,
+  server: null, added: '2026-12-07T10:00:00.000Z', kind: null, ...extra,
 })
 
 describe('added models', () => {
@@ -33,6 +33,20 @@ describe('added models', () => {
     expect(loadAdded(store).filter(m => m.ref === 'acme/a-GGUF:Q4_K_M' && m.server == null).map(m => m.license)).toEqual(['mit'])
     expect(removeAdded('acme/a-GGUF:Q4_K_M', null, store).map(m => m.ref)).toEqual(['acme/a-GGUF:Q4_K_M', 'acme/b-GGUF:Q8_0'])
     expect(loadAdded(store)).toHaveLength(2)
+  })
+
+  it('keeps the kind the lookup said, and reads an entry from before Studio kept it, or with a kind it can\'t trust, as unknown', () => {
+    const store = memory()
+    addModel(added('acme/embed-GGUF:Q8_0', { kind: 'embedding' }), store)
+    expect(loadAdded(store)[0]?.kind).toBe('embedding')
+    const { kind: _, ...older } = added('acme/old-GGUF:Q4_K_M')
+    expect(loadAdded(memory({ [ADDED_KEY]: JSON.stringify([older]) }))[0]?.kind).toBeNull()
+    for (const kind of [42, 'Embedding!', '<b>']) expect(loadAdded(memory({ [ADDED_KEY]: JSON.stringify([{ ...older, kind }]) }))[0]?.kind).toBeNull()
+  })
+
+  it('keeps a lookup\'s kind the same way when it is added as when it is read back', () => {
+    expect(addedKind('embedding')).toBe('embedding')
+    for (const kind of [null, undefined, 42, 'Embedding!', '<b>', '']) expect(addedKind(kind)).toBeNull()
   })
 
   it('reads nothing it can\'t trust: no storage, bad JSON, or entries that aren\'t references with a web card', () => {

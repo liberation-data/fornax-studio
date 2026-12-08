@@ -46,13 +46,17 @@ export function unavailableWords(m: Pick<Model, 'download'>): string {
 export const sizeWords = (n: number): string => (n >= 0 ? bytes(n) : '—')
 
 /**
- * Whether the server lists a model added by its reference ready to run (`chat:<reference>`, the server's spelling, case
- * aside): what Added by you counts as downloaded with a server. Not one still downloading there, or whose download failed.
+ * Whether the server lists a model added by its reference ready to run (`<kind>:<reference>`, the server's spelling, case
+ * aside, with `chat` for a kind the lookup couldn't tell): what Added by you counts as downloaded with a server. Not one
+ * still downloading there, or whose download failed.
  */
-export function readyOnServer(status: Pick<Status, 'models'> | null): (ref: string) => boolean {
+export function readyOnServer(status: Pick<Status, 'models'> | null): (ref: string, kind?: string | null) => boolean {
   const ready = new Set((status?.models ?? []).filter(m => m.available).map(m => m.id.toLowerCase()))
-  return ref => ready.has(`chat:${ref}`.toLowerCase())
+  return (ref, kind) => ready.has(addedId(ref, kind ?? 'chat'))
 }
+
+/** A model added by reference as the server lists it by kind (`<kind>:<reference>`), lower-cased, as its ids are matched case aside. */
+const addedId = (ref: string, kind: string): string => `${kind}:${ref}`.toLowerCase()
 
 /**
  * Where the listed models are, to say so: the server's address with a server; "the server" for one set in Settings
@@ -70,13 +74,14 @@ export function pickerEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null)
 
 /**
  * Why the server says a reference's last download failed, or null: what Added by you shows for one whose download
- * failed there through another client or an earlier visit. By the reference, case aside, ranked as the server's own
+ * failed there through another client or an earlier visit. By the reference, case aside, under the kind its lookup said
+ * or chat (until a server has the file, its name decides the kind it lists the download by), ranked as the server's own
  * rows are: none when a copy is ready or downloading, as the failure was of a download before it.
  */
-export function listedFailure(status: Pick<Status, 'models' | 'server'> | null): (ref: string) => PullFailure | null {
-  return ref => {
-    const id = `chat:${ref}`.toLowerCase()
-    const copies = (status?.models ?? []).filter(m => m.id.toLowerCase() === id)
+export function listedFailure(status: Pick<Status, 'models' | 'server'> | null): (ref: string, kind?: string | null) => PullFailure | null {
+  return (ref, kind) => {
+    const ids = new Set([addedId(ref, 'chat'), addedId(ref, kind ?? 'chat')])
+    const copies = (status?.models ?? []).filter(m => ids.has(m.id.toLowerCase()))
     if (copies.some(m => m.available || m.download?.state === 'downloading')) return null
     const failed = copies.map(m => m.download).find(d => d?.state === 'failed')
     if (failed?.state !== 'failed') return null

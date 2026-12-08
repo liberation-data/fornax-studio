@@ -134,13 +134,13 @@ export function addedFailure(own: PullFailure | undefined, listed: PullFailure |
  */
 export function addedFailuresOf(added: readonly AddedModel[], on: {
   failures: Readonly<Record<string, PullFailure>>
-  failedOnServer: (ref: string) => PullFailure | null
+  failedOnServer: (ref: string, kind: string | null) => PullFailure | null
   ended: ReadonlySet<string>
   pulling: ReadonlySet<string>
   downloaded: (m: AddedModel) => boolean
 }): Record<string, PullFailure> {
   return Object.fromEntries(added.flatMap(m => {
-    const f = addedFailure(on.failures[m.ref], on.ended.has(m.ref) ? null : on.failedOnServer(m.ref), on.pulling.has(m.ref), on.downloaded(m))
+    const f = addedFailure(on.failures[m.ref], on.ended.has(m.ref) ? null : on.failedOnServer(m.ref, m.kind), on.pulling.has(m.ref), on.downloaded(m))
     return f ? [[m.ref, f]] : []
   }))
 }

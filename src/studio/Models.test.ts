@@ -25,7 +25,7 @@ const { commands } = vi.hoisted(() => ({ commands: new Map<string, () => void>()
 /** The props the kinds' segmented control and Get models were last drawn with. */
 const { kinds, getModels } = vi.hoisted(() => ({
   kinds: { current: null as { options: { value: string; label: string }[]; value: string; label: string; onChange: (v: string) => void } | null },
-  getModels: { current: null as { query?: string; segment?: string; onAdded?: () => void } | null },
+  getModels: { current: null as { query?: string; segment?: string; onAdded?: (kind: string | null) => void } | null },
 }))
 /** The props "Add any model…"'s sheet was last drawn with (a Sheet draws nothing outside a browser). */
 const { addSheet } = vi.hoisted(() => ({ addSheet: { current: null as { initial?: string } | null } }))
@@ -194,12 +194,12 @@ describe('the Models window\'s kinds', () => {
   it('goes to All when "Add any model…" adds one the segment would hide, and stays under All or Chat', () => {
     const onSegment = vi.fn()
     drawIn('', 'image', { onSegment })
-    getModels.current?.onAdded?.()
+    getModels.current?.onAdded?.(null)
     expect(onSegment).toHaveBeenLastCalledWith('all')
     onSegment.mockClear()
     for (const kept of ['all', 'chat']) {
       drawIn('', kept, { onSegment })
-      getModels.current?.onAdded?.()
+      getModels.current?.onAdded?.(null)
     }
     expect(onSegment).not.toHaveBeenCalled()
   })
@@ -233,7 +233,7 @@ describe('the Models window\'s kinds', () => {
 describe('the Models window\'s models added by you', () => {
   const added = (ref: string): AddedModel => ({
     ref, license: 'apache-2.0', licenseLink: null, cardUrl: `https://huggingface.co/${ref.split(':')[0]}`, files: ['tiny-Q4_K_M.gguf'],
-    server: null, added: '2026-12-07T10:00:00.000Z',
+    server: null, added: '2026-12-07T10:00:00.000Z', kind: null,
   })
   const mine = [added('acme/tiny-GGUF:Q4_K_M'), added('acme/other-GGUF:Q8_0')]
   const drawIn = (query: string, segment: string) =>
@@ -256,6 +256,32 @@ describe('the Models window\'s models added by you', () => {
     for (const segment of ['image', 'video']) expect(drawIn('', segment)).not.toContain('Models added by you')
   })
 
+  it('are listed under the kind the lookup said: an embedding GGUF under Embedding, not Chat (fornax-studio#139)', () => {
+    const store = new Map([[ADDED_KEY, JSON.stringify([added('acme/tiny-GGUF:Q4_K_M'), { ...added('acme/embed-GGUF:Q8_0'), kind: 'embedding' }])]])
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: () => {} } })
+    given(status(model('qwen', 'Qwen3 0.6B'), model('bge', 'BGE M3', { kind: 'embedding' })))
+    const chat = rows(drawIn('', 'chat'), 'Models added by you')
+    expect(chat).toHaveLength(1)
+    expect(chat[0]).toContain('acme/tiny-GGUF:Q4_K_M')
+    const embedding = rows(drawIn('', 'embedding'), 'Models added by you')
+    expect(embedding).toHaveLength(1)
+    expect(embedding[0]).toContain('acme/embed-GGUF:Q8_0')
+    expect(rows(drawIn('', 'all'), 'Models added by you')).toHaveLength(2)
+  })
+
+  it('stay in the segment chosen when one added is of its kind, and go to All when not', () => {
+    given(status(model('qwen', 'Qwen3 0.6B'), model('bge', 'BGE M3', { kind: 'embedding' })))
+    const onSegment = vi.fn()
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, segment: 'embedding', onSegment }))
+    getModels.current?.onAdded?.('embedding')
+    expect(onSegment).not.toHaveBeenCalled()
+    getModels.current?.onAdded?.('chat')
+    expect(onSegment).toHaveBeenLastCalledWith('all')
+    onSegment.mockClear()
+    getModels.current?.onAdded?.(null)
+    expect(onSegment, 'a kind the lookup couldn\'t tell is listed under Chat, not Embedding').toHaveBeenLastCalledWith('all')
+  })
+
   it('aren\'t listed under Tools, Studio being told nothing of what they do', () => {
     given(status(model('qwen', 'Qwen3 0.6B', { capabilities: ['chat', 'tools'] })))
     const html = drawIn('', 'tools')
@@ -267,7 +293,7 @@ describe('the Models window\'s models added by you', () => {
     given(status(model('qwen', 'Qwen3 0.6B', { capabilities: ['chat', 'tools'] })))
     const onSegment = vi.fn()
     renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, segment: 'tools', onSegment }))
-    getModels.current?.onAdded?.()
+    getModels.current?.onAdded?.(null)
     expect(onSegment).toHaveBeenLastCalledWith('all')
   })
 
@@ -283,6 +309,15 @@ describe('the Models window\'s models added by you', () => {
     const shown = segmentsShown([{ kind: 'image' }, { kind: 'video' }, ...offered], matching(offered, 'tiny', o => o))
     expect(shown.map(s => [s.value, s.count])).toEqual([['all', 1], ['chat', 1], ['image', 0], ['video', 0]])
     expect(offered.every(o => o.kind === UNKNOWN_KIND)).toBe(true)
+  })
+
+  it('are offered, matched and counted while searching by the kind the lookup said (fornax-studio#139)', () => {
+    const embed = { ...mine[0]!, ref: 'acme/embed-GGUF:Q8_0', kind: 'embedding' }
+    const offered = offeredSearchable([], [embed, ...mine], () => false)
+    expect(offered[0]?.kind).toBe('embedding')
+    const shown = segmentsShown([{ kind: 'image' }, ...offered], matching(offered, 'acme', o => o))
+    expect(shown.map(s => [s.value, s.count])).toEqual([['all', 3], ['chat', 2], ['image', 0], ['embedding', 1]])
+    expect(matching(offered, 'embedding', o => o).map(o => o.name)).toEqual(['acme/embed-GGUF:Q8_0'])
   })
 
   it('aren\'t matched by their unknown kind, Studio\'s word and not theirs, but are by their repo', () => {
@@ -567,6 +602,25 @@ describe('with a server, the server\'s models', () => {
     expect(down).toContain('250 B of 1000 B')
     expect(fail).toContain('Download failed')
     expect(fail).toContain(`Its download on ${SERVER} failed: the server&#x27;s token can&#x27;t read it`)
+  })
+
+  it('finds a model added by you under the kind its lookup said: ready, or failed (fornax-studio#139)', () => {
+    const embed = (ref: string): AddedModel => ({
+      ref, license: 'apache-2.0', licenseLink: null, cardUrl: `https://huggingface.co/${ref.split(':')[0]}`, files: ['embed-Q8_0.gguf'],
+      server: SERVER, added: '2026-12-07T10:00:00.000Z', kind: 'embedding',
+    })
+    const store = new Map([[ADDED_KEY, JSON.stringify([embed('acme/ready-GGUF:Q8_0'), embed('acme/fail-GGUF:Q8_0')])]])
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: () => {} } })
+    given(onServer(
+      served('embedding:acme/ready-GGUF:Q8_0', 'ready', { kind: 'embedding' }),
+      served('embedding:acme/fail-GGUF:Q8_0', 'fail', { kind: 'embedding', available: false, download: { state: 'failed', code: 'insufficient_disk', message: 'no room' } }),
+    ))
+    const html = renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: serverDownloads(SERVER) } }))
+    vi.unstubAllGlobals()
+    const [ready, fail] = rows(html, 'Models added by you')
+    expect(ready).toContain('On the server')
+    expect(fail).toContain('Failed')
+    expect(fail).toContain('no room')
   })
 
   it('says why it listed nothing when the server couldn\'t be asked', () => {

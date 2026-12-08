@@ -18,6 +18,11 @@ export interface AddedModel {
   readonly server: string | null
   /** When it was added, as an ISO date and time. */
   readonly added: string
+  /**
+   * What the lookup said it is (`chat`, `embedding`, …), which sorts it into its segment and is the kind a server lists it
+   * by (`<kind>:<ref>`); null when the lookup couldn't tell, and for one added before Studio kept it.
+   */
+  readonly kind: string | null
 }
 
 export const ADDED_KEY = 'fornax-studio.added-models'
@@ -25,6 +30,12 @@ export const ADDED_KEY = 'fornax-studio.added-models'
 const text = (v: unknown): v is string => typeof v === 'string'
 const textOrNull = (v: unknown): v is string | null => v === null || text(v)
 const webLink = (v: unknown): v is string => text(v) && /^https?:\/\//.test(v)
+
+/**
+ * A lookup's kind as an added model keeps it: a kind's word (`embedding`, `rerank`), else null, read as unknown. The same
+ * when it is added as when it is read back, so a model isn't sorted one way until the window is opened again.
+ */
+export const addedKind = (v: unknown): string | null => (text(v) && /^[a-z_]+$/.test(v) ? v : null)
 
 /** One entry as kept, or null when it isn't one (an older or hand-edited store): never a reference the parser refuses. */
 function entry(v: unknown): AddedModel | null {
@@ -34,7 +45,7 @@ function entry(v: unknown): AddedModel | null {
   if (!Array.isArray(e.files) || !e.files.every(text) || !textOrNull(e.server)) return null
   return {
     ref: e.ref, license: e.license, licenseLink: webLink(e.licenseLink) ? e.licenseLink : null, cardUrl: e.cardUrl,
-    files: e.files, server: e.server, added: e.added,
+    files: e.files, server: e.server, added: e.added, kind: addedKind(e.kind),
   }
 }
 

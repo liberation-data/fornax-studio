@@ -400,6 +400,13 @@ export interface ModelLookup {
   gated: boolean
   /** The model's architecture as the card says (llama, qwen3, ...), or null. */
   architecture: string | null
+  /**
+   * What the model is, as the start of its GGUF says (`chat`, `embedding`, `rerank`, …): what the listing will call it once
+   * downloaded. Null when the backend couldn't read it, and absent from an older one.
+   */
+  kind?: string | null
+  /** The GGUF's pooling type (`none`, `mean`, `cls`, `last`, `rank`), or null; absent from an older backend. */
+  poolingType?: string | null
 }
 
 /**
