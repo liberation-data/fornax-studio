@@ -10,7 +10,7 @@ import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 import {
   TRANSCRIBE_RATE, audioStart, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isWavBytes,
-  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
+  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, offersWordTimes, runPhase, saysSure, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
 } from './transcription'
 import type { Run } from './transcription'
 
@@ -98,13 +98,13 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-/** Speech in, text out, through Whisper (whisper.cpp, each word timed) or Qwen3-ASR (llama.cpp's mtmd, faster, text alone), or on a server (text alone). */
+/** Speech in, text out, through Whisper (whisper.cpp, each word timed) or Qwen3-ASR (llama.cpp's mtmd, faster, text alone), or on a server. */
 export function TranscribeWindow() {
   const { chosen, status, refresh } = useStudio()
   const finished = useFinished()
   const serverMode = useServerMode('transcription')
   const model = chosen('transcription')
-  const timed = timesWords(model)
+  const timed = offersWordTimes(model, status?.models ?? [])
   const spoken = takesLanguage(model)
   const cannot = cannotTranscribe(status)
   const [clip, setClip] = useState<Clip | null>(null)
@@ -112,6 +112,7 @@ export function TranscribeWindow() {
   const [dragging, setDragging] = useState(false)
   const [language, setLanguage] = useState('')
   const [words, setWords] = useState(false)
+  const [askedWords, setAskedWords] = useState(false)
   const [run, setRun] = useState<Run | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -151,8 +152,9 @@ export function TranscribeWindow() {
     setRun(current)
     const controller = new AbortController()
     abort.current = controller
+    setAskedWords(timed && words)
     try {
-      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: words && !serverMode.on }), e => {
+      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: timed && words }), e => {
         current = stepRun(current, e)
         setRun(current)
         if (e.event === 'status' && current.state === 'loaded') refresh()
@@ -167,7 +169,7 @@ export function TranscribeWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, clip, busy, language, words, refresh, finished, serverMode.on])
+  }, [model, clip, busy, language, words, timed, refresh, finished, serverMode.on])
 
   const done = run?.done ?? null
   const failure = problem ?? run?.problem ?? null
@@ -179,7 +181,7 @@ export function TranscribeWindow() {
     { key: 'start', header: 'Start', numeric: true, width: '6rem', render: w => clock(w.start) },
     { key: 'end', header: 'End', numeric: true, width: '6rem', render: w => clock(w.end) },
     { key: 'text', header: 'Word' },
-    { key: 'probability', header: 'Sure', numeric: true, width: '5rem', render: w => `${Math.round(w.probability * 100)}%` },
+    { key: 'probability', header: 'Sure', numeric: true, width: '5rem', render: w => w.probability == null ? '' : `${Math.round(w.probability * 100)}%` },
   ], [])
 
   const form = (
@@ -216,11 +218,10 @@ export function TranscribeWindow() {
         <span className="desk-help">Sent as a 16 kHz mono WAV, the models’ own rate. A WAV the page can’t decode, or too long for that, is sent as it is if it fits.</span>
       </div>
       <TextField label="Language" placeholder="Detect" value={spoken ? language : ''} onChange={e => setLanguage(e.target.value)} disabled={busy || !spoken}
-        help={!spoken ? `${model?.name ?? 'This model'} ${timed ? 'hears English only' : 'detects the language itself'}.`
+        help={!spoken ? `${model?.name ?? 'This model'} ${timesWords(model) ? 'hears English only' : 'detects the language itself'}.`
           : languageGood ? 'The language spoken, as de or en; empty to detect it.' : 'A language code, as de, en or ja.'} />
-      <Checkbox checked={timed && words && !serverMode.on} onChange={setWords} disabled={busy || !timed || serverMode.on != null} label="Word times"
-        description={serverMode.on ? `Not from ${serverMode.on} yet: a server run gives the text alone.`
-          : timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
+      <Checkbox checked={timed && words} onChange={setWords} disabled={busy || !timed} label="Word times"
+        description={timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
       <div className="studio-actions">
         <Button intent="default" disabled={!model || !clip || busy || reading || !languageGood || serverMode.unsupported} onClick={() => void transcribe()}>
           {busy ? 'Transcribing…' : 'Transcribe'}
@@ -260,10 +261,12 @@ export function TranscribeWindow() {
               </div>
               {cutShortNote(done) && <p className="studio-license desk-text-small" role="note">{cutShortNote(done)}</p>}
               <p className="studio-transcript-text">{done.text || <span className="desk-text-muted">Nothing was heard.</span>}</p>
+              {noWordTimes(done, askedWords) && <p className="desk-text-small desk-text-muted" role="note">{noWordTimes(done, askedWords)}</p>}
               {done.words && done.words.length > 0 && (
                 <section className="studio-inspect-table">
                   <h3>Word times <span className="desk-text-muted">({done.words.length})</span></h3>
-                  <Table label="Word times" rows={done.words.map((w, i) => ({ ...w, at: String(i) }))} rowId={w => w.at} columns={wordColumns} />
+                  <Table label="Word times" rows={done.words.map((w, i) => ({ ...w, at: String(i) }))} rowId={w => w.at}
+                    columns={saysSure(done.words) ? wordColumns : wordColumns.filter(c => c.key !== 'probability')} />
                 </section>
               )}
             </div>
