@@ -10,7 +10,7 @@ import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 import {
   TRANSCRIBE_RATE, audioStart, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isWavBytes,
-  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
+  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, runPhase, saysSure, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
 } from './transcription'
 import type { Run } from './transcription'
 
@@ -266,7 +266,7 @@ export function TranscribeWindow() {
                 <section className="studio-inspect-table">
                   <h3>Word times <span className="desk-text-muted">({done.words.length})</span></h3>
                   <Table label="Word times" rows={done.words.map((w, i) => ({ ...w, at: String(i) }))} rowId={w => w.at}
-                    columns={done.words.some(w => w.probability != null) ? wordColumns : wordColumns.filter(c => c.key !== 'probability')} />
+                    columns={saysSure(done.words) ? wordColumns : wordColumns.filter(c => c.key !== 'probability')} />
                 </section>
               )}
             </div>

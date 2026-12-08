@@ -4,7 +4,7 @@ import { defaultModel } from './state'
 import { pickerDetail } from './parts'
 import { toClip } from './Transcribe'
 import {
-  noWordTimes,
+  noWordTimes, saysSure,
   MAX_REQUEST_BYTES, MAX_SAMPLES, MAX_WAV_BYTES, STOPPED, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isFast,
   isWavBytes, languageOk, mixDown, modelHint, refusalWords, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong,
   transcribeRequest, transcriptionTraits, wavTooBig,
@@ -297,5 +297,12 @@ describe('noWordTimes', () => {
     expect(noWordTimes({ ...done, words: [{ start: 0, end: 0.5, text: 'Hello', probability: null }] }, true)).toBeNull()
     expect(noWordTimes(done, false)).toBeNull()
     expect(noWordTimes({ ...done, text: ' ' }, true)).toBeNull()
+  })
+})
+
+describe('saysSure', () => {
+  it('keeps the Sure column for Whisper\'s words and leaves it out for a server\'s, which carry none (fornax-studio#150)', () => {
+    expect(saysSure([{ probability: 0.9 }, { probability: null }])).toBe(true)
+    expect(saysSure([{ probability: null }, { probability: null }])).toBe(false)
   })
 })

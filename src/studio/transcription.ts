@@ -4,7 +4,7 @@
  * makes of any audio the browser can decode.
  */
 
-import type { LoadStatus, Model, Status, TranscribeDone } from './api'
+import type { LoadStatus, Model, Status, TranscribeDone, TranscriptWord } from './api'
 import { bytes, seconds, serverFinishes } from './format'
 
 /**
@@ -76,6 +76,9 @@ export const noWordTimes = (done: Pick<TranscribeDone, 'text' | 'words' | 'ranOn
   asked && done.text.trim() !== '' && !done.words?.length
     ? `${done.ranOn && done.ranOn !== 'this computer' ? done.ranOn : 'The model'} gave no word times for this one: the text alone.`
     : null
+
+/** Whether any word says how sure the model was of it: Whisper's do; a server's don't, and then the Sure column is left out. */
+export const saysSure = (words: Pick<TranscriptWord, 'probability'>[]) => words.some(w => w.probability != null)
 
 export const startRun = (model: string): Run =>
   ({ state: 'starting', model, sizeBytes: null, loadSeconds: null, percent: null, done: null, problem: null })
