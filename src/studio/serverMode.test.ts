@@ -112,5 +112,15 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     expect(html).toMatch(/<input [^>]*type="checkbox"(?![^>]*disabled)[^>]*\/><span class="desk-check-text"><label [^>]*>Word times</)
     expect(html).not.toContain('in the JVM')
   })
+
+  it('in Transcribe, still says base.en hears English only where the listing doesn\'t time its words (fornax-studio#150)', () => {
+    const model = { ...image, id: 'transcription:whisper-base.en', name: 'base.en', kind: 'transcription' as const, engine: 'whisper.cpp' }
+    const timing = { ...model, id: 'transcription:other', capabilities: ['transcription', 'word_times'] }
+    studio.current = { ...studio.current, status: { models: [model, timing], stubs: [], server: SERVER }, chosen: () => model }
+    placement.current = { ...placed('server'), features: { transcription: 'server' } }
+    const html = renderToStaticMarkup(createElement(TranscribeWindow))
+    expect(html).toContain('base.en hears English only.')
+    expect(html).toContain('base.en gives the text only.')
+  })
 })
 

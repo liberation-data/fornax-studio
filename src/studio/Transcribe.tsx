@@ -218,7 +218,7 @@ export function TranscribeWindow() {
         <span className="desk-help">Sent as a 16 kHz mono WAV, the models’ own rate. A WAV the page can’t decode, or too long for that, is sent as it is if it fits.</span>
       </div>
       <TextField label="Language" placeholder="Detect" value={spoken ? language : ''} onChange={e => setLanguage(e.target.value)} disabled={busy || !spoken}
-        help={!spoken ? `${model?.name ?? 'This model'} ${timed ? 'hears English only' : 'detects the language itself'}.`
+        help={!spoken ? `${model?.name ?? 'This model'} ${timesWords(model) ? 'hears English only' : 'detects the language itself'}.`
           : languageGood ? 'The language spoken, as de or en; empty to detect it.' : 'A language code, as de, en or ja.'} />
       <Checkbox checked={timed && words} onChange={setWords} disabled={busy || !timed} label="Word times"
         description={timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
