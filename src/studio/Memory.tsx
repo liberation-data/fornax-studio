@@ -86,7 +86,7 @@ export function WidgetText({ engine }: { engine: string | null }) {
   const lines = problem ? [] : [gpuText(status?.gpu ?? []), engine].filter(line => line != null)
   return (
     <>
-      <span className="studio-pool"><span className="studio-pool-dot" data-state={held.state} aria-hidden="true" />{held.text}</span>
+      <span className="studio-pool" title={held.detail}><span className="studio-pool-dot" data-state={held.state} aria-hidden="true" />{held.text}</span>
       {lines.map(line => <span key={line} className="desk-text-caption desk-text-muted">{line}</span>)}
     </>
   )

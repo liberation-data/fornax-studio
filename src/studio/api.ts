@@ -34,6 +34,12 @@ export interface Model {
   /** With a server, whether it is pinned there: kept loaded until it is unpinned or unloaded. Absent for this computer's models. */
   pinned?: boolean
   /**
+   * With a server, what it holds of the server's memory while loading or loaded, KV cache included: more than its
+   * files (`sizeBytes`) for a language model. 0 when it holds nothing, and from a server that doesn't say. Absent for
+   * this computer's models.
+   */
+  residentBytes?: number
+  /**
    * With a server, its download, when it has one to say: under way (with its progress while Studio follows it, else
    * null), or failed, with the server's code and words. Neither is available. Absent for this computer's models.
    */

@@ -22,28 +22,39 @@ export const unloadable = (status: Status | null, pending: ReadonlySet<string>):
 export interface Pool {
   readonly state: 'down' | 'loaded' | 'idle'
   readonly text: string
+  /** More about the figure, for a tooltip: with a server, the size of the files beside what they hold in memory. */
+  readonly detail?: string
 }
 
 /**
  * What Fornax holds, in a few words: the models loaded and their memory, or that the backend is down. `onServer` says
- * they are a server's.
+ * they are a server's; `estimate`, that the figure is in part their files' size, for a server that doesn't say what
+ * they hold.
  */
-export function pool(problem: string | null, loaded: number, loadedBytes: number | undefined, onServer = false): Pool {
+export function pool(problem: string | null, loaded: number, loadedBytes: number | undefined, onServer = false, estimate = false): Pool {
   if (problem) return { state: 'down', text: 'Fornax backend not answering' }
   const where = onServer ? ' on the server' : ''
-  return loaded ? { state: 'loaded', text: `${loaded} loaded${where} · ${bytes(loadedBytes)}` } : { state: 'idle', text: `Nothing loaded${where}` }
+  const about = estimate && loadedBytes !== undefined ? 'about ' : ''
+  return loaded ? { state: 'loaded', text: `${loaded} loaded${where} · ${about}${bytes(loadedBytes)}` } : { state: 'idle', text: `Nothing loaded${where}` }
 }
 
+/** A sum of sizes, or undefined if one isn't known (-1). */
+const total = (sizes: readonly number[]): number | undefined => (sizes.some(n => n < 0) ? undefined : sizes.reduce((n, m) => n + m, 0))
+
 /**
- * What the status widget says Fornax holds: with a server, its loaded models and their size (unknown if the server
- * doesn't size one of them, as -1), or that its models couldn't be listed; else this computer's pool.
+ * What the status widget says Fornax holds: with a server, its loaded models and what they hold of its memory, KV cache
+ * included (their files' size for one the server doesn't say, as an estimate; unknown if it doesn't size one either),
+ * or that its models couldn't be listed; else this computer's pool.
  */
 export function heldPool(problem: string | null, status: Status | null): Pool {
   if (!problem && status?.problem) return { state: 'down', text: 'Couldn\'t list the server\'s models' }
   const held = heldModels(status)
-  return status?.server
-    ? pool(problem, held.length, held.some(m => m.sizeBytes < 0) ? undefined : held.reduce((n, m) => n + m.sizeBytes, 0), true)
-    : pool(problem, held.length, status?.loadedBytes)
+  if (!status?.server) return pool(problem, held.length, status?.loadedBytes)
+  const said = (m: Model) => (m.residentBytes ?? 0) > 0
+  const memory = total(held.map(m => (said(m) ? m.residentBytes ?? 0 : m.sizeBytes)))
+  const files = total(held.map(m => m.sizeBytes))
+  const shown = pool(problem, held.length, memory, true, !held.every(said))
+  return shown.state === 'loaded' && held.some(said) && files !== undefined ? { ...shown, detail: `Files on disk: ${bytes(files)}` } : shown
 }
 
 /** The GPU memory the whole machine is using, in a few words; null where the driver doesn't tell. A card may have both kinds. */

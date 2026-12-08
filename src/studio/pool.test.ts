@@ -39,11 +39,20 @@ describe('with a server', () => {
   it('the widget doesn\'t size what the server doesn\'t, nor say nothing is loaded when it couldn\'t list the models', () => {
     const sized = (id: string, sizeBytes: number) => ({ ...model(id, true), sizeBytes })
     const status = (problem: string | null, ...models: Model[]) => ({ server: 'https://fornax.example:8443', problem, loadedBytes: 0, models }) as unknown as Status
-    expect(heldPool(null, status(null, sized('a', 2048), sized('b', 1024))).text).toBe('2 loaded on the server · 3.00 KB')
+    expect(heldPool(null, status(null, sized('a', 2048), sized('b', 1024))).text).toBe('2 loaded on the server · about 3.00 KB')
     expect(heldPool(null, status(null, sized('a', 2048), sized('b', -1))).text).toBe('2 loaded on the server · —')
     expect(heldPool(null, status('can\'t reach the server'))).toEqual({ state: 'down', text: 'Couldn\'t list the server\'s models' })
     expect(heldPool(null, { ...status('the server set in Settings is not a URL'), server: null })).toEqual({ state: 'down', text: 'Couldn\'t list the server\'s models' })
     expect(heldPool('HTTP 502', status('can\'t reach the server'))).toEqual({ state: 'down', text: 'Fornax backend not answering' })
+  })
+  it('the widget gives what the server says loaded models hold of its memory, with their files\' size as the detail', () => {
+    const held = (id: string, sizeBytes: number, residentBytes?: number) => ({ ...model(id, true), sizeBytes, residentBytes })
+    const status = (...models: Model[]) => ({ server: 'https://fornax.example:8443', problem: null, loadedBytes: 0, models }) as unknown as Status
+    expect(heldPool(null, status(held('a', 1024, 3072)))).toEqual({ state: 'loaded', text: '1 loaded on the server · 3.00 KB', detail: 'Files on disk: 1.00 KB' })
+    expect(heldPool(null, status(held('a', 1024, 3072), held('b', 1024, 0))).text).toBe('2 loaded on the server · about 4.00 KB')
+    expect(heldPool(null, status(held('a', 1024, 0))), 'a server that doesn\'t say: the files, as an estimate').toEqual({ state: 'loaded', text: '1 loaded on the server · about 1.00 KB' })
+    expect(heldPool(null, status(held('a', -1, 3072))), 'what it holds, though its files aren\'t sized').toEqual({ state: 'loaded', text: '1 loaded on the server · 3.00 KB' })
+    expect(heldPool(null, status(held('a', -1, 3072), held('b', -1, 0))).text).toBe('2 loaded on the server · —')
   })
 })
 
