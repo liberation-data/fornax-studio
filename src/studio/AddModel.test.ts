@@ -59,6 +59,31 @@ describe('Download, before a model is added', () => {
   })
 })
 
+describe('the sheet\'s intro, before a name is looked up', () => {
+  const intro = (html: string) => html.split('class="studio-add-intro')[1]?.split('</ul>')[0] ?? null
+
+  it('says the model\'s own licence applies, what a gated repo needs, and which files come', () => {
+    const here = intro(body({ step: 'idle' }))
+    for (const said of ['Its own licence applies, not Studio&#x27;s', 'nothing downloads until you accept it', 'terms accepted on its Hugging Face page',
+      'href="https://huggingface.co/settings/tokens"', 'HF_TOKEN or your hf login here', '<code>:Q4_K_M</code>', 'the Hugging Face cache here']) {
+      expect(here).toContain(said)
+    }
+  })
+
+  it('with a server, says the lookup here and the server\'s download each need a token that reads it, and where the files go', () => {
+    const there = intro(body({ step: 'idle' }, false, serverDownloads(SERVER)))
+    // as the gated refusal says (refusalWords): Look up reads the repo from here, then the server downloads it
+    expect(there).toContain(`Studio looks it up with HF_TOKEN or your hf login here, and ${SERVER} downloads with its own token, which Studio can’t give it.`)
+    expect(there).toContain(`They go to ${SERVER}.`)
+  })
+
+  it('gives way once a name is looked up: to the question, what the Hub said, or its refusal', () => {
+    expect(intro(body({ step: 'asking', ref: 'acme/x' }))).toBeNull()
+    expect(intro(body(read()))).toBeNull()
+    expect(intro(body({ step: 'refused', ref: 'acme/x', failure: { id: 'acme/x', reason: 'IO', message: 'down' } }))).toBeNull()
+  })
+})
+
 describe('what the sheet shows', () => {
   it('the files, their size, the licence as stated, a link to the card, and the tick unticked', () => {
     const html = body(read())

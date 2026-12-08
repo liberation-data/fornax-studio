@@ -69,7 +69,7 @@ export function refusalWords(failure: PullFailure, downloads: ModelDownloads): {
 }
 
 /**
- * "Add a model…": a Hugging Face reference or model page, read strictly (modelReference), then what the Hub says of it
+ * "Add any model…": a Hugging Face reference or model page, read strictly (modelReference), then what the Hub says of it
  * (its files and their size, its licence as its card states it, a link to the card), and a checkbox, never ticked for
  * the person, that they accept the licence, without which Download stays off. `onAdd` is given what was read, once
  * Download is pressed; the download itself is the window's, through `downloads`, so it goes where models run.
@@ -118,8 +118,8 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd }: {
     <Sheet
       open
       onDismiss={onCancel}
-      title="Add a model"
-      description="A GGUF model from Hugging Face, by its reference or its page there."
+      title="Add any model"
+      description="Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax's catalogue has it."
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={!ready} onClick={() => at.step === 'read' && onAdd(at.lookup)}>Download</Button>
@@ -162,6 +162,8 @@ export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAc
   const refused = at.step === 'refused' ? refusalWords(at.failure, downloads) : null
   return (
     <div className="studio-get-sheet studio-add">
+      {/* until the Hub answers: then what it said, and the licence to tick, take its place */}
+      {at.step === 'idle' && <AddIntro downloads={downloads} />}
       <form
         className="studio-add-ask"
         onSubmit={e => {
@@ -198,6 +200,31 @@ export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAc
       )}
       {at.step === 'read' && <Read at={at} accepted={accepted} onAccepted={onAccepted} downloads={downloads} />}
     </div>
+  )
+}
+
+/**
+ * Before a name is given, what adding one means: the model's own licence, which the person accepts here; what a gated
+ * repo needs, and whose token reads it (this computer's; with a server, its own as well, which Studio can't give); and
+ * which files come.
+ */
+export function AddIntro({ downloads }: { downloads: ModelDownloads }) {
+  return (
+    <ul className="studio-add-intro desk-text-small">
+      <li>Its own licence applies, not Studio&apos;s: Look up shows it, and nothing downloads until you accept it.</li>
+      <li>
+        A gated repo also needs its terms accepted on its Hugging Face page, and a{' '}
+        <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">token</a> that can read it:{' '}
+        {downloads.server == null
+          ? 'Studio sends the one it keeps (it asks for one if Hugging Face refuses), else HF_TOKEN or your hf login here.'
+          : `Studio looks it up with HF_TOKEN or your hf login here, and ${downloads.server} downloads with its own token, which Studio can’t give it.`}
+      </li>
+      <li>
+        It fetches the GGUF file the name picks: the quantisation after the colon (<code>:Q4_K_M</code>), or with none the
+        repo&apos;s only model, with every part of one split in parts.{' '}
+        {downloads.server == null ? 'They go into the Hugging Face cache here.' : `They go to ${downloads.server}.`}
+      </li>
+    </ul>
   )
 }
 

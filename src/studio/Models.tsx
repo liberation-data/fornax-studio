@@ -11,6 +11,7 @@ import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
 import { seconds } from './format'
 import { GetModels } from './GetModels'
+import type { AddAsk } from './GetModels'
 import { isHosted } from './hosted'
 import { loadReason, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
@@ -21,6 +22,7 @@ import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentI
 import type { Segment } from './modelKinds'
 import { cachedSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import type { Searchable } from './modelSearch'
+import { parseModel } from './modelReference'
 import { licenseName } from './parts'
 import { useStudio } from './state'
 
@@ -55,7 +57,7 @@ export function Models({ hosted = isHosted() }: ModelsProps) {
 
 /**
  * The Models window with its search and segment as given: `onQuery` is told what is typed, and '' to clear it; `onSegment`
- * the segment chosen, All as a search starts, and All as "Add a model…" adds one the segment would hide.
+ * the segment chosen, All as a search starts, and All as "Add any model…" adds one the segment would hide.
  */
 export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = () => {}, hosted = false, getModels, actions: givenActions }: {
   query: string
@@ -91,6 +93,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // Memoized: a server's downloads are a new object each time, and Get models reads the catalogue again when they change.
   const placed = useMemo(() => getModelsWhile(placement, hosted), [placement, hosted])
   const mode = getModels === undefined ? placed : getModels
+  // Get models is on: what "Add any model…" adds is downloaded where models run.
+  const canAdd = mode != null && 'on' in mode
   const placedActions = useMemo(() => modelActions(placement, hosted, server), [placement, hosted, server])
   const actions = givenActions ?? placedActions
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
@@ -120,6 +124,11 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
   const input = useRef<HTMLInputElement>(null)
+  // "Add any model…", beside the search and where it matches nothing: each press opens Get models' sheet, with the
+  // search when it is a reference (so it is looked up at once), else empty.
+  const addButton = useRef<HTMLButtonElement>(null)
+  const [addAsk, setAddAsk] = useState<AddAsk | null>(null)
+  const askToAdd = (text: string) => setAddAsk(a => ({ text, n: (a?.n ?? 0) + 1 }))
   const clear = () => {
     onQuery('')
     input.current?.focus()
@@ -228,14 +237,16 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
               onChange={e => type(e.target.value)}
               onKeyDown={e => clearOnEscape(e, query, clear)}
             />
+            {canAdd && <Button ref={addButton} size="small" onClick={() => askToAdd('')}>Add any model…</Button>}
           </div>
         </div>
         <p className="studio-sr" role="status">{announced}</p>
-        {nothing && <NoMatches query={query} onClear={clear} />}
+        {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
         {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
         {mode && ('on' in mode
           ? <GetModels onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, UNKNOWN_KIND)) onSegment(ALL) }} />
+            failedOnServer={failedOnServer} onAdded={() => { if (!inSegment(segment, UNKNOWN_KIND)) onSegment(ALL) }}
+            addAsk={addAsk} addButton={addButton} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
         <Section title={server ? `On ${server}` : 'In the cache'}>
           <Table
@@ -332,11 +343,15 @@ function useSettled(words: string): string {
   return settled
 }
 
-/** Said when the search leaves no model in either list, with a way out. */
-export function NoMatches({ query, onClear }: { query: string; onClear: () => void }) {
+/** Said when the search leaves no model in either list, with a way out, and, where models can be got, a way to add one. */
+export function NoMatches({ query, onClear, onAdd }: { query: string; onClear: () => void; onAdd?: () => void }) {
   return (
-    <p className="studio-models-none">
-      {noneMatch(query)} <Button size="small" intent="quiet" onClick={onClear}>Clear the search</Button>
-    </p>
+    <div className="studio-models-none">
+      <p>{noneMatch(query)} <Button size="small" intent="quiet" onClick={onClear}>Clear the search</Button></p>
+      {onAdd && <p>Not in the catalogue? Add it by its Hugging Face name. <Button size="small" onClick={onAdd}>Add any model…</Button></p>}
+    </div>
   )
 }
+
+/** The search, trimmed, when it reads as a Hugging Face reference or model page, so the sheet looks it up; else ''. */
+export const referenceIn = (query: string): string => ('ref' in parseModel(query.trim()) ? query.trim() : '')

@@ -51,14 +51,17 @@ html, body { height: 100%; margin: 0; }
 .studio-models-filter { display: flex; align-items: center; gap: var(--desk-space-3); }
 /* The kinds never wrap: past the room they have, they scroll sideways. The padding keeps a segment's focus ring in view. */
 .studio-models-kinds { min-width: 0; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
-.studio-models-search { flex: 0 0 18rem; margin-inline-start: auto; }
+.studio-models-search { flex: 0 0 auto; margin-inline-start: auto; display: flex; align-items: center; gap: var(--desk-space-2); }
+.studio-models-search > :first-child { width: 18rem; }
 /* A narrow window (a hosted workspace's can be): the search takes a row of its own, below the kinds. */
 @container studio-models (max-width: 60rem) {
   .studio-models-filter { flex-direction: column; align-items: stretch; }
   .studio-models-kinds { align-self: flex-start; max-width: calc(100% + 8px); }
   .studio-models-search { flex: none; margin-inline-start: 0; }
+  .studio-models-search > :first-child { flex: 1; width: auto; }
 }
-.studio-models-none { display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin: 0; }
+.studio-models-none { display: flex; flex-direction: column; gap: var(--desk-space-1); }
+.studio-models-none > p { display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin: 0; }
 .studio-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--desk-space-3) var(--desk-space-5); }
 .studio-meter { display: flex; flex-direction: column; gap: var(--desk-space-1); font-size: var(--desk-text-small); }
 .studio-meter-head { display: flex; justify-content: space-between; gap: var(--desk-space-2); }
@@ -211,7 +214,8 @@ html, body { height: 100%; margin: 0; }
 .studio-logs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); padding: var(--desk-space-2) var(--desk-space-4); border-top: 1px solid var(--desk-rule); font-size: var(--desk-text-small); color: var(--desk-muted); }
 .studio-logs-foot > :first-child { margin-inline-end: auto; }
 
-/* Add a model: the field and Look up on a line, what the Hub said as a list of facts. */
+/* Add any model: the field and Look up on a line, what the Hub said as a list of facts. */
+.studio-add-intro { margin: 0 0 0.75rem; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
 .studio-add-ask { display: flex; gap: 0.5rem; align-items: flex-start; }
 .studio-add-ask > :first-child { flex: 1; }
 .studio-add-ask > button { margin-top: 1.4rem; }

@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADDED_KEY } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { Model, Status } from './api'
-import { addedSearchable, offeredSearchable } from './GetModels'
-import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, sized, stillSizing } from './Models'
+import { GetModels, addedSearchable, offeredSearchable } from './GetModels'
+import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, referenceIn, sized, stillSizing } from './Models'
 import { HOST_SERVER_OFF, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
@@ -27,6 +27,15 @@ const { kinds, getModels } = vi.hoisted(() => ({
   kinds: { current: null as { options: { value: string; label: string }[]; value: string; label: string; onChange: (v: string) => void } | null },
   getModels: { current: null as { query?: string; segment?: string; onAdded?: () => void } | null },
 }))
+/** The props "Add any model…"'s sheet was last drawn with (a Sheet draws nothing outside a browser). */
+const { addSheet } = vi.hoisted(() => ({ addSheet: { current: null as { initial?: string } | null } }))
+vi.mock('./AddModel', async original => {
+  const real = await original<typeof import('./AddModel')>()
+  return { ...real, AddModel: (props: Parameters<typeof real.AddModel>[0]) => {
+    addSheet.current = props
+    return createElement(real.AddModel, props)
+  } }
+})
 vi.mock('./GetModels', async original => {
   const real = await original<typeof import('./GetModels')>()
   return { ...real, GetModels: (props: Parameters<typeof real.GetModels>[0]) => {
@@ -182,7 +191,7 @@ describe('the Models window\'s kinds', () => {
     expect(onSegment).toHaveBeenLastCalledWith('image')
   })
 
-  it('goes to All when "Add a model…" adds one the segment would hide, and stays under All or Chat', () => {
+  it('goes to All when "Add any model…" adds one the segment would hide, and stays under All or Chat', () => {
     const onSegment = vi.fn()
     drawIn('', 'image', { onSegment })
     getModels.current?.onAdded?.()
@@ -281,6 +290,53 @@ describe('NoMatches', () => {
     expect(clear?.props.children).toBe('Clear the search')
     clear?.props.onClick()
     expect(onClear).toHaveBeenCalledOnce()
+    expect(renderToStaticMarkup(notice)).not.toContain('Add any model…')
+  })
+
+  it('offers to add the model by its Hugging Face name, given a way to', () => {
+    const onAdd = vi.fn()
+    const notice = NoMatches({ query: 'acme/tiny-GGUF', onClear: () => {}, onAdd })
+    expect(renderToStaticMarkup(notice)).toContain('Not in the catalogue? Add it by its Hugging Face name.')
+    const buttons = (node: ReactNode): ReactElement<{ onClick: () => void; children: ReactNode }>[] => {
+      if (!isValidElement<{ children?: ReactNode }>(node)) return []
+      if (node.type === Button) return [node as ReactElement<{ onClick: () => void; children: ReactNode }>]
+      return [node.props.children].flat().flatMap(buttons)
+    }
+    const add = buttons(notice).find(b => b.props.children === 'Add any model…')
+    add?.props.onClick()
+    expect(onAdd).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Add any model…', () => {
+  const lists = (getModels: Parameters<typeof ModelLists>[0]['getModels'], query = '') =>
+    renderToStaticMarkup(createElement(ModelLists, { query, onQuery: () => {}, getModels }))
+  /** The search row's markup: the field and what sits beside it. */
+  const searchRow = (html: string) => html.split('class="studio-models-search"')[1]?.split('</div></div>')[0] ?? ''
+
+  it('sits beside the search where models can be got, here or on a server, and not where they can\'t', () => {
+    expect(searchRow(lists({ on: localDownloads }))).toContain('Add any model…')
+    expect(searchRow(lists({ on: serverDownloads('https://fornax.example:8443') }))).toContain('Add any model…')
+    expect(lists({ off: 'Get models is off.' })).not.toContain('Add any model…')
+    expect(lists(null)).not.toContain('Add any model…')
+  })
+
+  it('opens the sheet with the search when the search is a reference or model page, so it is looked up at once', () => {
+    expect(referenceIn('  acme/tiny-GGUF:Q4_K_M ')).toBe('acme/tiny-GGUF:Q4_K_M')
+    expect(referenceIn('https://huggingface.co/acme/tiny-GGUF')).toBe('https://huggingface.co/acme/tiny-GGUF')
+    expect(referenceIn('tiny model'), 'words, not a reference: the sheet opens empty').toBe('')
+    expect(referenceIn('')).toBe('')
+  })
+
+  it('doesn\'t reopen a sheet from an ask made before Get models was drawn again (turned off, then on)', () => {
+    /** What the sheet was drawn to look up by this first draw, or null if it wasn't drawn. */
+    const asked = (addAsk: { text: string; n: number } | null): string | null => {
+      addSheet.current = null
+      renderToStaticMarkup(createElement(GetModels, { onGot: () => {}, downloads: localDownloads, addAsk }))
+      return (addSheet.current as { initial?: string } | null)?.initial ?? null
+    }
+    expect(asked(null)).toBeNull()
+    expect(asked({ text: 'acme/tiny-GGUF:Q4_K_M', n: 1 }), 'an earlier ask, already answered or closed').toBeNull()
   })
 })
 
