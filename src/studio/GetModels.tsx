@@ -8,6 +8,7 @@ import { AddModel, pinned } from './AddModel'
 import { AddedByYou } from './AddedByYou'
 import { addModel, addedKind, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
+import { serverOnly } from './api'
 import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
 import { catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, addedFailuresOf, setFailure, setStateShown, withoutRefusals } from './downloads'
 import { bytes, partsWords } from './format'
@@ -23,6 +24,16 @@ import { licenseName } from './parts'
 
 const KIND: Record<CatalogueSet['kind'], string> = {
   chat: 'Chat', vision: 'Vision', speech: 'Speech', transcription: 'Transcription', image: 'Image', song: 'Song', video: 'Video',
+}
+
+/**
+ * A set's kind in its row. One Studio has no window for (speech, offered only with a server) is for the server's other
+ * apps (fornax-studio#147), as the server's listed models of that kind say (#141).
+ */
+export function SetKind({ kind }: { kind: CatalogueSet['kind'] }) {
+  return serverOnly(kind)
+    ? <div className="studio-model-name"><span>{KIND[kind]}</span><span className="desk-text-caption desk-text-muted">For its other apps</span></div>
+    : <>{KIND[kind]}</>
 }
 
 /** What the sheet before a download knows: the plan once the Hub has answered, or why it couldn't. */
@@ -215,7 +226,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
         )
       },
     },
-    { key: 'kind', header: 'Kind', width: '6rem', render: s => KIND[s.kind] },
+    { key: 'kind', header: 'Kind', width: '6rem', render: s => <SetKind kind={s.kind} /> },
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6.5rem', align: 'end',
       render: s => s.downloading || progress[s.id]
@@ -225,7 +236,7 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     },
   ], [progress, failures, pulling, ask, refresh, downloads])
 
-  const all = useMemo(() => offered(sets ?? [], got), [sets, got])
+  const all = useMemo(() => offered(sets ?? [], got, downloads.server != null), [sets, got, downloads.server])
   const ofKind = useMemo(() => all.filter(s => inSegment(segment, s)), [all, segment])
   const rows = useMemo(() => matching(ofKind, query, catalogueSearchable), [ofKind, query])
 
