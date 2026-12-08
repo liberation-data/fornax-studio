@@ -123,7 +123,9 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   percent, once any audio being encoded is done. A transcript from Qwen3-ASR that may be cut short is marked.
 - **Memory**: the models loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's own memory
   use. Unload one, or all that aren't in use. A Desk widget in the desk's top right corner says the same in brief, with
-  the GPU engine, and opens this window. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
+  the GPU engine, and opens this window; with a Fornax4j server, and hosted, it says what is loaded on the server, by
+  Studio or any other client, and the memory it holds there, KV cache included (its files' size is in the tooltip; from
+  a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
@@ -190,7 +192,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Where the host's theme has a wallpaper, Studio draws no brick wall of its own and the desk shows the host's. The launch line:
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
 
 | Field | |
 |---|---|

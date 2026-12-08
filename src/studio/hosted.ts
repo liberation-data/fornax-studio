@@ -1,5 +1,6 @@
 import { applyTheme, findDeskHost } from '@liberation-data/desk'
 import type { DeskTheme } from '@liberation-data/desk'
+import { useSyncExternalStore } from 'react'
 
 /*
  * Studio as a workspace in a Desk host: the host draws one menu bar and dock for every app, wears one
@@ -28,6 +29,28 @@ const OWN_TOKENS = new Set(['--desk-accent', '--desk-on-accent'])
 
 /** The root's attribute that says the host gave a wallpaper: Studio's own wall is then not drawn over it (theme.css). */
 export const HOST_WALLPAPER = 'data-host-wallpaper'
+
+/**
+ * The root's attribute Desk (0.62.0 on) sets while the host draws the wallpaper itself, under every app: Studio's wall
+ * isn't drawn over that either (theme.css), though the theme it wears may have no wallpaper of its own.
+ */
+export const HOST_DRAWS_WALLPAPER = 'data-host-draws-wallpaper'
+
+/** Whether a host's wallpaper shows under Studio: its theme's (HOST_WALLPAPER), or one the host draws itself. */
+export const onHostWallpaper = (root: Element): boolean => root.hasAttribute(HOST_WALLPAPER) || root.hasAttribute(HOST_DRAWS_WALLPAPER)
+
+const watchRoot = (changed: () => void) => {
+  const watcher = new MutationObserver(changed)
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: [HOST_WALLPAPER, HOST_DRAWS_WALLPAPER] })
+  return () => watcher.disconnect()
+}
+
+/**
+ * onHostWallpaper for the page's root, as it changes: the theme and the host's drawing come and go while Studio runs.
+ * False where there is no page (a static render).
+ */
+export const useOnHostWallpaper = (): boolean =>
+  useSyncExternalStore(watchRoot, () => onHostWallpaper(document.documentElement), () => false)
 
 /**
  * The host's theme, worn with Studio's own accent: light or dark, the look and every other token are the host's. Where
