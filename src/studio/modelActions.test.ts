@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { loadReason, modelActions } from './modelActions'
+import { HOST_SERVER_OFF, loadReason, modelActions } from './modelActions'
 
 const SERVER = 'https://fornax.example:8443'
 const placement = (p: Partial<Placement> = {}): Placement => ({
@@ -17,8 +17,16 @@ describe('modelActions', () => {
     expect(modelActions(local(), false, null)).toEqual({ load: true, pin: false, note: null })
   })
 
-  it('offers nothing hosted with no server: nothing runs on the host\'s computer', () => {
-    expect(modelActions(local(), true, null)).toEqual({ load: false, pin: false, note: null })
+  it('offers nothing hosted with no server, and says the host\'s server is off: nothing runs on the host\'s computer', () => {
+    // What desk-server.cjs's backend answers for a launch line with `fornax: null`: here, with FORNAX_LOCAL=off.
+    const hostedHere = placement({ placement: 'local', server: null, provided: false, local: 'off', features: { load: 'local' } })
+    expect(modelActions(hostedHere, true, null)).toEqual({ load: false, pin: false, note: HOST_SERVER_OFF })
+    expect(HOST_SERVER_OFF).toBe('The host’s Fornax4j server is off, so models can’t be loaded here. Turn it on in the host to load one.')
+  })
+
+  it('says nothing of the host\'s server standalone, nor hosted with one', () => {
+    expect(modelActions(local(), false, null).note).toBeNull()
+    expect(modelActions(placement(), true, SERVER).note).toBeNull()
   })
 
   it('offers nothing on a server older than its model routes, saying so, nor one that can\'t load from here', () => {
@@ -31,7 +39,8 @@ describe('modelActions', () => {
   it('is as it was with no placement (not read yet, or an older backend): here, Load and Unload; hosted or a server\'s list, none', () => {
     for (const p of [undefined, null]) {
       expect(modelActions(p, false, null)).toEqual({ load: true, pin: false, note: null })
-      expect(modelActions(p, true, null).load).toBe(false)
+      // hosted, nothing says the host's server is off until the placement does
+      expect(modelActions(p, true, null)).toEqual({ load: false, pin: false, note: null })
       expect(modelActions(p, false, SERVER).load).toBe(false)
     }
   })

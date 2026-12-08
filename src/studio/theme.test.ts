@@ -196,6 +196,22 @@ describe.each(['light', 'dark'].flatMap(mode => PALETTES.map(palette => [mode as
 })
 
 describe('theme.css', () => {
+  it('paints neither the studio nor the stage over a host\'s wallpaper, so Desk\'s own stage shows it', () => {
+    const painting = [...sheet('theme.css').matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter(([, selector = '', body = '']) => /(\.studio|\.desk-stage)\s*$/.test(selector.trim()) && /(^|;)\s*background\s*:/.test(body))
+      .map(([, selector = '']) => selector.trim())
+    expect(painting.length).toBeGreaterThan(1)
+    for (const selector of painting) expect(selector).toMatch(/^:root:not\(\[data-host-wallpaper\]\) /)
+  })
+
+  it('writes on the wall in its own colours only where the wall is drawn, so a host\'s wallpaper has the desk\'s', () => {
+    const onWall = [...sheet('theme.css').matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter(([, , body = '']) => /var\(--studio-on-wall/.test(body))
+      .map(([, selector = '']) => selector.trim())
+    expect(onWall.length).toBeGreaterThan(1)
+    for (const selector of onWall) expect(selector).toMatch(/^:root:not\(\[data-host-wallpaper\]\) /)
+  })
+
   it('says the same of the system\'s dark as of a chosen dark', () => {
     const css = sheet('theme.css')
     const of = (re: RegExp) => (re.exec(css)?.[1] ?? '').split(';').map(l => l.trim()).filter(Boolean)
