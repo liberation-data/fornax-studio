@@ -45,8 +45,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here.
   With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. Studio runs chat and
-  vision models there. Its image, song and transcription models are listed to load, unload and pin there; the Image, Song,
-  Video and Transcribe windows say "Not supported in server mode yet" and run nothing, here or there. Embedding, speech, stems and rerank models,
+  vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
+  Song and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
+  goes, and a run's figures say which server it ran on. A server run gives no word times yet, so Transcribe doesn't offer
+  them there, and stopping only stops waiting: the server finishes the work. The Video window, and any window whose
+  feature the backend doesn't run on the server, says "Not supported in server mode yet" and runs nothing, here or there. Embedding, speech, stems and rerank models,
   which no window here runs, are there "for its other apps": Studio loads them for the server's other clients (a
   Desk host's apps). Each is listed with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
   and Inspect pick from those, so a model downloaded to the server is picked and chatted with there without being on
@@ -211,7 +214,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Hosted, Studio has every window but Video, which no server makes, and Memory, whose meters are this machine's: Image, Song and Transcribe make their work on the host's server. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
 
 | Field | |
 |---|---|

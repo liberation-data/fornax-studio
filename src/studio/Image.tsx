@@ -3,8 +3,8 @@
 import { Button, Pane, Slider, Split, TextField, useWindowProgress } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
-import { bytes, seconds } from './format'
-import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
+import { bytes, seconds, serverFinishes } from './format'
+import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 
@@ -19,7 +19,12 @@ export function imageRequest(model: string, form: { prompt: string; width: numbe
   return { model, prompt: form.prompt.trim(), width: form.width, height: form.height, steps: form.steps, cfg: form.cfg, seed: Number.isFinite(seed) ? seed : -1 }
 }
 
-/** A prompt in, an image out, through stable-diffusion.cpp: with the steps as they go and the time each took. */
+/** Said when the page stops waiting: here the backend cancels at its next step; a server finishes the image anyway. */
+export const stoppedImage = (on: string | null): string => on
+  ? serverFinishes(on, 'image')
+  : 'Stopped. The backend cancels the image at its next step.'
+
+/** A prompt in, an image out, through stable-diffusion.cpp (with the steps as they go and the time each took), or on a server. */
 export function ImageWindow() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
@@ -82,14 +87,14 @@ export function ImageWindow() {
         }
       }, controller.signal)
     } catch (e) {
-      setProblem(controller.signal.aborted ? 'Stopped. The backend cancels the image at its next step.' : e instanceof Error ? e.message : String(e))
+      setProblem(controller.signal.aborted ? stoppedImage(serverMode.on) : e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
       setLoading(null)
       abort.current = null
       refresh()
     }
-  }, [model, busy, prompt, width, height, steps, cfg, seed, refresh, finished])
+  }, [model, busy, prompt, width, height, steps, cfg, seed, refresh, finished, serverMode.on])
 
   const current = made[shown]
   const form = (
@@ -108,7 +113,7 @@ export function ImageWindow() {
         <Button intent="default" disabled={!model || busy || !prompt.trim() || serverMode.unsupported} onClick={() => void generate()}>
           {busy ? 'Generating…' : 'Generate'}
         </Button>
-        {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
+        {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>{serverMode.on ? 'Stop waiting' : 'Stop'}</Button>}
       </div>
     </Pane>
   )
@@ -122,7 +127,8 @@ export function ImageWindow() {
           {problem && <p className="studio-failure">{problem}</p>}
           {busy ? (
             <div className="studio-working">
-              <p>{loading ? `Loading ${model?.name} (${bytes(loading.sizeBytes)})…` : progress ? `Step ${progress.step} of ${progress.steps}` : 'Starting…'}</p>
+              <p>{loading ? `Loading ${model?.name} (${bytes(loading.sizeBytes)})…` : progress ? `Step ${progress.step} of ${progress.steps}` : serverMode.on ? `Making it on ${serverMode.on}…` : 'Starting…'}</p>
+              {serverMode.on && !progress && <p className="desk-text-small desk-text-muted">The server says nothing until the image is made.</p>}
               {progress && (
                 <>
                   <div className="studio-meter-track"><div className="studio-meter-fill" style={{ width: `${(progress.step / progress.steps) * 100}%` }} /></div>
@@ -137,11 +143,12 @@ export function ImageWindow() {
               <figcaption>
                 <Figures items={[
                   ['Generated', seconds(current.seconds)],
-                  ['Per step', seconds(current.secondsPerStep)],
+                  ...(current.secondsPerStep != null ? [['Per step', seconds(current.secondsPerStep)] as const] : []),
                   ...(current.loadSeconds != null ? [['Load', seconds(current.loadSeconds)] as const] : []),
                   ['Size', `${current.width}×${current.height}`],
-                  ['Steps', String(current.steps)],
+                  ...(current.steps != null ? [['Steps', String(current.steps)] as const] : []),
                   ['Seed', String(current.seed)],
+                  ...ranOnFigure(current.ranOn),
                 ]} />
                 <p className="desk-text-small desk-text-muted">{current.prompt}</p>
                 {window.studioNative && <Button size="small" intent="quiet" onClick={() => window.studioNative?.showFile(current.file)}>Show in Folder</Button>}
@@ -150,7 +157,9 @@ export function ImageWindow() {
           ) : (
             <div className="studio-hint">
               <h2>Image</h2>
-              <p>stable-diffusion.cpp, in the JVM. The weights load once and stay loaded for the next image.</p>
+              <p>{serverMode.on
+                ? `On ${serverMode.on}: its image models make the image there, and it comes back here.`
+                : 'stable-diffusion.cpp, in the JVM. The weights load once and stay loaded for the next image.'}</p>
             </div>
           )}
           {made.length > 1 && (

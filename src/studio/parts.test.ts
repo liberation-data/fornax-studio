@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, PickedKind, Status } from './api'
-import { ModelPicker, ServerModeNotice, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder, serverModeWords } from './parts'
+import { ModelPicker, ServerModeNotice, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder, ranOnFigure, serverModeWords } from './parts'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -110,7 +110,7 @@ describe('ModelPicker', () => {
 describe('the server-mode notice', () => {
   const server = 'http://127.0.0.1:54154'
   const notice = (unsupported: boolean, srv: string | null = server) =>
-    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, server: srv } }))
+    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, server: srv, on: null } }))
 
   it('says Studio does not make the work on the server yet, and that its models can still be loaded there for other apps', () => {
     expect(serverModeWords('image', server)).toBe(`Studio doesn’t make images on ${server} yet. In Models, you can still load and pin its models there for the server’s other apps.`)
@@ -126,3 +126,12 @@ describe('the server-mode notice', () => {
     expect(notice(false)).toBe('')
   })
 })
+
+describe('ranOnFigure (fornax-studio#143)', () => {
+  it('names the server a run went to, and nothing for this computer or an older backend', () => {
+    expect(ranOnFigure('http://127.0.0.1:54154')).toEqual([['On', 'http://127.0.0.1:54154']])
+    expect(ranOnFigure('this computer')).toEqual([])
+    expect(ranOnFigure(undefined)).toEqual([])
+  })
+})
+

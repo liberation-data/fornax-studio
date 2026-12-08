@@ -150,6 +150,13 @@ describe('a run', () => {
     expect(failureWords(events(['error', { message: 'out of memory' }]), new Error('aborted'), true)).toBeNull()
   })
 
+  it('says a server finishes the transcript anyway when the page stops waiting (fornax-studio#143)', () => {
+    const going = events(['status', { state: 'generating', ranOn: 'http://127.0.0.1:54154' }])
+    expect(failureWords(going, new Error('aborted'), true, 'http://127.0.0.1:54154'))
+      .toBe("Stopped waiting. http://127.0.0.1:54154 finishes the transcript anyway, and it isn't shown here.")
+    expect(failureWords(going, new Error('aborted'), true, null)).toBe(STOPPED)
+  })
+
   it('says a backend too old to transcribe is', () => {
     expect(cannotTranscribe(null)).toBeNull()
     expect(cannotTranscribe({ models: all.map(m => ({ ...m, available: false })) })).toBeNull()

@@ -7,8 +7,8 @@ import { useSyncExternalStore } from 'react'
  * theme, and starts Studio's server with the host's Fornax4j server to use, not one of its own (FORNAX_LOCAL=off). So hosted,
  * Studio is where the person gets models for that server and loads them: Models lists the server's models, loads, unloads
  * and pins them there when the server takes those requests (modelActions), and gets them to its disk when it downloads on
- * request (modelDownloads). What belongs to the machine stays in the desktop app: the models' memory meters, and the long
- * renders (song, video) that would want the whole GPU. Unloading every model at once stays out of the menus too: the
+ * request (modelDownloads). Images, songs and transcripts are made there too, on the server's models (fornax-studio#143).
+ * What belongs to the machine stays in the desktop app: the models' memory meters, and video, which no server makes. Unloading every model at once stays out of the menus too: the
  * host's other apps may be using them, so a model is unloaded by name, from its row.
  */
 
@@ -16,13 +16,13 @@ import { useSyncExternalStore } from 'react'
 export const isHosted = (): boolean => typeof window !== 'undefined' && findDeskHost() !== null
 
 /** The windows a hosted Studio has no place for (see above). */
-export const HOSTED_HIDDEN: ReadonlySet<string> = new Set(['song', 'video', 'memory'])
+export const HOSTED_HIDDEN: ReadonlySet<string> = new Set(['video', 'memory'])
 
 /** Whether a window, a dock item or a menu item for `id` is shown: always unhosted, and hosted unless it is hidden there. */
 export const shownWhen = (hosted: boolean) => (id: string): boolean => !hosted || !HOSTED_HIDDEN.has(id)
 
 /** The line About adds, hosted, so nobody looks for what isn't there. */
-export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fornax4j server: it chats and inspects with the server’s models, loads, unloads and pins them there, and gets new ones when the server downloads them on request. Songs, video and the models’ memory are in the desktop app.'
+export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fornax4j server: it chats, inspects, makes images and songs and transcribes with the server’s models, loads, unloads and pins them there, and gets new ones when the server downloads them on request. Video and the models’ memory are in the desktop app.'
 
 /** Desk's tokens that are Studio's own accent, kept when the host's theme is worn. */
 const OWN_TOKENS = new Set(['--desk-accent', '--desk-on-accent'])
