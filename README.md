@@ -59,8 +59,12 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   memory it would take and what is free, here or on the server; a size that won't fit can't be chosen, and says why (for **Pin…**, one over the server's pin cap too, where the server
   says it). A
   loaded or loading model's row says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
-  context it has; to load one with another, unload it first. A search at the top
-  filters both lists by name, engine, kind, repo and licence (every word must match; Esc clears it); it lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
+  context it has; to load one with another, unload it first. A filter row at the top
+  narrows both lists: **All**, then a segment for each kind there is a model of (Chat; Vision; Image; Video; Audio, for song,
+  speech and transcription models; and Embedding), which the arrow keys move between. The search on its right (Tab or Ctrl+F, ⌘F on a Mac, reaches it) filters
+  by name, engine, kind, repo and licence (every word must match; Esc clears it): starting one searches every kind, each
+  segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
+  below the segments, which scroll sideways. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub

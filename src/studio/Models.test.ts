@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Status } from './api'
-import { ModelLists, Models, NoMatches, detailWithContext, largerContextStep, sized, stillSizing } from './Models'
+import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, sized, stillSizing } from './Models'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
 
@@ -14,9 +14,28 @@ vi.mock('./state', () => ({ useStudio: () => studio.current }))
 const { field } = vi.hoisted(() => ({ field: { current: {} as { onChange?: (e: unknown) => void; onKeyDown?: (e: unknown) => void; ref?: { current: unknown } } } }))
 /** The columns the models' table was last drawn with, to draw a row's cells and press its buttons. */
 const { table } = vi.hoisted(() => ({ table: { columns: [] as { key: string; render?: (row: never) => unknown }[] } }))
+/** The commands the window last answered, by id. */
+const { commands } = vi.hoisted(() => ({ commands: new Map<string, () => void>() }))
+/** The props the kinds' segmented control and Get models were last drawn with. */
+const { kinds, getModels } = vi.hoisted(() => ({
+  kinds: { current: null as { options: { value: string; label: string }[]; value: string; label: string; onChange: (v: string) => void } | null },
+  getModels: { current: null as { query?: string; segment?: string } | null },
+}))
+vi.mock('./GetModels', async original => {
+  const real = await original<typeof import('./GetModels')>()
+  return { ...real, GetModels: (props: Parameters<typeof real.GetModels>[0]) => {
+    getModels.current = props
+    return createElement(real.GetModels, props)
+  } }
+})
 vi.mock('@liberation-data/desk/react', async original => {
   const desk = await original<typeof import('@liberation-data/desk/react')>()
-  return { ...desk, TextField: (props: Parameters<typeof desk.TextField>[0]) => {
+  return { ...desk, useCommand: (id: string, handler: () => void) => {
+    commands.set(id, handler)
+  }, SegmentedControl: (props: Parameters<typeof desk.SegmentedControl>[0]) => {
+    kinds.current = props as unknown as typeof kinds.current
+    return createElement(desk.SegmentedControl, props)
+  }, TextField: (props: Parameters<typeof desk.TextField>[0]) => {
     field.current = props as typeof field.current
     return createElement(desk.TextField, props)
   }, Table: (props: Parameters<typeof desk.Table>[0]) => {
@@ -89,6 +108,88 @@ describe('the Models window\'s search', () => {
   it('keeps the list\'s own words for an empty cache', () => {
     given(status())
     expect(draw('qwen')).toContain('Nothing in the cache that Fornax can run yet.')
+  })
+})
+
+describe('the Models window\'s kinds', () => {
+  const drawIn = (query: string, segment?: string, extra: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(createElement(ModelLists, { query, onQuery: () => {}, segment, ...extra } as Parameters<typeof ModelLists>[0]))
+  const labels = () => kinds.current?.options.map(o => o.label)
+  beforeEach(() => {
+    kinds.current = null
+    given(status(model('qwen', 'Qwen3 0.6B'), model('flux', 'FLUX.2 klein', { kind: 'image', engine: 'stable-diffusion.cpp' }),
+      model('whisper', 'Whisper small', { kind: 'transcription', engine: 'whisper.cpp' })))
+  })
+
+  it('is a labelled segmented control: All, picked at first, then each kind there is a model of', () => {
+    const html = renderToStaticMarkup(createElement(Models))
+    expect(html).toContain('role="radiogroup" aria-label="Models by kind"')
+    expect(labels()).toEqual(['All', 'Chat', 'Image', 'Audio'])
+    expect(kinds.current?.value).toBe('all')
+    expect(rows(html, 'Models in the cache')).toHaveLength(3)
+  })
+
+  it('isn\'t drawn with no models to sort', () => {
+    given(status())
+    drawIn('')
+    expect(kinds.current).toBeNull()
+  })
+
+  it('narrows the list to the segment chosen, and tells the window which is chosen', () => {
+    const onSegment = vi.fn()
+    const html = drawIn('', 'audio', { onSegment })
+    const shown = rows(html, 'Models in the cache')
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toContain('Whisper small')
+    expect(kinds.current?.value).toBe('audio')
+    kinds.current?.onChange('image')
+    expect(onSegment).toHaveBeenLastCalledWith('image')
+  })
+
+  it('narrows Get models to the same segment and search', () => {
+    drawIn('flux', 'image')
+    expect(getModels.current).toMatchObject({ query: 'flux', segment: 'image' })
+  })
+
+  it('searches every kind while something is typed, each segment counting its matches', () => {
+    const html = drawIn('s')
+    expect(labels()).toEqual(['All (2)', 'Chat (0)', 'Image (1)', 'Audio (1)'])
+    expect(rows(html, 'Models in the cache')).toHaveLength(2)
+  })
+
+  it('keeps a search to the segment chosen, and counts across every kind as it does', () => {
+    const html = drawIn('s', 'image')
+    const shown = rows(html, 'Models in the cache')
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toContain('FLUX.2 klein')
+    // what is said is of every kind's matches, as the counts are, not of the segment's alone
+    expect(html).toContain('role="status">2 models match &#x27;s&#x27;: 0 to get, 2 in the cache.</p>')
+  })
+
+  it('goes to All as a search starts, and keeps the segment as it goes on', () => {
+    const onSegment = vi.fn()
+    drawIn('', 'image', { onSegment })
+    field.current.onChange?.({ target: { value: 'f' } })
+    expect(onSegment).toHaveBeenLastCalledWith('all')
+    drawIn('f', 'image', { onSegment })
+    field.current.onChange?.({ target: { value: 'fl' } })
+    expect(onSegment).toHaveBeenLastCalledWith('image')
+  })
+
+  it('answers Ctrl+F (⌘F) by focusing the search and selecting what is in it', () => {
+    drawIn('qwen')
+    const focus = vi.fn()
+    const select = vi.fn()
+    if (field.current.ref) field.current.ref.current = { focus, select }
+    commands.get(FIND_MODELS)?.()
+    expect(focus).toHaveBeenCalled()
+    expect(select).toHaveBeenCalled()
+  })
+
+  it('falls back to All when the segment chosen has no models left', () => {
+    const html = drawIn('', 'video')
+    expect(kinds.current?.value).toBe('all')
+    expect(rows(html, 'Models in the cache')).toHaveLength(3)
   })
 })
 
