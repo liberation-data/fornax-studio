@@ -14,7 +14,7 @@ import { useAbout, useStudioFacts } from './About'
 import { Chat } from './Chat'
 import { Colours, usePalette } from './Colours'
 import { ImageWindow } from './Image'
-import { HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
+import { HOSTED_NOTE, isHosted, shownWhen, signIn, useOnHostWallpaper, wearHostTheme } from './hosted'
 import type { SignIn } from './hosted'
 import { InspectWindow } from './Inspect'
 import { Logs } from './Logs'
@@ -159,13 +159,15 @@ function Studio({ hosted }: { hosted: boolean }) {
           limits={limitsOf}
           empty={
             <div className="studio-hint studio-welcome">
-              <h2>{STUDIO_NAME}</h2>
-              <p>{hosted
-                ? 'Open-weight models as plain Java calls, on this machine’s Fornax4j server. Try a chat model, an image model, a vision model or a speech-to-text model.'
-                : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
-              <div className="studio-hint-actions">
-                {WORK.filter(shown).map(id => <Button key={id} onClick={() => desk.open(id)}>{title(id)}</Button>)}
-              </div>
+              <HintPanel>
+                <h2>{STUDIO_NAME}</h2>
+                <p>{hosted
+                  ? 'Open-weight models as plain Java calls, on this machine’s Fornax4j server. Try a chat model, an image model, a vision model or a speech-to-text model.'
+                  : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
+                <div className="studio-hint-actions">
+                  {WORK.filter(shown).map(id => <Button key={id} onClick={() => desk.open(id)}>{title(id)}</Button>)}
+                </div>
+              </HintPanel>
             </div>
           }
         />
@@ -173,6 +175,14 @@ function Studio({ hosted }: { hosted: boolean }) {
       </main>
     </div>
   )
+}
+
+/**
+ * What an empty desk says, together: on a host's wallpaper, on Desk's on-wallpaper panel (`.desk-on-wallpaper`), which
+ * keeps it readable whatever the picture, as the host's other apps' words are; else straight on Studio's own wall.
+ */
+export function HintPanel({ children }: { children: ReactNode }) {
+  return <div className={useOnHostWallpaper() ? 'studio-hint-panel desk-on-wallpaper' : 'studio-hint-panel'}>{children}</div>
 }
 
 /** The buttons on an empty desk, in their order. */
@@ -202,8 +212,10 @@ export function App() {
         </StudioProvider>
       ) : (
         <div className="studio-hint studio-welcome">
-          <h2>{STUDIO_NAME}</h2>
-          <p>{session === null ? 'Signing in to this workspace…' : 'This workspace did not let Studio sign in. Close it and open it again.'}</p>
+          <HintPanel>
+            <h2>{STUDIO_NAME}</h2>
+            <p>{session === null ? 'Signing in to this workspace…' : 'This workspace did not let Studio sign in. Close it and open it again.'}</p>
+          </HintPanel>
         </div>
       )}
     </DeskShell>
