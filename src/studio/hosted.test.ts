@@ -4,9 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
 import { DeskProvider } from '@liberation-data/desk/react'
-import { App, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
+import { App, HintPanel, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS, dockImage } from './dockIcons'
-import { HOST_WALLPAPER, HOSTED_NOTE, isHosted, shownWhen, signIn, wearHostTheme } from './hosted'
+import { HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
 import { Models } from './Models'
 import { StudioProvider } from './state'
@@ -153,5 +153,19 @@ describe('the host’s theme', () => {
     // Desk lets a wallpaper field win over the token, so a blank field leaves the desk with none.
     wearHostTheme({ mode: 'light', look: 'mac', tokens: { '--desk-wallpaper': 'url(blob:x)' }, wallpaper: '' }, root)
     expect(attributes.has(HOST_WALLPAPER)).toBe(false)
+  })
+
+  it('is on a host\'s wallpaper when its theme has one, or when the host draws one itself', () => {
+    const root = (...names: string[]) => ({ hasAttribute: (name: string) => names.includes(name) }) as unknown as Element
+    expect(HOST_DRAWS_WALLPAPER).toBe('data-host-draws-wallpaper')
+    expect(onHostWallpaper(root(HOST_WALLPAPER))).toBe(true)
+    expect(onHostWallpaper(root(HOST_DRAWS_WALLPAPER)), 'a host that draws it, though its theme has none').toBe(true)
+    expect(onHostWallpaper(root(HOST_WALLPAPER, HOST_DRAWS_WALLPAPER))).toBe(true)
+    expect(onHostWallpaper(root())).toBe(false)
+  })
+
+  it('keeps an empty desk\'s words together, off Desk\'s on-wallpaper panel where no page says a wallpaper shows', () => {
+    const html = renderToStaticMarkup(createElement(HintPanel, null, createElement('h2', null, 'Studio')))
+    expect(html).toBe('<div class="studio-hint-panel"><h2>Studio</h2></div>')
   })
 })
