@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, PullProgress } from './api'
-import { listedOn, listState, modelDetail, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
+import { listedAt, listedOn, listState, modelDetail, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
 
 const SERVER = 'https://fornax.example:8443'
 const m = (extra: Partial<Model> = {}) => ({
@@ -97,5 +97,26 @@ describe('where the list is', () => {
     expect(pickerEmpty({ cacheRoot: null })).toBe('No models on the server')
     expect(pickerEmpty({ cacheRoot: '/cache' })).toBe('No models in the cache')
     expect(pickerEmpty(null)).toBe('Reading the models…')
+  })
+})
+
+describe('the status, where Get models downloads to (fornax-studio#93)', () => {
+  const SERVER = 'https://fornax.example:8443'
+  const local = { server: null, cacheRoot: '/cache' }
+  const remote = { server: SERVER, cacheRoot: null }
+  const unusable = { server: null, cacheRoot: null }
+
+  it('is the status when it lists that place', () => {
+    expect(listedAt(local, null)).toBe(local)
+    expect(listedAt(remote, SERVER)).toBe(remote)
+    expect(listedAt(unusable, 'the server')).toBe(unusable)
+  })
+
+  it('is none when the status lists another place, or isn\'t read yet', () => {
+    expect(listedAt(remote, null)).toBeNull()
+    expect(listedAt(local, SERVER)).toBeNull()
+    expect(listedAt(unusable, null)).toBeNull()
+    expect(listedAt(remote, 'https://other.example')).toBeNull()
+    expect(listedAt(null, null)).toBeNull()
   })
 })
