@@ -42,16 +42,17 @@ export function settle(unseen: Unseen, desk: DeskState): Unseen {
 }
 
 /** What a window's results are called, as its window calls them: one and many. */
-const WORDS: Readonly<Record<string, readonly [string, string]>> = {
-  image: ['image', 'images'],
-  song: ['song', 'songs'],
-  video: ['clip', 'clips'],
-  transcribe: ['transcript', 'transcripts'],
-}
+// A Map, so a window kind named like an inherited property (`constructor`) finds no words, not a function (fornax-studio#85).
+const WORDS: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ['image', ['image', 'images']],
+  ['song', ['song', 'songs']],
+  ['video', ['clip', 'clips']],
+  ['transcribe', ['transcript', 'transcripts']],
+])
 
 /** "1 new image", "2 new images": a badge's count in words, for a screen reader. */
 export function unseenWords(window: WindowId, count: number): string {
-  const [one, many] = WORDS[windowType(window)] ?? ['result', 'results']
+  const [one, many] = WORDS.get(windowType(window)) ?? ['result', 'results']
   return `${count} new ${count === 1 ? one : many}`
 }
 
