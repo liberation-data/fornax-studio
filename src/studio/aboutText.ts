@@ -34,6 +34,9 @@ export interface AboutFacts {
  * install and settings folders, so they don't move. */
 export const STUDIO_NAME = 'Fornax4j Studio'
 export const UNKNOWN = 'unknown'
+
+/** What the Display GPU row is: the GPU this app's windows draw with, which may not be the one models run on (fornax-studio#163). */
+export const DISPLAY_GPU_NOTE = 'What this window draws with. Models run on the engines’ own GPU.'
 const or = (value: string | null | undefined) => value ?? UNKNOWN
 /** The engines Studio ships, shown as unknown when the backend doesn't say them (one from before it did). */
 const ENGINES = ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp']
@@ -73,7 +76,7 @@ export function aboutSections(f: AboutFacts): readonly AboutSection[] {
     ] },
     { title: 'This machine', facts: [
       fact('System', or(f.system)),
-      fact('Display GPU', `${or(f.displayGpu)}, driver ${or(f.displayGpuDriver)}`),
+      fact('Display GPU', `${or(f.displayGpu)}, driver ${or(f.displayGpuDriver)}`, DISPLAY_GPU_NOTE),
       pathFact('Models', `${or(f.models)} (${f.modelsBytes == null ? `size ${UNKNOWN}` : bytes(f.modelsBytes)})`, 'The Hugging Face cache, which other programs share'),
       pathFact('Outputs', or(f.outputs)),
       pathFact('Logs', or(f.logs)),

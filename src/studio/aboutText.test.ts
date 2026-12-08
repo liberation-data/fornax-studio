@@ -1,6 +1,6 @@
 import { aboutText } from '@liberation-data/desk/react'
 import { describe, expect, it } from 'vitest'
-import { aboutSections, ROCM_GUIDE, revealsHome, shortAbout } from './aboutText'
+import { aboutSections, DISPLAY_GPU_NOTE, ROCM_GUIDE, revealsHome, shortAbout } from './aboutText'
 import type { AboutFacts } from './aboutText'
 
 const NONE: AboutFacts = {
@@ -75,5 +75,12 @@ describe('about', () => {
     expect(shortAbout({ ...NONE, studio: '0.2.1' })).toBe('Fornax4j Studio 0.2.1')
     expect(shortAbout(SOME)).toBe('Fornax4j Studio 0.2.1 · Fornax4j 0.4.0')
     expect(shortAbout(SOME, 'HTTP 502')).toBe('Fornax4j Studio 0.2.1 · Fornax4j 0.4.0 · Fornax backend not answering')
+  })
+})
+
+describe('the Display GPU row (fornax-studio#163)', () => {
+  it('says it is what the window draws with, not where models run', () => {
+    const row = aboutSections(NONE).flatMap(s => s.facts).find(f => f.name === 'Display GPU')
+    expect(JSON.stringify(row)).toContain(DISPLAY_GPU_NOTE)
   })
 })
