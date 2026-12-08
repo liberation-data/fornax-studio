@@ -1,4 +1,4 @@
-/** Each dock item's glyph, a 24-unit path: drawn as an SVG on Studio's own dock, and as a PNG (public/dock, scripts/dock-images.ts) on a host's. */
+/** Each dock item's glyph, a 24-unit path: drawn as an SVG on Studio's own dock, and as a PNG in the host's dock ink on a host's (hostDock.ts). */
 export const DOCK_ICONS = {
   models: 'M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5',
   chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8 12h.01M12 12h.01M16 12h.01',
@@ -12,5 +12,3 @@ export const DOCK_ICONS = {
 
 export type DockIcon = keyof typeof DOCK_ICONS
 
-/** Where a host finds the item's picture: on Studio's own origin, as Desk's checkChrome wants, and a PNG, since it takes no SVG. */
-export const dockImage = (id: DockIcon): string => `/dock/${id}.png`

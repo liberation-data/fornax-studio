@@ -26,7 +26,8 @@ import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
-import { DOCK_ICONS, dockImage } from './dockIcons'
+import { DOCK_ICONS } from './dockIcons'
+import { useHostDockImages, withHostImages } from './hostDock'
 import { limitsOfKind, roomyDesk } from './placement'
 import { listedOn } from './modelList'
 import { StudioProvider, useStudio } from './state'
@@ -106,15 +107,15 @@ const icon = (path: string) => (
 )
 
 const DOCK = [
-  dockItem({ id: 'models', label: 'Models', description: 'What is in the cache, what is loaded, the memory in use, and models to get', icon: icon(DOCK_ICONS.models), image: dockImage('models') }),
-  dockItem({ id: 'chat', label: 'Chat', description: 'Chat with a GGUF model, and watch it call tools', icon: icon(DOCK_ICONS.chat), image: dockImage('chat') }),
-  dockItem({ id: 'image', label: 'Image', description: 'A prompt in, an image out', icon: icon(DOCK_ICONS.image), image: dockImage('image') }),
-  dockItem({ id: 'song', label: 'Song', description: 'A style and lyrics in, a song out', icon: icon(DOCK_ICONS.song), image: dockImage('song') }),
-  dockItem({ id: 'video', label: 'Video', description: 'A prompt in, a clip with sound out', icon: icon(DOCK_ICONS.video), image: dockImage('video') }),
-  dockItem({ id: 'inspect', label: 'Inspect', description: 'An image and a question in, an answer or JSON out', icon: icon(DOCK_ICONS.inspect), image: dockImage('inspect') }),
-  dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon(DOCK_ICONS.transcribe), image: dockImage('transcribe') }),
+  dockItem({ id: 'models', label: 'Models', description: 'What is in the cache, what is loaded, the memory in use, and models to get', icon: icon(DOCK_ICONS.models) }),
+  dockItem({ id: 'chat', label: 'Chat', description: 'Chat with a GGUF model, and watch it call tools', icon: icon(DOCK_ICONS.chat) }),
+  dockItem({ id: 'image', label: 'Image', description: 'A prompt in, an image out', icon: icon(DOCK_ICONS.image) }),
+  dockItem({ id: 'song', label: 'Song', description: 'A style and lyrics in, a song out', icon: icon(DOCK_ICONS.song) }),
+  dockItem({ id: 'video', label: 'Video', description: 'A prompt in, a clip with sound out', icon: icon(DOCK_ICONS.video) }),
+  dockItem({ id: 'inspect', label: 'Inspect', description: 'An image and a question in, an answer or JSON out', icon: icon(DOCK_ICONS.inspect) }),
+  dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon(DOCK_ICONS.transcribe) }),
   dockSeparator('system'),
-  dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon(DOCK_ICONS.memory), image: dockImage('memory') }),
+  dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon(DOCK_ICONS.memory) }),
   // Desk adds the gear and About after Memory, from the app's declaration.
 ]
 
@@ -144,8 +145,10 @@ function Studio({ hosted }: { hosted: boolean }) {
   const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
 
   const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets, hosted, onServer }), [refresh, widgets, hosted, onServer])
-  // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio.
-  const dock = useMemo(() => badged(dockFor(hosted), unseen), [unseen, hosted])
+  // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio, each
+  // glyph a picture in the host's dock ink, on the host's own tile (#165).
+  const hostImages = useHostDockImages(hosted)
+  const dock = useMemo(() => badged(hosted ? withHostImages(dockFor(true), hostImages) : dockFor(false), unseen), [unseen, hosted, hostImages])
 
   return (
     <div className="studio">

@@ -231,3 +231,10 @@ describe('theme.css', () => {
     expect(of(/\n {2}:root\[data-palette="neutral"\]:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/)).toEqual(neutral)
   })
 })
+
+describe('the sign-in notes', () => {
+  it('wear Desk’s font: drawn outside the stage, they would otherwise take the browser’s serif', () => {
+    const hint = /\n\.studio-hint\s*\{([^}]*)\}/.exec(sheet('studio.css'))?.[1] ?? ''
+    expect(hint).toMatch(/font-family:\s*var\(--desk-font\)/)
+  })
+})
