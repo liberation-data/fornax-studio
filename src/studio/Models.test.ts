@@ -8,6 +8,7 @@ import type { AddedModel } from './addedModels'
 import type { Model, Status } from './api'
 import { addedSearchable, offeredSearchable } from './GetModels'
 import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, sized, stillSizing } from './Models'
+import { HOST_SERVER_OFF, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
 import { UNKNOWN_KIND, segmentsShown } from './modelKinds'
@@ -377,6 +378,20 @@ describe('Load, Unload and Pin', () => {
     const html = drawn({ load: false, pin: false, note: `${SERVER} manages its own models` })
     expect(buttons(html)).toEqual([])
     expect(html).toContain(`<p class="studio-get-off desk-text-small desk-text-muted">${SERVER} manages its own models</p>`)
+  })
+
+  it('says the host\'s Fornax4j server is off where Load would be, hosted with none; nothing standalone or hosted with one', () => {
+    const note = `<p class="studio-get-off desk-text-small desk-text-muted">${HOST_SERVER_OFF}</p>`
+    const here = { placement: 'local', server: null, provided: false, valid: true, problem: null, features: { load: 'local' } } as const
+    const off = drawn(modelActions({ ...here, local: 'off' }, true, null), true)
+    expect(buttons(off)).toEqual([])
+    expect(off).toContain(note)
+    expect(buttons(drawn(modelActions({ ...here, local: 'on' }, false, null)))).toEqual(['Load', 'Unload'])
+    expect(drawn(modelActions({ ...here, local: 'on' }, false, null))).not.toContain(HOST_SERVER_OFF)
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: SERVER } as unknown as Status)
+    const served = drawn(modelActions({ ...here, placement: 'server', server: SERVER, provided: true, local: 'off', features: { load: 'server' } }, true, SERVER), true)
+    expect(buttons(served)).toEqual(['Load', 'Pin'])
+    expect(served).not.toContain(HOST_SERVER_OFF)
   })
 
   it('is as it was until the placement is known: here, Load and Unload; hosted, or a server\'s list, none', () => {
