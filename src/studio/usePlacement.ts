@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react'
 import { loadPlacement } from './api'
 import type { FeatureUse, Placement } from './api'
 
-/** The backend's placement, read once as a window opens: undefined until it answers, null if it can't (an older backend). */
-export function usePlacement(): Placement | null | undefined {
+/**
+ * The backend's placement, read as a window opens and again whenever `following` changes (such as where the polled
+ * status lists models, so the window follows a switch made while it is open): undefined until it first answers, null if
+ * it can't (an older backend). Until a new read answers, the one before stands.
+ */
+export function usePlacement(following?: unknown): Placement | null | undefined {
   const [placement, setPlacement] = useState<Placement | null | undefined>(undefined)
   useEffect(() => {
     let live = true
     loadPlacement().then(p => live && setPlacement(p), () => live && setPlacement(null))
     return () => { live = false }
-  }, [])
+  }, [following])
   return placement
 }
 

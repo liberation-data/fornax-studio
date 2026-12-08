@@ -66,6 +66,15 @@ export function listedOn(status: Pick<Status, 'server' | 'cacheRoot'> | null): s
   return status?.server ?? (status && status.cacheRoot == null ? 'the server' : null)
 }
 
+/**
+ * The status, when it lists where Get models downloads to (`server`, null for this computer's cache), else null: the
+ * status is polled and the placement read apart, so across a switch one can be of the other place, and a server's listed
+ * failures or models are not this computer's (fornax-studio#93).
+ */
+export function listedAt<S extends Pick<Status, 'server' | 'cacheRoot'>>(status: S | null, server: string | null): S | null {
+  return listedOn(status) === server ? status : null
+}
+
 /** What a model picker says when it has nothing to offer: no models where they are listed, or that it is reading them. */
 export function pickerEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null): string {
   const on = listedOn(status)

@@ -15,7 +15,7 @@ import { isHosted } from './hosted'
 import { idleLine, idleSpan, loadReason, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
-import { listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
+import { listedAt, listedFailure, listedOn, listState, modelDetail, readyOnServer, sizeWords } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
 import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import type { Segment } from './modelKinds'
@@ -92,7 +92,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
-  const placement = usePlacement()
+  // Read again when the polled status lists another place, so Get models follows a switch made while it is open.
+  const placement = usePlacement(server)
   // Memoized: a server's downloads are a new object each time, and Get models reads the catalogue again when they change.
   const placed = useMemo(() => getModelsWhile(placement, hosted), [placement, hosted])
   const mode = getModels === undefined ? placed : getModels
@@ -123,8 +124,11 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // with a server, when the server lists the reference, ready (<kind>:<reference>, chat: where the kind isn't known).
   const ids = useMemo(() => new Set(status?.models.map(m => m.id)), [status])
   const inCache = useMemo(() => (repo: string, path: string) => ids.has(`chat:${repo}/${path}`), [ids])
-  const onServer = useMemo(() => readyOnServer(status), [status])
-  const failedOnServer = useMemo(() => listedFailure(status), [status])
+  // What the status lists counts for Get models only where it downloads to (fornax-studio#93).
+  const downloadsTo = mode != null && 'on' in mode ? mode.on.server : null
+  const there = useMemo(() => listedAt(status, downloadsTo), [status, downloadsTo])
+  const onServer = useMemo(() => readyOnServer(there), [there])
+  const failedOnServer = useMemo(() => listedFailure(there), [there])
   const nothing = searching && offeredCount === 0 && cachedCount === 0
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
@@ -249,7 +253,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
         {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
         {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
         {mode && ('on' in mode
-          ? <GetModels onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
+          // keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next
+          ? <GetModels key={mode.on.server ?? ''} onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
             failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
             addAsk={addAsk} addButton={addButton} />
           : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}

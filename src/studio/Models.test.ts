@@ -17,8 +17,11 @@ import { matching } from './modelSearch'
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
 /** The backend's placement as the window reads it: undefined (not yet read), as a static render has it, unless a test says. */
-const { placed } = vi.hoisted(() => ({ placed: { current: undefined as Placement | null | undefined } }))
-vi.mock('./usePlacement', async original => ({ ...(await original<typeof import('./usePlacement')>()), usePlacement: () => placed.current }))
+const { placed, following } = vi.hoisted(() => ({ placed: { current: undefined as Placement | null | undefined }, following: { current: undefined as unknown } }))
+vi.mock('./usePlacement', async original => ({ ...(await original<typeof import('./usePlacement')>()), usePlacement: (f?: unknown) => {
+  following.current = f
+  return placed.current
+} }))
 /** The props the search field was last drawn with, to type into it and press keys. */
 const { field } = vi.hoisted(() => ({ field: { current: {} as { onChange?: (e: unknown) => void; onKeyDown?: (e: unknown) => void; ref?: { current: unknown } } } }))
 /** The columns the models' table was last drawn with, to draw a row's cells and press its buttons. */
@@ -28,7 +31,8 @@ const { commands } = vi.hoisted(() => ({ commands: new Map<string, () => void>()
 /** The props the kinds' segmented control and Get models were last drawn with. */
 const { kinds, getModels } = vi.hoisted(() => ({
   kinds: { current: null as { options: { value: string; label: string }[]; value: string; label: string; onChange: (v: string) => void } | null },
-  getModels: { current: null as { query?: string; segment?: string; onAdded?: (kind: string | null) => void } | null },
+  getModels: { current: null as { query?: string; segment?: string; onAdded?: (kind: string | null) => void
+    failedOnServer?: (ref: string, kind: string | null) => unknown; onServer?: (ref: string, kind: string | null) => boolean } | null },
 }))
 /** The props "Add any model…"'s sheet was last drawn with (a Sheet draws nothing outside a browser). */
 const { addSheet } = vi.hoisted(() => ({ addSheet: { current: null as { initial?: string } | null } }))
@@ -646,6 +650,22 @@ describe('with a server, the server\'s models', () => {
     expect(ready).toContain('On the server')
     expect(fail).toContain('Failed')
     expect(fail).toContain('no room')
+  })
+
+  it('follows where models run while the window is open, and puts none of the server\'s failures on this computer\'s rows (fornax-studio#93)', () => {
+    const failed = served('chat:acme/fail-GGUF:Q4_K_M', 'fail', { available: false, download: { state: 'failed', code: 'insufficient_disk', message: 'no room' } })
+    const ready = served('chat:acme/ready-GGUF:Q4_K_M', 'ready')
+    given(onServer(failed, ready))
+    // the placement is read again as the polled status moves to another place
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: localDownloads } }))
+    expect(following.current).toBe(SERVER)
+    // the status is the server's, Get models still this computer's: none of the server's is said of a local row
+    expect(getModels.current?.failedOnServer?.('acme/fail-GGUF:Q4_K_M', null)).toBeNull()
+    expect(getModels.current?.onServer?.('acme/ready-GGUF:Q4_K_M', null)).toBe(false)
+    // once both are the server's, they are
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: serverDownloads(SERVER) } }))
+    expect(getModels.current?.failedOnServer?.('acme/fail-GGUF:Q4_K_M', null)).toMatchObject({ message: expect.stringContaining('no room') })
+    expect(getModels.current?.onServer?.('acme/ready-GGUF:Q4_K_M', null)).toBe(true)
   })
 
   it('says why it listed nothing when the server couldn\'t be asked', () => {
