@@ -64,7 +64,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   refusal is shown on the model's row in the server's words, under its name. A server older than those routes leaves
   the list without them, and says so. A chat or vision model's **Load…** and **Pin…** ask its context size first: its
   default, 8K, 32K and 128K where its window holds them, and its window (the most it was trained for), each with the
-  memory it would take and what is free, here or on the server; a size that won't fit can't be chosen, and says why (for **Pin…**, one over the server's pin cap too, where the server
+  memory it would take and what is left of the model budget (Studio's, or the server's); a size that won't fit can't be chosen, and says why (for **Pin…**, one over the server's pin cap too, where the server
   says it). A
   loaded or loading model's row says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
   context it has; to load one with another, unload it first. Hosted with no Fornax4j server (the launch line's `fornax` is

@@ -30,7 +30,7 @@ describe('the context sheet, as it is used', () => {
   let asked: { id: string; sizes: readonly number[]; signal: AbortSignal; answer: (e: ContextEstimate[]) => void; fail: (e: Error) => void }[]
   let chosen: number[]
   let cancelled: number
-  const render = (model: Model = qwen(), action: ContextAction = 'load', above: number | null = null, idle: string | null = null) => {
+  const render = (model: Model = qwen(), action: ContextAction = 'load', above: number | null = null, idle: string | null = null, onServer = false) => {
     const effects: (() => void)[] = []
     let at = 0
     const cell = <T,>(first: () => T) => {
@@ -62,12 +62,12 @@ describe('the context sheet, as it is used', () => {
       },
     } as never
     tree = ContextSheet({
-      model, action, above, idle, onChoose: n => chosen.push(n), onCancel: () => { cancelled++ },
+      model, action, above, idle, onServer, onChoose: n => chosen.push(n), onCancel: () => { cancelled++ },
       estimate: (id, sizes, signal) => new Promise((answer, fail) => asked.push({ id, sizes, signal, answer, fail })),
     })
     hooks.current = null
     effects.forEach(f => f())
-    if (effects.length) render(model, action, above, idle)
+    if (effects.length) render(model, action, above, idle, onServer)
   }
   const all = (node: unknown): Node[] => Array.isArray(node) ? node.flatMap(all)
     : node && typeof node === 'object' && 'props' in node
@@ -126,6 +126,19 @@ describe('the context sheet, as it is used', () => {
     expect(radios().options.map(o => o.disabled)).toEqual([false, true, true])
     expect(radios().options[1]!.description).toBe('Over the pin cap: needs about 4.10\u00a0GB, 4.00\u00a0GB left for pins')
     expect(radios().value).toBe('8192')
+  })
+
+  it('says what is left of Studio\'s model budget, or on a server the server\'s, where a size won\'t fit', async () => {
+    const tooBig = { ...fit(40960, false), memoryBytes: 7 * GB }
+    for (const [onServer, whose] of [[false, 'Studio’s'], [true, 'the server’s']] as const) {
+      cells = []
+      asked = []
+      render(qwen(), 'load', null, null, onServer)
+      asked[0]!.answer([fit(8192), fit(32768), tooBig])
+      await settle()
+      render(qwen(), 'load', null, null, onServer)
+      expect(radios().options[2]!.description).toBe(`Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB left of ${whose} 24.0\u00a0GB model budget`)
+    }
   })
 
   it('holds back a size that won\'t fit, and Load while it is chosen', async () => {
