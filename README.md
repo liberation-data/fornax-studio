@@ -139,7 +139,10 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   audio's length. The models are `fornax transcribe`'s: Whisper large-v3-turbo (the default) and base.en, through
   whisper.cpp, which can give each word's start and end and take the language spoken, or detect it (base.en hears English only); or Qwen3-ASR 0.6B
   (marked fast: about twice large-v3-turbo's speed) and 1.7B, through llama.cpp's mtmd, which detect the language
-  themselves and give the text alone, so the window turns off the language and word times for them. Any audio the page
+  themselves and give the text alone, so the window turns off the language and word times for them; or LFM3-Audio 2B,
+  through llama.cpp too, which gives the text alone but takes the language spoken from a list of its 18 (or Automatic),
+  here or on a Fornax4j server. Its weights are under the LFM Open License, which
+  Get models shows before the download. Any audio the page
   can decode (WAV, MP3, M4A, OGG, FLAC) is sent as a 16 kHz mono WAV, the models' own rate; no ffmpeg is needed.
   It can be up to 52 minutes long (a request is at most 128 MB): split a longer one, unless it is a WAV that
   fits as it is (a phone call's, at 8 kHz), which is sent so. **Stop** stops at the next token or

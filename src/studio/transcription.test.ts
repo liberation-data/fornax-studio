@@ -7,7 +7,7 @@ import {
   offersWordTimes,
   noWordTimes, saysSure,
   MAX_REQUEST_BYTES, MAX_SAMPLES, MAX_WAV_BYTES, STOPPED, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isFast,
-  isWavBytes, languageOk, mixDown, modelHint, refusalWords, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong,
+  isWavBytes, languageChoices, languageOk, languageWords, mixDown, modelHint, refusalWords, runPhase, startRun, stepRun, takesLanguage, timesWords, tooLong,
   transcribeRequest, transcriptionTraits, wavTooBig,
 } from './transcription'
 
@@ -21,6 +21,9 @@ const turbo = model('transcription:whisper-large-v3-turbo', { words: true, fast:
 const base = model('transcription:whisper-base.en', { words: true, fast: false }, { name: 'Whisper base.en', sizeBytes: 150_000_000 })
 const asrFast = model('transcription:qwen3-asr-0.6b', { words: false, fast: true }, { name: 'Qwen3-ASR 0.6B', engine: 'llama.cpp', sizeBytes: 1_000_000_000 })
 const asr = model('transcription:qwen3-asr-1.7b', { words: false, fast: false }, { name: 'Qwen3-ASR 1.7B', engine: 'llama.cpp', sizeBytes: 2_000_000_000 })
+const languages = [{ code: 'ar', name: 'Arabic' }, { code: 'de', name: 'German' }, { code: 'ja', name: 'Japanese' }]
+const lfm3 = model('transcription:lfm3-audio', { words: false, fast: false, languages },
+  { name: 'LFM3-Audio 2B (speech to text)', engine: 'llama.cpp', sizeBytes: 3_000_000_000 })
 const all = [turbo, base, asrFast, asr]
 const form = { audio: 'data:audio/wav;base64,UklGRg==', language: ' de ', words: true }
 
@@ -53,6 +56,27 @@ describe('the model picker', () => {
   })
 })
 
+describe('LFM3-Audio’s languages (fornax4j#660)', () => {
+  it('are its own list, here or on a server (fornax4j#608)', () => {
+    expect(languageChoices(lfm3)).toEqual(languages)
+    expect([turbo, base, asrFast].map(languageChoices)).toEqual([null, null, null])
+    expect(languageChoices(model('x', { words: false, languages: [] }))).toBeNull()
+    expect(takesLanguage(lfm3)).toBe(true)
+    expect(takesLanguage(asrFast)).toBe(false)
+  })
+
+  it('sends one from its list, and nothing else', () => {
+    expect(transcribeRequest(lfm3, form)).toEqual({ model: lfm3.id, audio: form.audio, language: 'de' })   // no word times
+    expect(transcribeRequest(lfm3, { ...form, language: 'auto' })).toEqual({ model: lfm3.id, audio: form.audio })
+    expect(transcribeRequest(lfm3, { ...form, language: 'yue' })).toEqual({ model: lfm3.id, audio: form.audio })   // a Whisper code
+    expect(transcribeRequest(asrFast, form)).toEqual({ model: asrFast.id, audio: form.audio })
+  })
+
+  it('say what Automatic does', () => {
+    expect(languageWords(lfm3)).toBe('The language spoken, or Automatic for LFM3-Audio 2B (speech to text) to detect it.')
+  })
+})
+
 describe('transcribeRequest', () => {
   it('sends Whisper the language and word times', () => {
     expect(transcribeRequest(turbo, form)).toEqual({ model: turbo.id, audio: form.audio, words: true, language: 'de' })
@@ -72,7 +96,7 @@ describe('transcribeRequest', () => {
   })
 
   it('sends English-only Whisper no language, which it would ignore, but word times', () => {
-    expect([turbo, base, asr].map(takesLanguage)).toEqual([true, false, false])
+    expect([turbo, base, asr].map(m => takesLanguage(m))).toEqual([true, false, false])
     expect(transcribeRequest(base, form)).toEqual({ model: base.id, audio: form.audio, words: true })
   })
 
