@@ -32,6 +32,9 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   const appearance = app.settings?.appearance
   expect(typeof appearance === 'object' && appearance.scheme).toBe(true)
   expect(typeof appearance === 'object' && appearance.theme).toBeTruthy()
+  // Memory is the model budget, Studio's own; hosted, models run on the host's server, so there is none to set.
+  expect(app.settings?.sections?.map(s => s.id)).toEqual(['memory'])
+  expect(studioApp(true, true).settings?.sections).toBeUndefined()
 })
 
 const about = () => renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(), children: createElement(StudioProvider, null, createElement(AboutContent)) }))

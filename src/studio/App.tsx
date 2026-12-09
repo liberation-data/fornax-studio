@@ -28,6 +28,7 @@ import { VideoWindow } from './Video'
 import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS } from './dockIcons'
 import { useHostDockImages, withHostImages } from './hostDock'
+import { MemorySettings } from './MemorySettings'
 import { limitsOfKind, roomyDesk } from './placement'
 import { listedOn } from './modelList'
 import { StudioProvider, useStudio } from './state'
@@ -71,7 +72,11 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
   links: HELP_LINKS,
   ...(desktop ? { facts: useStudioFacts } : { note: hosted ? HOSTED_NOTE : 'What is running is told by the desktop app, and this is a browser.' }),
   legal: 'Fornax4j is open source, under the Apache License 2.0. © Liberation Data',
-  settings: { appearance: { scheme: true, theme: <Colours /> } },
+  settings: {
+    appearance: { scheme: true, theme: <Colours /> },
+    // Hosted, models run on the host's server, whose budget isn't Studio's to set.
+    ...(hosted ? {} : { sections: [{ id: 'memory', title: 'Memory', content: <MemorySettings /> }] }),
+  },
 })
 
 function infoOf(id: string): ReactNode {
