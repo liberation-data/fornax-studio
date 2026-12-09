@@ -42,7 +42,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
-  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here.
+  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. It is a list and a detail beside it
+  (fornax-studio#187): each model once, with every kind it does ("Chat, Vision"), a light for its state (off, amber while
+  loading or downloading, green when loaded, red when its files are missing or it failed; the words in its tooltip and the detail), a pin after a
+  pinned one's name, its kind and size. The detail is the chosen model's (the first until one is chosen): its engine,
+  files or server, licence, size and memory, and for each kind its state, context, Load or Unload and Pinned switch.
   With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
@@ -57,18 +61,18 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   Unpin act on the server, hosted too: a load is strict (the server unloads nothing to make room, and says what holds
   the memory when it doesn't fit), an unload waits for the replies running on the model and unpins it, and a pinned
   model stays loaded until it is unpinned or unloaded. They show when the server takes them (its `/health` says how it
-  loads); one still downloading, or whose download failed, can't be loaded or pinned, and its buttons say why. Where the
-  server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the list says so under its
-  models ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
+  loads); one still downloading, or whose download failed, can't be loaded or pinned, and the detail says why. Where the
+  server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the detail says so under
+  a model's actions ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
   never unloads one, or doesn't say, gets no such line. A
-  refusal is shown on the model's row in the server's words, under its name. A server older than those routes leaves
-  the list without them, and says so. A chat or vision model's **Load…** and **Pin…** ask its context size first: its
+  refusal is shown in the model's detail in the server's words, and its name in the list is marked. A server older than those routes leaves
+  the list without them, and says so. A chat or vision model's **Load…**, and turning **Pinned** on for one not loaded, ask its context size first: its
   default, 8K, 32K and 128K where its window holds them, and its window (the most it was trained for), each with the
-  memory it would take and what is left of the model budget (Studio's, or the server's); a size that won't fit can't be chosen, and says why (for **Pin…**, one over the server's pin cap too, where the server
+  memory it would take and what is left of the model budget (Studio's, or the server's); a size that won't fit can't be chosen, and says why (for a pin, one over the server's pin cap too, where the server
   says it). A
-  loaded or loading model's row says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
+  loaded or loading model's detail says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
   context it has; to load one with another, unload it first. Hosted with no Fornax4j server (the launch line's `fornax` is
-  `null`), the list has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
+  `null`), the detail has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
   narrows both lists: **All**, then a segment for each kind there is a model of (Chat; Tools, for the models of any kind
   that call tools, as the catalogue's and the server's capabilities say; Vision; Image; Video; Audio, for song, speech,
   stems and transcription models; Embedding; and Rerank), which the arrow keys, Home and End move between. A model added by reference is listed under

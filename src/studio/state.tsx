@@ -184,7 +184,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const chosen = useCallback((kind: Kind) => defaultModel(status?.models ?? [], kind, wanted[kind]), [status, wanted])
 
-  // A failure is kept for its model, to be said on its row (a server's refusal names the server), and never thrown on:
+  // A failure is kept for its model, to be said in its detail in Models (a server's refusal names the server), and never thrown on:
   // the buttons that ask don't wait for the answer.
   const track = useCallback(
     (id: string, work: () => Promise<unknown>) => {

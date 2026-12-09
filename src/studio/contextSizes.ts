@@ -28,7 +28,7 @@ export function tokensWords(n: number): string {
   return `${n.toLocaleString('en-US')} tokens`
 }
 
-/** A loaded model's context, for its row: "Context 32K of 40K", "Context 32K" where its window isn't known; null when its size isn't. */
+/** A loaded model's context, for its detail in Models: "Context 32K of 40K", "Context 32K" where its window isn't known; null when its size isn't. */
 export function contextWords(m: Pick<Model, 'contextLength' | 'maxContextLength'>): string | null {
   if (m.contextLength == null || m.contextLength <= 0) return null
   const max = m.maxContextLength != null && m.maxContextLength > 0 ? ` of ${tokensWords(m.maxContextLength)}` : ''
