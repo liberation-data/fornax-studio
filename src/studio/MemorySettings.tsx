@@ -12,7 +12,8 @@ const GB = 2 ** 30
 export function typedBudget(text: string): number | null | undefined {
   if (text.trim() === '') return null
   const gb = Number(text.trim())
-  return Number.isFinite(gb) && gb > 0 ? gb : undefined
+  // at least a byte, as the backend refuses a budget that truncates to none
+  return Number.isFinite(gb) && Math.trunc(gb * GB) > 0 ? gb : undefined
 }
 
 /** The figure a field shows for a budget saved, in GB, as it was typed; empty for Automatic. */
@@ -28,7 +29,8 @@ export function budgetWords(m: Memory): string[] {
     return lines
   }
   lines.push(`Automatic is ${bytes(m.automatic.bytes)}: ${m.automatic.reason}.`)
-  const next = m.savedGb != null ? Math.round(m.savedGb * GB) : m.automatic.bytes
+  // As the backend works out bytes from GB: truncated, so the saved budget in force is never told as another.
+  const next = m.savedGb != null ? Math.trunc(m.savedGb * GB) : m.automatic.bytes
   if (next !== m.budgetBytes) lines.push(`From the next start: ${bytes(next)}${m.savedGb == null ? ' (Automatic)' : ''}.`)
   return lines
 }
@@ -72,11 +74,11 @@ export function MemorySettings() {
         placeholder={`Automatic (${bytes(m.automatic.bytes)})`}
         value={text}
         disabled={fixed}
-        onChange={e => setText(e.target.value)}
+        onChange={e => { setText(e.target.value); setProblem(null) }}
         help="How much memory the models loaded here may hold together; Fornax unloads the least recently used to stay within it. Leave it empty for Automatic. Applies when Studio next starts."
         error={problem ?? (gb === undefined ? 'A number of GB above 0, or empty for Automatic' : undefined)}
       />
-      <div className="studio-get-token-actions">
+      <div className="studio-actions">
         <Button size="small" disabled={fixed || gb === undefined || gb === m.savedGb} onClick={() => gb !== undefined && save(gb)}>Save</Button>
       </div>
     </div>
