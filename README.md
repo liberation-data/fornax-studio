@@ -153,7 +153,9 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
 - **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
-  ones; it applies at once and is kept. Desk's standard Settings window.
+  ones; it applies at once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the
+  models loaded here may hold together (24 GB by default). It applies when Studio next starts, and `FORNAX_STUDIO_BUDGET_GB`
+  wins over it. Load and Pin point here when a size is over it. Not shown in hosted Studio, where models run on the host's server.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
   engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
@@ -267,7 +269,7 @@ Settings, from the environment:
 | `FORNAX_STUDIO_STUB` | kinds of work answered by a stub that loads nothing, as `image,song,video` (or `chat`, `vision`, `transcription`): for trying the app without the GPU |
 | `FORNAX_STUDIO_FFMPEG` | the ffmpeg that makes a video's .mp4 (else the `PATH`'s) |
 | `GGML_VK_MAX_NODES_PER_SUBMIT` | Vulkan only: 8 unless set, so an LTX decode stays under amdgpu's compute timeout |
-| `FORNAX_STUDIO_BUDGET_GB` | the pool's memory budget (24) |
+| `FORNAX_STUDIO_BUDGET_GB` | the pool's memory budget; wins over the one saved in Settings → Memory (else that, else 24) |
 | `FORNAX_STUDIO_IDLE_MINUTES` | unload a model idle this long (15) |
 | `FORNAX_STUDIO_HOME` | where images, songs and videos are kept (`~/.fornax-studio`, in `outputs/`) |
 | `FORNAX_HOME`, `FORNAX_NATIVE`, `FORNAX_BACKEND` | for `npm run server:build`: the Fornax checkout, and which native libraries to ship |

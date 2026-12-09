@@ -463,3 +463,21 @@ export const cancelPull = (id: string) =>
 /** Whether the desktop app has given the backend a Hugging Face token (the page never sees the token itself). */
 export const hubStatus = (): Promise<{ tokenSet: boolean }> =>
   fetch('/api/hub', { cache: 'no-store' }).then(r => json<{ tokenSet: boolean }>(r))
+
+/**
+ * Studio's model budget (fornax4j#638): the one in force (`budgetBytes`), who chose it, what Settings saved for the next
+ * start (`savedGb`, null for none) and the default. Absent from a backend older than it, whose read then fails.
+ */
+export interface MemorySettings {
+  budgetBytes: number
+  source: 'property' | 'environment' | 'settings' | 'default'
+  savedGb: number | null
+  defaultGb: number
+}
+
+export const memorySettings = (): Promise<MemorySettings> =>
+  fetch('/api/settings/memory', { cache: 'no-store' }).then(r => json<MemorySettings>(r))
+
+/** Saves the budget for the next start, in GB; null goes back to the default. */
+export const saveBudget = (budgetGb: number | null): Promise<MemorySettings> =>
+  fetch('/api/settings/memory/budget', { method: 'POST', body: JSON.stringify({ budgetGb }) }).then(r => json<MemorySettings>(r))

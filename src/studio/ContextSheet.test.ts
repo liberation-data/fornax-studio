@@ -130,14 +130,14 @@ describe('the context sheet, as it is used', () => {
 
   it('says what is left of Studio\'s model budget, or on a server the server\'s, where a size won\'t fit', async () => {
     const tooBig = { ...fit(40960, false), memoryBytes: 7 * GB }
-    for (const [onServer, whose] of [[false, 'Studio’s'], [true, 'the server’s']] as const) {
+    for (const [onServer, whose, where] of [[false, 'Studio’s', ' (Settings → Memory)'], [true, 'the server’s', '']] as const) {
       cells = []
       asked = []
       render(qwen(), 'load', null, null, onServer)
       asked[0]!.answer([fit(8192), fit(32768), tooBig])
       await settle()
       render(qwen(), 'load', null, null, onServer)
-      expect(radios().options[2]!.description).toBe(`Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB left of ${whose} 24.0\u00a0GB model budget`)
+      expect(radios().options[2]!.description).toBe(`Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB left of ${whose} 24.0\u00a0GB model budget${where}`)
     }
   })
 

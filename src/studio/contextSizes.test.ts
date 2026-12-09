@@ -63,16 +63,16 @@ describe('what a size would take', () => {
 
   it('can\'t be chosen where it won\'t fit, and says why: the budget, not the memory free', () => {
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: 12 * GB, fits: false, reason: 'insufficient_memory' })))
-      .toEqual({ words: 'Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget', disabled: true })
+      .toEqual({ words: 'Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget (Settings → Memory)', disabled: true })
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: -1, fits: false, reason: 'insufficient_memory' })))
-      .toEqual({ words: 'Won’t fit: 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget', disabled: true })
+      .toEqual({ words: 'Won’t fit: 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget (Settings → Memory)', disabled: true })
     expect(estimateWords(estimate({ contextLength: 262144, fits: false, reason: 'context_too_large' })))
       .toEqual({ words: 'Longer than the model was trained for', disabled: true })
   })
 
   it('says a size over the whole budget is over it, whatever is loaded', () => {
     const big = estimate({ contextLength: 32768, memoryBytes: 29.1 * GB, fits: false, reason: 'insufficient_memory', availableBytes: 24 * GB })
-    expect(estimateWords(big).words).toBe('Won’t fit: needs about 29.1\u00a0GB, over Studio’s 24.0\u00a0GB model budget')
+    expect(estimateWords(big).words).toBe('Won’t fit: needs about 29.1\u00a0GB, over Studio’s 24.0\u00a0GB model budget (Settings → Memory)')
     expect(estimateWords(big, true).words).toBe('Won’t fit: needs about 29.1\u00a0GB, over the server’s 24.0\u00a0GB model budget')
   })
 
@@ -85,9 +85,9 @@ describe('what a size would take', () => {
 
   it('never says a size needs what it is held to, where the two round alike', () => {
     expect(estimateWords(estimate({ contextLength: 32768, memoryBytes: 24.01 * GB, fits: false, reason: 'insufficient_memory', availableBytes: 20 * GB })).words)
-      .toBe('Won’t fit: needs just over Studio’s 24.0\u00a0GB model budget')
+      .toBe('Won’t fit: needs just over Studio’s 24.0\u00a0GB model budget (Settings → Memory)')
     expect(estimateWords(estimate({ contextLength: 32768, memoryBytes: 6.001 * GB, fits: false, reason: 'insufficient_memory' })).words)
-      .toBe('Won’t fit: needs just over the 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget')
+      .toBe('Won’t fit: needs just over the 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget (Settings → Memory)')
   })
 
   it('names the server\'s budget on a server, and no figure where the budget isn\'t said', () => {
@@ -95,7 +95,7 @@ describe('what a size would take', () => {
       .toBe('Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of the server’s 24.0\u00a0GB model budget')
     expect(estimateWords(estimate({ contextLength: 8192, budgetBytes: 0 })).words).toBe('About 2.00\u00a0GB; 6.00\u00a0GB left of the model budget')
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: 12 * GB, fits: false, reason: 'insufficient_memory', budgetBytes: 0 })).words)
-      .toBe('Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of Studio’s model budget')
+      .toBe('Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of Studio’s model budget (Settings → Memory)')
   })
 
   it('says nothing, and holds nothing back, while it isn\'t known', () => {
@@ -121,7 +121,7 @@ describe('the picker\'s options', () => {
       [40960, estimate({ contextLength: 40960, memoryBytes: 7 * GB, fits: false, reason: 'insufficient_memory' })],
     ])
     expect(contextOptions(m, sizes, estimates, false).map(o => [o.value, o.disabled])).toEqual([['8192', false], ['32768', false], ['40960', true]])
-    expect(contextOptions(m, sizes, estimates, false)[2]?.description).toBe('Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget')
+    expect(contextOptions(m, sizes, estimates, false)[2]?.description).toBe('Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget (Settings → Memory)')
   })
 
   it('say nothing of a size where the estimates couldn\'t be read, and hold none back: the load says', () => {

@@ -65,12 +65,17 @@ export function estimateWords(e: ContextEstimate | undefined | null, onServer = 
   // Within what is left of the budget: the load would leave the machine under its floor of free memory, not the budget.
   if (needs && e.memoryBytes <= e.availableBytes)
     return { words: `Won’t fit: needs about ${needs}, within ${whose} ${budget}, but the machine hasn’t the memory free`, disabled: true }
+  // Studio's budget is set in Settings → Memory, so a size it holds back says where; a server's isn't Studio's to set.
+  const where = onServer ? '' : ` ${MEMORY_SETTING}`
   // More than the whole budget: what is loaded doesn't matter, so only the budget is said.
   if (needs && e.budgetBytes > 0 && e.memoryBytes > e.budgetBytes)
-    return { words: overWords(needs, e.budgetBytes, `${whose} ${budget}`), disabled: true }
+    return { words: overWords(needs, e.budgetBytes, `${whose} ${budget}`) + where, disabled: true }
   const left = `${bytes(e.availableBytes)} left of ${whose} ${budget}`
-  return { words: needs ? overWords(needs, e.availableBytes, `the ${left}`, left) : `Won’t fit: ${left}`, disabled: true }
+  return { words: (needs ? overWords(needs, e.availableBytes, `the ${left}`, left) : `Won’t fit: ${left}`) + where, disabled: true }
 }
+
+/** Where Studio's model budget is set, as a size it holds back points to it. */
+export const MEMORY_SETTING = '(Settings → Memory)'
 
 /**
  * A need over a limit; where the need rounds to the limit, "about" would say it needs no more than it is held to, so it
