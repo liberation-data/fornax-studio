@@ -11,6 +11,7 @@ import { KIND_WORDS, groupKinds, groupName, groupPinned, groupSize } from './mod
 import type { ModelGroup } from './modelGroups'
 import { idleLine, loadReason } from './modelActions'
 import type { ModelActions } from './modelActions'
+import { ModelAboutPanel } from './ModelAbout'
 import { listState, modelDetail, servedAs, sizeWords } from './modelList'
 import { licenseName } from './parts'
 
@@ -66,6 +67,7 @@ export function ModelDetail({ group, server, can, pending, failures, idle, act }
         <Fact term="Size">{sizeWords(groupSize(group))}</Fact>
         {resident > 0 && <Fact term="Memory">{bytes(resident)}</Fact>}
       </dl>
+      <ModelAboutPanel key={group.key} id={group.models[0].id} />
       {group.models.map(m => (
         <KindRow key={m.id} m={m} several={group.models.length > 1} server={server} can={can} busy={pending.has(m.id)}
           failure={failures.get(m.id)} act={act} />
