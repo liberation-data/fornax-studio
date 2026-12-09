@@ -6,7 +6,7 @@ import { DeskProvider } from '@liberation-data/desk/react'
 import { App, HintPanel, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS } from './dockIcons'
 import { glyphSvg, withHostImages } from './hostDock'
-import { HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
+import { HOST_ACCENT_TOKENS, HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
 import { Models } from './Models'
 import { StudioProvider } from './state'
@@ -140,17 +140,53 @@ describe('signing in', () => {
 })
 
 describe('the host’s theme', () => {
-  it('is worn with Studio’s own accent: every token but the accent is the host’s', () => {
+  const styled = () => {
     const set = new Map<string, string>()
     const root = {
       ownerDocument: {},
       style: { cssText: '', setProperty: (name: string, value: string) => set.set(name, value), removeProperty: (name: string) => set.delete(name), getPropertyValue: (name: string) => set.get(name) ?? '' },
       setAttribute: () => {}, removeAttribute: () => {}, getAttribute: () => null, dataset: {},
     } as unknown as HTMLElement
+    return { set, root }
+  }
+
+  it('is worn whole, its accent too, and Studio’s own colours follow that accent (fornax-studio#188)', () => {
+    const { set, root } = styled()
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff', '--desk-surface': '#111' } }, root)
     expect(set.get('--desk-surface')).toBe('#111')
-    expect(set.has('--desk-accent')).toBe(false)
-    expect(set.has('--desk-on-accent')).toBe(false)
+    expect(set.get('--desk-accent')).toBe('#00f')
+    expect(set.get('--desk-on-accent')).toBe('#fff')
+    for (const [name, value] of Object.entries(HOST_ACCENT_TOKENS)) expect(set.get(name), name).toBe(value)
+    expect(set.get('--studio-ember')).toBe('var(--desk-accent)')
+    expect(set.get('--studio-on-ember')).toBe('var(--desk-on-accent)')
+    // Studio's badge is its ember, so on the host's accent its ink is the accent's
+    expect(set.get('--desk-badge-ink')).toBe('var(--desk-on-accent)')
+  })
+
+  it('keeps a badge the host gives as the host gives it', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-badge': '#f00', '--desk-badge-ink': '#000' } }, root)
+    expect(set.get('--desk-badge-ink')).toBe('#000')
+  })
+
+  it('inks Studio’s badge, the host’s accent, with the accent’s ink though the host gives a badge ink for a badge it does not give', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#ff0', '--desk-on-accent': '#000', '--desk-badge-ink': '#fff' } }, root)
+    expect(set.get('--desk-badge-ink')).toBe('var(--desk-on-accent)')
+  })
+
+  it('takes the accent’s ink off the badge when a later theme gives a badge of its own without an ink', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f' } }, root)
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-badge': '#f00' } }, root)
+    expect(set.has('--desk-badge-ink')).toBe(false)
+  })
+
+  it('leaves Studio’s own colours to it when the host gives no accent, and takes them back when a later theme drops it', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff' } }, root)
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
+    for (const name of [...Object.keys(HOST_ACCENT_TOKENS), '--desk-badge-ink']) expect(set.has(name), name).toBe(false)
   })
 
   it('says on the root whether the host gave a wallpaper, for the desk to show it in place of Studio’s wall', () => {
