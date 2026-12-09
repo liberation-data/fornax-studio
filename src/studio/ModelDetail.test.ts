@@ -82,6 +82,11 @@ describe('a model\'s detail', () => {
     expect(drawn([model('chat:a', 'a')])).not.toContain('studio-badge')
   })
 
+  it('reads what Studio keeps about the model, once for all its kinds (fornax-studio#191)', () => {
+    const html = drawn([model('chat:vl', 'VL'), model('vision:vl', 'VL', { kind: 'vision' })])
+    expect(html.match(/Reading what Studio keeps about it…/g)).toHaveLength(1)
+  })
+
   it('says a kind no window here runs is on the server for its other apps', () => {
     expect(drawn([model('speech:kokoro', 'Kokoro', { kind: 'speech', parts: [] })], { server: SERVER }))
       .toContain(`<dd>${SERVER}, for its other apps</dd>`)

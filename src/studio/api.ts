@@ -135,6 +135,30 @@ async function json<T>(res: Response): Promise<T> {
 export const loadStatus = (): Promise<Status> =>
   fetch('/api/models', { cache: 'no-store', signal: AbortSignal.timeout(15_000) }).then(r => json<Status>(r))
 
+/**
+ * What Studio keeps about a model, shared by every kind of it (the Models list's row): the summary of its Hugging Face
+ * card, kept once fetched so it reads offline; the person's notes; and how it has been used here (the backend's GET
+ * /api/models/about, fornax4j#678).
+ */
+export interface ModelAbout {
+  key: string
+  description: { text: string; repo: string; url: string } | null
+  /** Why there is no description yet: the card couldn't be read (offline, refused); asked again next time. */
+  descriptionProblem: string | null
+  notes: string
+  usage: { uses: number; lastUsed: string; tokensPerSecond: number | null; firstTokenSeconds: number | null } | null
+}
+
+/** What Studio keeps about a model, or null from a backend older than it (a 404). */
+export const loadModelAbout = async (id: string, signal?: AbortSignal): Promise<ModelAbout | null> => {
+  const res = await fetch(`/api/models/about?id=${encodeURIComponent(id)}`, { cache: 'no-store', signal })
+  return res.status === 404 ? null : json<ModelAbout>(res)
+}
+
+/** Saves the person's notes on a model ('' removes them); the answer is what is kept about it now. */
+export const saveModelNotes = (id: string, notes: string) =>
+  fetch('/api/models/notes', { method: 'POST', body: JSON.stringify({ id, notes }) }).then(r => json<ModelAbout>(r))
+
 /** Loads a model, with a context of `contextLength` tokens where it takes one, else the default. */
 export const loadModel = (id: string, contextLength?: number) =>
   fetch('/api/models/load', { method: 'POST', body: JSON.stringify(sized({ id }, contextLength)) }).then(r => json<{ loadSeconds: number | null }>(r))
