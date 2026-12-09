@@ -20,8 +20,10 @@ describe('a set\'s failure in its row', () => {
 
 describe('a set\'s kind in its row', () => {
   it('says a kind Studio has no window for is for the server\'s other apps (fornax-studio#147)', () => {
-    const kind = (k: 'speech' | 'image') => renderToStaticMarkup(createElement(SetKind, { kind: k }))
+    const kind = (k: 'speech' | 'embedding' | 'image') => renderToStaticMarkup(createElement(SetKind, { kind: k }))
     expect(kind('speech')).toBe('<div class="studio-model-name"><span>Speech</span><span class="desk-text-caption desk-text-muted">For its other apps</span></div>')
+    // an embedding set (fornax-studio#105), offered only with a server: Worlds and other apps embed with it
+    expect(kind('embedding')).toBe('<div class="studio-model-name"><span>Embedding</span><span class="desk-text-caption desk-text-muted">For its other apps</span></div>')
     expect(kind('image')).toBe('Image')
   })
 })
