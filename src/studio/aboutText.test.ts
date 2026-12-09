@@ -1,16 +1,16 @@
 import { aboutText } from '@liberation-data/desk/react'
 import { describe, expect, it } from 'vitest'
-import { aboutSections, DISPLAY_GPU_NOTE, ROCM_GUIDE, revealsHome, shortAbout } from './aboutText'
+import { aboutSections, DISPLAY_GPU_NOTE, modelsRunOn, ON_SERVER_NOTE, ROCM_GUIDE, revealsHome, shortAbout } from './aboutText'
 import type { AboutFacts } from './aboutText'
 
 const NONE: AboutFacts = {
   studio: null, packaged: true, electron: null, chromium: null, node: null, system: null, displayGpu: null, displayGpuDriver: null, answering: true,
-  java: null, libraries: null, stubs: [], models: null, modelsBytes: null, fornax: null, fornaxCommit: null, engines: [], backend: null, gpu: null,
-  gpuDriver: null, logs: null, outputs: null, rocm: false,
+  java: null, libraries: null, stubs: [], models: null, modelsBytes: null, fornax: null, fornaxCommit: null, engines: [], backend: null, devices: [],
+  devicesOnServer: false, logs: null, outputs: null, rocm: false,
 }
 const SOME: AboutFacts = {
   ...NONE, studio: '0.2.1', fornax: '0.4.0', fornaxCommit: 'd955e5a', engines: [{ name: 'llama.cpp', version: 'b9000' }], backend: 'Vulkan',
-  gpu: 'Radeon', gpuDriver: 'RADV 26', java: '25', models: '~/hub', modelsBytes: 2 * 1024 ** 3, logs: '/tmp/log',
+  devices: [{ type: 'integrated_gpu', label: 'Radeon (Vulkan, RADV 26, 70 GB)' }, { type: 'cpu', label: 'Ryzen (CPU, 128 GB)' }], java: '25', models: '~/hub', modelsBytes: 2 * 1024 ** 3, logs: '/tmp/log',
 }
 const aboutRows = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts.map(x => [x.name, x.value] as const))
 const engine = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts).find(x => x.name === 'GPU engine')
@@ -20,7 +20,7 @@ const row = (f: AboutFacts, name: string) => aboutRows(f).find(([n]) => n === na
 describe('about', () => {
   it('says unknown for everything it wasn\'t told, and leaves no line out', () => {
     for (const [name, value] of aboutRows(NONE)) expect(value, name).toContain('unknown')
-    expect(aboutRows(NONE).map(([n]) => n)).toEqual(['GPU engine', 'GPU', 'Native libraries', 'Fornax4j Studio', 'Fornax4j', 'llama.cpp',
+    expect(aboutRows(NONE).map(([n]) => n)).toEqual(['GPU engine', 'Models run on', 'Native libraries', 'Fornax4j Studio', 'Fornax4j', 'llama.cpp',
       'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp', 'Java', 'Electron', 'System', 'Display GPU', 'Models', 'Outputs', 'Logs'])
   })
   it('says what it was told', () => {
@@ -29,7 +29,7 @@ describe('about', () => {
     expect(row(SOME, 'llama.cpp')).toBe('b9000')
     expect(row(SOME, 'stable-diffusion.cpp')).toBeUndefined()
     expect(row(SOME, 'GPU engine')).toBe('Vulkan')
-    expect(row(SOME, 'GPU')).toBe('Radeon, driver RADV 26')
+    expect(row(SOME, 'Models run on')).toBe('Radeon (Vulkan, RADV 26, 70 GB)')
     expect(row(SOME, 'Models')).toMatch(/^~\/hub \(2(\.\d+)? GB\)$/)
     expect(row({ ...SOME, packaged: false }, 'Fornax4j Studio')).toBe('0.2.1 (not packaged)')
     expect(row({ ...SOME, stubs: ['chat', 'song'] }, 'GPU engine')).toBe('Vulkan, stubs: chat, song')
@@ -69,6 +69,18 @@ describe('about', () => {
     expect(copied).toContain('Logs: /tmp/log')
     // Shortened by about.cjs, a path in this home is copied as it is.
     expect(aboutText({ name: 'Fornax4j Studio' }, aboutSections(SOME))).toContain('Models: ~/hub')
+  })
+  it('says what models run on: the GPUs, else the CPU, else what there is, and where', () => {
+    const gpu = { type: 'gpu', label: 'RTX 6000 (CUDA, 96 GB)' }, igpu = { type: 'integrated_gpu', label: 'Radeon (Vulkan, 70 GB)' }
+    const cpu = { type: 'cpu', label: 'Ryzen (CPU, 128 GB)' }, blas = { type: 'accelerator', label: 'BLAS' }
+    expect(modelsRunOn([gpu, igpu, cpu, blas])).toBe('RTX 6000 (CUDA, 96 GB); Radeon (Vulkan, 70 GB)')
+    expect(modelsRunOn([cpu, blas])).toBe('Ryzen (CPU, 128 GB)')
+    expect(modelsRunOn([blas])).toBe('BLAS')
+    expect(modelsRunOn([])).toBe('unknown')
+    const models = (f: AboutFacts) => aboutSections(f).flatMap(s => s.facts).find(x => x.name === 'Models run on')
+    expect(models(SOME)?.note).toBeUndefined()
+    expect(models({ ...SOME, devicesOnServer: true })?.note).toBe(ON_SERVER_NOTE)
+    expect(aboutText({ name: 'Fornax4j Studio' }, aboutSections({ ...SOME, devicesOnServer: true }))).not.toContain(ON_SERVER_NOTE)
   })
   it('has a short form for the title', () => {
     expect(shortAbout(null)).toBe('Fornax4j Studio')

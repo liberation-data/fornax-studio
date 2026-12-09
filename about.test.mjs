@@ -31,13 +31,28 @@ describe('aboutFacts', () => {
   })
 
   it('says null, not a guess, for what the backend doesn\'t tell', async () => {
-    expect(await aboutFacts(given(HEALTH))).toMatchObject({ fornax: null, fornaxCommit: null, engines: [], backend: null, gpu: null, gpuDriver: null, modelsBytes: null })
+    expect(await aboutFacts(given(HEALTH))).toMatchObject({ fornax: null, fornaxCommit: null, engines: [], backend: null, devices: [], devicesOnServer: false, modelsBytes: null })
   })
 
   it('tells them once the backend does', async () => {
     const f = await aboutFacts(given({ ...HEALTH, fornaxVersion: '0.4.0', fornaxCommit: 'd955e5a', engines: [{ name: 'llama.cpp', version: 'b9000' }, { name: 'x' }, null, 7],
-      gpuBackend: 'Vulkan', gpuName: 'Radeon 8060S', gpuDriver: 'RADV 26.2' }))
-    expect(f).toMatchObject({ fornax: '0.4.0', fornaxCommit: 'd955e5a', engines: [{ name: 'llama.cpp', version: 'b9000' }, { name: 'x', version: null }], backend: 'Vulkan', gpu: 'Radeon 8060S', gpuDriver: 'RADV 26.2' })
+      gpuBackend: 'Vulkan', devices: [{ name: 'Vulkan0', backend: 'Vulkan', type: 'integrated_gpu', label: 'Radeon 8060S (Vulkan, radv Mesa 26.2, 70 GB)' },
+        { label: 7 }, null, { type: 3, label: ' CPU ' }] }))
+    expect(f).toMatchObject({ fornax: '0.4.0', fornaxCommit: 'd955e5a', engines: [{ name: 'llama.cpp', version: 'b9000' }, { name: 'x', version: null }], backend: 'Vulkan',
+      devices: [{ type: 'integrated_gpu', label: 'Radeon 8060S (Vulkan, radv Mesa 26.2, 70 GB)' }, { type: null, label: 'CPU' }], devicesOnServer: false })
+  })
+
+  it('says what models run on there where they run on a server, as the backend asks it', async () => {
+    const here = [{ type: 'gpu', label: 'This GPU (Vulkan)' }]
+    const there = [{ type: 'gpu', label: 'NVIDIA RTX 6000 (CUDA, 96 GB)' }]
+    const answers = { '/api/health': { ...HEALTH, devices: here }, '/api/placement': { placement: 'server', devices: there } }
+    const fetchImpl = vi.fn(async url => ({ ok: true, json: async () => answers[new URL(url).pathname] }))
+    expect(await aboutFacts(given(null, { fetchImpl }))).toMatchObject({ devices: there, devicesOnServer: true })
+    answers['/api/placement'] = { placement: 'local', devices: [] }
+    expect(await aboutFacts(given(null, { fetchImpl }))).toMatchObject({ devices: here, devicesOnServer: false })
+    answers['/api/placement'] = { placement: 'server' }   // a backend from before devices
+    expect(await aboutFacts(given(null, { fetchImpl }))).toMatchObject({ devices: [], devicesOnServer: true })
+    expect(fetchImpl.mock.calls.every(([, init]) => init.headers['x-fornax-studio-secret'] === 's3cret')).toBe(true)
   })
 
   it.each([
