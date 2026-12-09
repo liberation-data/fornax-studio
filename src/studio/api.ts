@@ -465,19 +465,20 @@ export const hubStatus = (): Promise<{ tokenSet: boolean }> =>
   fetch('/api/hub', { cache: 'no-store' }).then(r => json<{ tokenSet: boolean }>(r))
 
 /**
- * Studio's model budget (fornax4j#638): the one in force (`budgetBytes`), who chose it, what Settings saved for the next
- * start (`savedGb`, null for none) and the default. Absent from a backend older than it, whose read then fails.
+ * Studio's model budget (fornax4j#638): the one in force (`budgetBytes`) and who chose it, what Settings saved for the
+ * next start (`savedGb`, null for Automatic), and the machine's (`automatic`), which a start with none saved takes, with
+ * how it was arrived at. Absent from a backend older than it, whose read then fails.
  */
 export interface MemorySettings {
   budgetBytes: number
-  source: 'property' | 'environment' | 'settings' | 'default'
+  source: 'property' | 'environment' | 'settings' | 'machine' | 'default'
   savedGb: number | null
-  defaultGb: number
+  automatic: { bytes: number; source: 'set' | 'machine' | 'default'; reason: string }
 }
 
 export const memorySettings = (): Promise<MemorySettings> =>
   fetch('/api/settings/memory', { cache: 'no-store' }).then(r => json<MemorySettings>(r))
 
-/** Saves the budget for the next start, in GB; null goes back to the default. */
+/** Saves the budget for the next start, in GB; null goes back to Automatic, the machine's. */
 export const saveBudget = (budgetGb: number | null): Promise<MemorySettings> =>
   fetch('/api/settings/memory/budget', { method: 'POST', body: JSON.stringify({ budgetGb }) }).then(r => json<MemorySettings>(r))

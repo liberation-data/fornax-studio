@@ -8,31 +8,35 @@ import { bytes } from './format'
 
 const GB = 2 ** 30
 
-/** A budget as typed, in GB: a number above 0, else null. */
-export function typedBudget(text: string): number | null {
+/** A budget as typed, in GB: empty is Automatic (null); a number above 0; anything else is refused (undefined). */
+export function typedBudget(text: string): number | null | undefined {
+  if (text.trim() === '') return null
   const gb = Number(text.trim())
-  return text.trim() !== '' && Number.isFinite(gb) && gb > 0 ? gb : null
+  return Number.isFinite(gb) && gb > 0 ? gb : undefined
 }
+
+/** The figure a field shows for a budget saved, in GB, as it was typed; empty for Automatic. */
+export const budgetText = (savedGb: number | null): string => (savedGb == null ? '' : String(savedGb))
 
 /** What the section says of the budget: the one in force and who chose it, and what the next start takes. */
 export function budgetWords(m: Memory): string[] {
-  const now = `Models loaded here may hold up to ${bytes(m.budgetBytes)} of memory now`
-  const by = m.source === 'default' ? ' (the default)' : m.source === 'settings' ? ' (set here)' : ''
-  const lines = [`${now}${by}.`]
+  const by = m.source === 'settings' ? ' (set here)' : m.source === 'machine' || m.source === 'default' ? ' (Automatic)' : ''
+  const lines = [`Models loaded here may hold up to ${bytes(m.budgetBytes)} of memory now${by}.`]
   if (m.source === 'property' || m.source === 'environment') {
     const name = m.source === 'property' ? 'fornax.studio.budget' : 'FORNAX_STUDIO_BUDGET_GB'
     lines.push(`${name} sets it when Studio starts, and wins over the budget saved here.`)
     return lines
   }
-  const next = m.savedGb ?? m.defaultGb
-  if (Math.round(next * GB) !== m.budgetBytes) lines.push(`From the next start: ${bytes(next * GB)}.`)
+  lines.push(`Automatic is ${bytes(m.automatic.bytes)}: ${m.automatic.reason}.`)
+  const next = m.savedGb != null ? Math.round(m.savedGb * GB) : m.automatic.bytes
+  if (next !== m.budgetBytes) lines.push(`From the next start: ${bytes(next)}${m.savedGb == null ? ' (Automatic)' : ''}.`)
   return lines
 }
 
 /**
  * Settings → Memory: Studio's model budget, how much memory the models it loads here may hold together. Fornax's pool
- * unloads the least recently used to stay within it. It takes its budget when Studio starts, so a change applies then.
- * A model larger than the budget can't be loaded here.
+ * unloads the least recently used to stay within it. Left empty, it is Automatic: the machine's, as Fornax works it out.
+ * The pool takes its budget when Studio starts, so a change applies then.
  */
 export function MemorySettings() {
   const [m, setM] = useState<Memory | null>(null)
@@ -43,7 +47,7 @@ export function MemorySettings() {
   useEffect(() => {
     memorySettings().then(got => {
       setM(got)
-      setText(String(got.savedGb ?? got.budgetBytes / GB))
+      setText(budgetText(got.savedGb))
     }, (e: unknown) => setFailure(e instanceof Error ? e.message : String(e)))
   }, [])
 
@@ -51,7 +55,7 @@ export function MemorySettings() {
     setProblem(null)
     saveBudget(gb).then(got => {
       setM(got)
-      setText(String(got.savedGb ?? got.defaultGb))
+      setText(budgetText(got.savedGb))
     }, (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)))
   }
 
@@ -65,15 +69,15 @@ export function MemorySettings() {
       <TextField
         label="Model budget, in GB"
         inputMode="decimal"
+        placeholder={`Automatic (${bytes(m.automatic.bytes)})`}
         value={text}
         disabled={fixed}
         onChange={e => setText(e.target.value)}
-        help={`How much memory the models loaded here may hold together; Fornax unloads the least recently used to stay within it. A model larger than it can't be loaded. Applies when Studio next starts. Default ${m.defaultGb} GB.`}
-        error={problem ?? (text.trim() !== '' && gb == null ? 'A number of GB above 0' : undefined)}
+        help="How much memory the models loaded here may hold together; Fornax unloads the least recently used to stay within it. Leave it empty for Automatic. Applies when Studio next starts."
+        error={problem ?? (gb === undefined ? 'A number of GB above 0, or empty for Automatic' : undefined)}
       />
       <div className="studio-get-token-actions">
-        <Button size="small" disabled={fixed || gb == null || gb === m.savedGb} onClick={() => gb != null && save(gb)}>Save</Button>
-        {m.savedGb != null && <Button size="small" intent="quiet" disabled={fixed} onClick={() => save(null)}>Use the default</Button>}
+        <Button size="small" disabled={fixed || gb === undefined || gb === m.savedGb} onClick={() => gb !== undefined && save(gb)}>Save</Button>
       </div>
     </div>
   )
