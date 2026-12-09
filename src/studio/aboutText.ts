@@ -22,12 +22,19 @@ export interface AboutFacts {
   readonly fornaxCommit: string | null
   readonly engines: readonly { readonly name: string; readonly version: string | null }[]
   readonly backend: string | null
-  readonly gpu: string | null
-  readonly gpuDriver: string | null
+  /** What models run on, as the backend says: this computer's devices, or the server's where models run there. */
+  readonly devices: readonly AboutDevice[]
+  readonly devicesOnServer: boolean
   /** Whether ROCm is on this machine, whatever the engines are built for. */
   readonly rocm: boolean
   readonly logs: string | null
   readonly outputs: string | null
+}
+
+/** A device models run on: its type (`cpu`, `gpu`, `integrated_gpu`, `accelerator`, `other`) and one line for people. */
+export interface AboutDevice {
+  readonly type: string | null
+  readonly label: string
 }
 
 /** The app's name, as people read it. The internal one, "Fornax Studio", stays (main.cjs, package.json): it names the
@@ -36,7 +43,20 @@ export const STUDIO_NAME = 'Fornax4j Studio'
 export const UNKNOWN = 'unknown'
 
 /** What the Display GPU row is: the GPU this app's windows draw with, which may not be the one models run on (fornax-studio#163). */
-export const DISPLAY_GPU_NOTE = 'What this window draws with. Models run on the engines’ own GPU.'
+export const DISPLAY_GPU_NOTE = 'What this window draws with, which may not be what models run on.'
+/** The note on Models run on, where they run on a server. */
+export const ON_SERVER_NOTE = 'On the Fornax4j server models run on'
+
+/**
+ * What models run on, for About: the GPUs, where there are any, as llama.cpp would use them; else the CPU; else what
+ * there is. Unknown where the backend doesn't say (one from before it did, or not yet).
+ */
+export function modelsRunOn(devices: readonly AboutDevice[]): string {
+  const gpus = devices.filter(d => d.type === 'gpu' || d.type === 'integrated_gpu')
+  const cpus = devices.filter(d => d.type === 'cpu')
+  const shown = gpus.length ? gpus : cpus.length ? cpus : devices
+  return shown.length ? shown.map(d => d.label).join('; ') : UNKNOWN
+}
 const or = (value: string | null | undefined) => value ?? UNKNOWN
 /** The engines Studio ships, shown as unknown when the backend doesn't say them (one from before it did). */
 const ENGINES = ['llama.cpp', 'stable-diffusion.cpp', 'acestep.cpp', 'yue2.cpp', 'whisper.cpp']
@@ -64,7 +84,7 @@ export function aboutSections(f: AboutFacts): readonly AboutSection[] {
       ...(onVulkan && f.rocm
         ? [fact('GPU engine', engine, 'ROCm is installed too. It is faster for long video, with engines built for it.', { label: 'Fornax4j on ROCm', url: ROCM_GUIDE })]
         : [fact('GPU engine', engine)]),
-      fact('GPU', `${or(f.gpu)}, driver ${or(f.gpuDriver)}`),
+      fact('Models run on', modelsRunOn(f.devices), f.devicesOnServer ? ON_SERVER_NOTE : undefined),
       pathFact('Native libraries', or(f.libraries)),
     ] },
     { title: 'Components', facts: [

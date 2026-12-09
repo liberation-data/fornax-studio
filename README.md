@@ -155,7 +155,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 - **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
   ones; it applies at once and is kept. Desk's standard Settings window.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
-  engine, the GPU, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
+  engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
 - **Logs** (Window menu): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the

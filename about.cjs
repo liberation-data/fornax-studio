@@ -154,8 +154,18 @@ function rocmInstalled(platform, readdir = fs.readdirSync) {
   });
 }
 
+/** The devices a backend says, as About shows them: each one's type and label, strings only; at most 16. */
+function devicesOf(listed) {
+  if (!Array.isArray(listed)) return [];
+  return listed.slice(0, 16).flatMap(d => (typeof d?.label === 'string' && d.label.trim() ? [{ type: typeof d.type === 'string' ? d.type : null, label: d.label.trim() }] : []));
+}
+
 async function aboutFacts({ app, versions, system, gpuInfo, webglRenderer, backend, secret, homes, logPath, outputs, platform = process.platform, readdir, fetchImpl = fetch }) {
-  const [health, gpu] = await Promise.all([readJson(`${backend}/api/health`, secret, fetchImpl), displayGpu(gpuInfo, webglRenderer)]);
+  const [health, placement, gpu] = await Promise.all([readJson(`${backend}/api/health`, secret, fetchImpl),
+    readJson(`${backend}/api/placement`, secret, fetchImpl), displayGpu(gpuInfo, webglRenderer)]);
+  // what models run on: the server's devices where they run there, as its health says (the backend asks it), else this
+  // computer's; an older backend says neither
+  const onServer = placement?.placement === 'server';
   const root = str(health?.cacheRoot);
   const short = value => shortened(str(value), homes);
   return {
@@ -167,10 +177,11 @@ async function aboutFacts({ app, versions, system, gpuInfo, webglRenderer, backe
     libraries: short(health?.fornaxLibraryPath),
     stubs: Array.isArray(health?.stubs) ? health.stubs.map(short).filter(Boolean) : [],
     models: short(root), modelsBytes: root ? await recentBytes(root) : null,
-    // An older backend doesn't say the commit or the engines, and none says gpuName or gpuDriver yet: shown as unknown.
+    // An older backend doesn't say the commit, the engines or the devices: shown as unknown.
     fornax: short(health?.fornaxVersion), fornaxCommit: short(health?.fornaxCommit),
     engines: (Array.isArray(health?.engines) ? health.engines : []).slice(0, 20).flatMap(e => (short(e?.name) ? [{ name: short(e.name), version: short(e.version) }] : [])),
-    backend: short(health?.gpuBackend), gpu: short(health?.gpuName), gpuDriver: short(health?.gpuDriver),
+    backend: short(health?.gpuBackend),
+    devices: devicesOf(onServer ? placement?.devices : health?.devices), devicesOnServer: onServer,
     rocm: rocmInstalled(platform, readdir),
     logs: short(logPath), outputs: short(outputs),
   };
