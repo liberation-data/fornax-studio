@@ -275,6 +275,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
           action={sizing.action}
           above={sizing.above}
           idle={idle}
+          onServer={placement?.placement === 'server'}
           onCancel={() => setSizing(null)}
           onChoose={n => {
             setSizing(null)

@@ -55,18 +55,33 @@ describe('a size in words', () => {
 })
 
 describe('what a size would take', () => {
-  it('says the memory it needs and what is free, where it fits', () => {
-    expect(estimateWords(estimate({ contextLength: 8192 }))).toEqual({ words: 'About 2.00\u00a0GB; 6.00\u00a0GB free', disabled: false })
-    expect(estimateWords(estimate({ contextLength: 8192, memoryBytes: -1 }))).toEqual({ words: '6.00\u00a0GB free', disabled: false })
+  it('says the memory it needs and what is left of the model budget, where it fits', () => {
+    expect(estimateWords(estimate({ contextLength: 8192 })))
+      .toEqual({ words: 'About 2.00\u00a0GB; 6.00\u00a0GB left of the 24.0\u00a0GB model budget', disabled: false })
+    expect(estimateWords(estimate({ contextLength: 8192, memoryBytes: -1 })).words).toBe('6.00\u00a0GB left of the 24.0\u00a0GB model budget')
   })
 
-  it('can\'t be chosen where it won\'t fit, and says why', () => {
+  it('can\'t be chosen where it won\'t fit, and says why: the budget, not the memory free', () => {
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: 12 * GB, fits: false, reason: 'insufficient_memory' })))
-      .toEqual({ words: 'Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB free', disabled: true })
+      .toEqual({ words: 'Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget', disabled: true })
     expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: -1, fits: false, reason: 'insufficient_memory' })))
-      .toEqual({ words: 'Won’t fit: 6.00\u00a0GB free', disabled: true })
+      .toEqual({ words: 'Won’t fit: 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget', disabled: true })
     expect(estimateWords(estimate({ contextLength: 262144, fits: false, reason: 'context_too_large' })))
       .toEqual({ words: 'Longer than the model was trained for', disabled: true })
+  })
+
+  it('says a size over the whole budget is over it, whatever is loaded', () => {
+    const big = estimate({ contextLength: 32768, memoryBytes: 29.1 * GB, fits: false, reason: 'insufficient_memory', availableBytes: 24 * GB })
+    expect(estimateWords(big).words).toBe('Won’t fit: needs about 29.1\u00a0GB, over Studio’s 24.0\u00a0GB model budget')
+    expect(estimateWords(big, true).words).toBe('Won’t fit: needs about 29.1\u00a0GB, over the server’s 24.0\u00a0GB model budget')
+    expect(estimateWords({ ...big, memoryBytes: 24 * GB }).words, 'no more than the budget: what is left of it')
+      .toBe('Won’t fit: needs about 24.0\u00a0GB, 24.0\u00a0GB left of Studio’s 24.0\u00a0GB model budget')
+  })
+
+  it('names the server\'s budget on a server, and no figure where the budget isn\'t said', () => {
+    expect(estimateWords(estimate({ contextLength: 131072, memoryBytes: 12 * GB, fits: false, reason: 'insufficient_memory' }), true).words)
+      .toBe('Won’t fit: needs about 12.0\u00a0GB, 6.00\u00a0GB left of the server’s 24.0\u00a0GB model budget')
+    expect(estimateWords(estimate({ contextLength: 8192, budgetBytes: 0 })).words).toBe('About 2.00\u00a0GB; 6.00\u00a0GB left of the model budget')
   })
 
   it('says nothing, and holds nothing back, while it isn\'t known', () => {
@@ -92,7 +107,7 @@ describe('the picker\'s options', () => {
       [40960, estimate({ contextLength: 40960, memoryBytes: 7 * GB, fits: false, reason: 'insufficient_memory' })],
     ])
     expect(contextOptions(m, sizes, estimates, false).map(o => [o.value, o.disabled])).toEqual([['8192', false], ['32768', false], ['40960', true]])
-    expect(contextOptions(m, sizes, estimates, false)[2]?.description).toBe('Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB free')
+    expect(contextOptions(m, sizes, estimates, false)[2]?.description).toBe('Won’t fit: needs about 7.00\u00a0GB, 6.00\u00a0GB left of Studio’s 24.0\u00a0GB model budget')
   })
 
   it('say nothing of a size where the estimates couldn\'t be read, and hold none back: the load says', () => {
