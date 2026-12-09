@@ -22,6 +22,12 @@ export interface Part {
   present: boolean
 }
 
+/** A language a model's prompt can name, as its `languages` default lists them (LFM3-Audio's, fornax4j#660). */
+export interface LanguageChoice {
+  code: string
+  name: string
+}
+
 export interface Model {
   id: string
   kind: Kind
@@ -30,7 +36,7 @@ export interface Model {
   available: boolean
   sizeBytes: number
   parts: Part[]
-  defaults: Record<string, number | string | boolean>
+  defaults: Record<string, number | string | boolean | readonly LanguageChoice[]>
   loaded: boolean
   inUse: boolean
   loading: boolean

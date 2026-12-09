@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Checkbox, Pane, Split, Table, TextField, useWindowProgress } from '@liberation-data/desk/react'
+import { Button, Checkbox, Pane, PopUpButton, Split, Table, TextField, useWindowProgress } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TranscriptWord } from './api'
@@ -10,7 +10,7 @@ import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 import {
   TRANSCRIBE_RATE, audioStart, cannotTranscribe, clock, cutShortNote, dataUrl, encodeWav, endRun, failureWords, isWavBytes,
-  languageOk, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, offersWordTimes, runPhase, saysSure, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
+  languageChoices, languageOk, languageWords, leastSeconds, lengthEstimated, mixDown, modelHint, noWordTimes, offersWordTimes, runPhase, saysSure, startRun, stepRun, takesLanguage, timesWords, tooLong, transcribeRequest, wavTooBig,
 } from './transcription'
 import type { Run } from './transcription'
 
@@ -105,7 +105,8 @@ export function TranscribeWindow() {
   const serverMode = useServerMode('transcription')
   const model = chosen('transcription')
   const timed = offersWordTimes(model, status?.models ?? [])
-  const spoken = takesLanguage(model)
+  const spoken = takesLanguage(model, serverMode.on != null)
+  const choices = languageChoices(model)
   const cannot = cannotTranscribe(status)
   const [clip, setClip] = useState<Clip | null>(null)
   const [reading, setReading] = useState(false)
@@ -154,7 +155,7 @@ export function TranscribeWindow() {
     abort.current = controller
     setAskedWords(timed && words)
     try {
-      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: timed && words }), e => {
+      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: timed && words }, serverMode.on != null), e => {
         current = stepRun(current, e)
         setRun(current)
         if (e.event === 'status' && current.state === 'loaded') refresh()
@@ -175,7 +176,9 @@ export function TranscribeWindow() {
   const failure = problem ?? run?.problem ?? null
   const modelName = status?.models.find(m => m.id === run?.model)?.name ?? model?.name ?? 'the model'
   const hint = modelHint(model)
-  const languageGood = !spoken || languageOk(language)
+  // a list's language is chosen from it, so always good: one it doesn't have (a Whisper code) shows as Automatic
+  const languageGood = !spoken || choices != null || languageOk(language)
+  const listed = choices?.some(c => c.code === language) ? language : 'auto'
 
   const wordColumns = useMemo<Column<TranscriptWord & { at: string }>[]>(() => [
     { key: 'start', header: 'Start', numeric: true, width: '6rem', render: w => clock(w.start) },
@@ -217,9 +220,17 @@ export function TranscribeWindow() {
         {clip && <audio className="studio-transcribe-audio" controls src={playable} preload="metadata" />}
         <span className="desk-help">Sent as a 16 kHz mono WAV, the models’ own rate. A WAV the page can’t decode, or too long for that, is sent as it is if it fits.</span>
       </div>
-      <TextField label="Language" placeholder="Detect" value={spoken ? language : ''} onChange={e => setLanguage(e.target.value)} disabled={busy || !spoken}
-        help={!spoken ? `${model?.name ?? 'This model'} ${timesWords(model) ? 'hears English only' : 'detects the language itself'}.`
-          : languageGood ? 'The language spoken, as de or en; empty to detect it.' : 'A language code, as de, en or ja.'} />
+      {choices ? (
+        <>
+          <PopUpButton label="Language" size="small" value={spoken ? listed : 'auto'} onChange={setLanguage} disabled={busy || !spoken}
+            options={[{ value: 'auto', label: 'Automatic' }, ...choices.map(c => ({ value: c.code, label: c.name }))]} />
+          <span className="desk-help">{languageWords(model, serverMode.on != null)}</span>
+        </>
+      ) : (
+        <TextField label="Language" placeholder="Detect" value={spoken ? language : ''} onChange={e => setLanguage(e.target.value)} disabled={busy || !spoken}
+          help={!spoken ? `${model?.name ?? 'This model'} ${timesWords(model) ? 'hears English only' : 'detects the language itself'}.`
+            : languageGood ? 'The language spoken, as de or en; empty to detect it.' : 'A language code, as de, en or ja.'} />
+      )}
       <Checkbox checked={timed && words} onChange={setWords} disabled={busy || !timed} label="Word times"
         description={timed ? 'When each word starts and ends.' : `${model?.name ?? 'This model'} gives the text only.`} />
       <div className="studio-actions">

@@ -122,5 +122,24 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     expect(html).toContain('base.en hears English only.')
     expect(html).toContain('base.en gives the text only.')
   })
+
+  it('in Transcribe, offers LFM3-Audio\'s languages on this computer, and says a server detects it (fornax4j#660)', () => {
+    const languages = [{ code: 'de', name: 'German' }, { code: 'ja', name: 'Japanese' }]
+    const model = { ...image, id: 'transcription:lfm3-audio', name: 'LFM3-Audio', kind: 'transcription' as const, engine: 'llama.cpp',
+      defaults: { words: false, languages } }
+    studio.current = { ...studio.current, status: { models: [model], stubs: [], server: null }, chosen: () => model }
+    placement.current = placed('local')
+    const here = renderToStaticMarkup(createElement(TranscribeWindow))
+    expect(here).toContain('The language spoken, or Automatic for LFM3-Audio to detect it.')
+    const languageButton = (html: string) => html.match(/<button [^>]*class="desk-popup-button"[^>]*><span [^>]*>Automatic</)?.[0] ?? ''
+    expect(languageButton(here)).not.toBe('')
+    expect(languageButton(here)).not.toContain('disabled')
+    expect(here).not.toContain('placeholder="Detect"')   // a list, not Whisper's code field
+    studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER } }
+    placement.current = { ...placed('server'), features: { transcription: 'server' } }
+    const there = renderToStaticMarkup(createElement(TranscribeWindow))
+    expect(there).toContain('LFM3-Audio takes a language on this computer, not yet on a Fornax4j server: there it detects the language itself.')
+    expect(languageButton(there)).toContain('disabled')
+  })
 })
 
