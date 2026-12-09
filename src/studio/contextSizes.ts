@@ -44,7 +44,8 @@ export function choiceLabel(n: number, m: Pick<Model, 'contextLength' | 'maxCont
 /**
  * What a size would take, for its line in the picker, and why it can't be chosen where it won't fit; while the estimate is
  * read, or where it couldn't be, it says so, and the size may still be chosen: the load says whether it fits. What is
- * left is of the model budget (Studio's, or on a server the server's), never the machine's free memory, so it says so.
+ * left is of the model budget (Studio's, or on a server the server's), never the machine's free memory, so it says so;
+ * a size within what is left that won't fit is held back by the machine's memory, and says that instead.
  */
 export function estimateWords(e: ContextEstimate | undefined | null, onServer = false): { words: string; disabled: boolean } {
   if (e == null) return { words: '', disabled: false }
@@ -61,11 +62,22 @@ export function estimateWords(e: ContextEstimate | undefined | null, onServer = 
     return { words: `Over the pin cap${needs ? `: needs about ${needs}` : ''}${left ? `${needs ? ',' : ':'} ${left}` : ''}`, disabled: true }
   }
   const whose = onServer ? 'the server’s' : 'Studio’s'
+  // Within what is left of the budget: the load would leave the machine under its floor of free memory, not the budget.
+  if (needs && e.memoryBytes <= e.availableBytes)
+    return { words: `Won’t fit: needs about ${needs}, within ${whose} ${budget}, but the machine hasn’t the memory free`, disabled: true }
   // More than the whole budget: what is loaded doesn't matter, so only the budget is said.
-  const over = e.memoryBytes >= 0 && e.budgetBytes > 0 && e.memoryBytes > e.budgetBytes
-  const why = over ? `over ${whose} ${budget}` : `${bytes(e.availableBytes)} left of ${whose} ${budget}`
-  return { words: needs ? `Won’t fit: needs about ${needs}, ${why}` : `Won’t fit: ${why}`, disabled: true }
+  if (needs && e.budgetBytes > 0 && e.memoryBytes > e.budgetBytes)
+    return { words: overWords(needs, e.budgetBytes, `${whose} ${budget}`), disabled: true }
+  const left = `${bytes(e.availableBytes)} left of ${whose} ${budget}`
+  return { words: needs ? overWords(needs, e.availableBytes, `the ${left}`, left) : `Won’t fit: ${left}`, disabled: true }
 }
+
+/**
+ * A need over a limit; where the need rounds to the limit, "about" would say it needs no more than it is held to, so it
+ * needs just over it.
+ */
+const overWords = (needs: string, limitBytes: number, limit: string, beside = `over ${limit}`) =>
+  needs === bytes(limitBytes) ? `Won’t fit: needs just over ${limit}` : `Won’t fit: needs about ${needs}, ${beside}`
 
 /** The code a server's refusal of a prompt longer than the model's context carries (OpenAI's), in Studio's chat error. */
 export const CONTEXT_FULL = 'context_length_exceeded'
