@@ -37,7 +37,7 @@ export interface StudioMenuDeps {
   readonly hosted?: boolean
   /**
    * Whether the models are a server's: then no unloading every model at once either, as other clients of that server may
-   * be using them; a model is unloaded by name, from its row in Models.
+   * be using them; a model is unloaded by name, from its detail in Models.
    */
   readonly onServer?: boolean
 }
