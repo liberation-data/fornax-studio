@@ -57,13 +57,11 @@ describe('the model picker', () => {
 })
 
 describe('LFM3-Audio’s languages (fornax4j#660)', () => {
-  it('are its own list, on this computer only', () => {
+  it('are its own list, here or on a server (fornax4j#608)', () => {
     expect(languageChoices(lfm3)).toEqual(languages)
     expect([turbo, base, asrFast].map(languageChoices)).toEqual([null, null, null])
     expect(languageChoices(model('x', { words: false, languages: [] }))).toBeNull()
     expect(takesLanguage(lfm3)).toBe(true)
-    expect(takesLanguage(lfm3, true)).toBe(false)   // a server refuses one for a text-only model (fornax4j#608)
-    expect(takesLanguage(turbo, true)).toBe(true)   // Whisper's is the server's to take
     expect(takesLanguage(asrFast)).toBe(false)
   })
 
@@ -71,13 +69,11 @@ describe('LFM3-Audio’s languages (fornax4j#660)', () => {
     expect(transcribeRequest(lfm3, form)).toEqual({ model: lfm3.id, audio: form.audio, language: 'de' })   // no word times
     expect(transcribeRequest(lfm3, { ...form, language: 'auto' })).toEqual({ model: lfm3.id, audio: form.audio })
     expect(transcribeRequest(lfm3, { ...form, language: 'yue' })).toEqual({ model: lfm3.id, audio: form.audio })   // a Whisper code
-    expect(transcribeRequest(lfm3, form, true)).toEqual({ model: lfm3.id, audio: form.audio })
     expect(transcribeRequest(asrFast, form)).toEqual({ model: asrFast.id, audio: form.audio })
   })
 
-  it('say what Automatic does, or that a server detects it', () => {
-    expect(languageWords(lfm3, false)).toBe('The language spoken, or Automatic for LFM3-Audio 2B (speech to text) to detect it.')
-    expect(languageWords(lfm3, true)).toBe('LFM3-Audio 2B (speech to text) takes a language on this computer, not yet on a Fornax4j server: there it detects the language itself.')
+  it('say what Automatic does', () => {
+    expect(languageWords(lfm3)).toBe('The language spoken, or Automatic for LFM3-Audio 2B (speech to text) to detect it.')
   })
 })
 

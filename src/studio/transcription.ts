@@ -35,11 +35,10 @@ export function languageChoices(model: Pick<Model, 'defaults'> | null | undefine
 
 /**
  * Whether the model takes the language spoken: one that times words does, but for Whisper's English-only models
- * (base.en); and one with {@link languageChoices}, but on this computer only: a Fornax4j server refuses a language for
- * a model that gives text alone (fornax4j#608), and so does Studio before sending one there.
+ * (base.en); and one with {@link languageChoices}, here or on a Fornax4j server (which takes LFM3-Audio's, fornax4j#608).
  */
-export const takesLanguage = (model: Pick<Model, 'id' | 'defaults'> | null | undefined, onServer = false) =>
-  timesWords(model) ? !model?.id.endsWith('.en') : languageChoices(model) != null && !onServer
+export const takesLanguage = (model: Pick<Model, 'id' | 'defaults'> | null | undefined) =>
+  timesWords(model) ? !model?.id.endsWith('.en') : languageChoices(model) != null
 
 /** The fast option: Qwen3-ASR 0.6B, about twice Whisper large-v3-turbo's speed. */
 export const isFast = (model: Pick<Model, 'defaults'> | null | undefined) => model?.defaults.fast === true
@@ -65,25 +64,19 @@ export interface TranscribeForm {
   words: boolean
 }
 
-/**
- * Said under a model's language list: what Automatic does, or, on a server, that the choice is this computer's for now.
- */
-export function languageWords(model: Pick<Model, 'name'> | null | undefined, onServer: boolean): string {
-  const name = model?.name ?? 'This model'
-  return onServer
-    ? `${name} takes a language on this computer, not yet on a Fornax4j server: there it detects the language itself.`
-    : `The language spoken, or Automatic for ${name} to detect it.`
-}
+/** Said under a model's language list: what Automatic does. */
+export const languageWords = (model: Pick<Model, 'name'> | null | undefined) =>
+  `The language spoken, or Automatic for ${model?.name ?? 'this model'} to detect it.`
 
 /**
  * The request the form makes, as the backend's /api/transcribe takes it. A model that gives text alone is sent no word
- * times, which it would refuse, and a language only when it is one of its {@link languageChoices} and not on a server
- * ({@link takesLanguage}); nor is Whisper's English-only base.en sent a language, which it would ignore.
+ * times, which it would refuse, and a language only when it is one of its {@link languageChoices}; nor is Whisper's
+ * English-only base.en sent a language, which it would ignore.
  */
-export function transcribeRequest(model: Pick<Model, 'id' | 'defaults'>, form: TranscribeForm, onServer = false) {
+export function transcribeRequest(model: Pick<Model, 'id' | 'defaults'>, form: TranscribeForm) {
   if (!timesWords(model)) {
     const language = form.language.trim().toLowerCase()
-    const known = takesLanguage(model, onServer) && languageChoices(model)?.some(c => c.code === language)
+    const known = languageChoices(model)?.some(c => c.code === language)
     return { model: model.id, audio: form.audio, ...(known ? { language } : {}) }
   }
   // In lower case: whisper.cpp doesn't know "EN".

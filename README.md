@@ -141,7 +141,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   (marked fast: about twice large-v3-turbo's speed) and 1.7B, through llama.cpp's mtmd, which detect the language
   themselves and give the text alone, so the window turns off the language and word times for them; or LFM3-Audio 2B,
   through llama.cpp too, which gives the text alone but takes the language spoken from a list of its 18 (or Automatic),
-  on this computer only: a Fornax4j server detects it (fornax4j#608). Its weights are under the LFM Open License, which
+  here or on a Fornax4j server. Its weights are under the LFM Open License, which
   Get models shows before the download. Any audio the page
   can decode (WAV, MP3, M4A, OGG, FLAC) is sent as a 16 kHz mono WAV, the models' own rate; no ffmpeg is needed.
   It can be up to 52 minutes long (a request is at most 128 MB): split a longer one, unless it is a WAV that

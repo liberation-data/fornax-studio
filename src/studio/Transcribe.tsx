@@ -105,7 +105,7 @@ export function TranscribeWindow() {
   const serverMode = useServerMode('transcription')
   const model = chosen('transcription')
   const timed = offersWordTimes(model, status?.models ?? [])
-  const spoken = takesLanguage(model, serverMode.on != null)
+  const spoken = takesLanguage(model)
   const choices = languageChoices(model)
   const cannot = cannotTranscribe(status)
   const [clip, setClip] = useState<Clip | null>(null)
@@ -155,7 +155,7 @@ export function TranscribeWindow() {
     abort.current = controller
     setAskedWords(timed && words)
     try {
-      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: timed && words }, serverMode.on != null), e => {
+      await postStream('/api/transcribe', transcribeRequest(model, { audio: clip.wav, language, words: timed && words }), e => {
         current = stepRun(current, e)
         setRun(current)
         if (e.event === 'status' && current.state === 'loaded') refresh()
@@ -224,7 +224,7 @@ export function TranscribeWindow() {
         <>
           <PopUpButton label="Language" size="small" value={spoken ? listed : 'auto'} onChange={setLanguage} disabled={busy || !spoken}
             options={[{ value: 'auto', label: 'Automatic' }, ...choices.map(c => ({ value: c.code, label: c.name }))]} />
-          <span className="desk-help">{languageWords(model, serverMode.on != null)}</span>
+          <span className="desk-help">{languageWords(model)}</span>
         </>
       ) : (
         <TextField label="Language" placeholder="Detect" value={spoken ? language : ''} onChange={e => setLanguage(e.target.value)} disabled={busy || !spoken}
