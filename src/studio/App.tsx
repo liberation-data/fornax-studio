@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 import { version } from '../../package.json'
 import { useAbout, useStudioFacts } from './About'
 import { Chat } from './Chat'
-import { Colours, usePalette } from './Colours'
+import { Colours, usePalette, useWall } from './Colours'
 import { ImageWindow } from './Image'
 import { HOSTED_NOTE, isHosted, shownWhen, signIn, useOnHostWallpaper, wearHostTheme } from './hosted'
 import type { SignIn } from './hosted'
@@ -33,6 +33,7 @@ import { limitsOfKind, roomyDesk } from './placement'
 import { listedOn } from './modelList'
 import { StudioProvider, useStudio } from './state'
 import { migrateMode } from './theme'
+import type { Palette } from './theme'
 import { badged } from './unseen'
 
 const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', logs: 'Logs', memory: 'Memory' }
@@ -140,10 +141,11 @@ function Studio({ hosted }: { hosted: boolean }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => openFromQuery(window.location.search, desk, openSettings), [])
 
-  // The desktop app's own chrome (title bar, menus) and its next start's background follow the page's scheme and palette.
+  // The desktop app's own chrome (title bar, menus) and its next start's background follow the page's scheme, palette and wall.
   const scheme = useColorScheme()
   const palette = usePalette()
-  useEffect(() => window.studioNative?.setTheme?.({ mode: scheme, palette }), [scheme, palette])
+  const wall = useWall()
+  useEffect(() => window.studioNative?.setTheme?.({ mode: scheme, palette, wall }), [scheme, palette, wall])
 
   const openMemory = useCallback(() => desk.open('memory'), [])
   const memoryWidget = useMemoryWidget(hosted ? null : openMemory, hosted ? null : about?.backend ?? null)
@@ -186,11 +188,17 @@ function Studio({ hosted }: { hosted: boolean }) {
 }
 
 /**
- * What an empty desk says, together: on a host's wallpaper, on Desk's on-wallpaper panel (`.desk-on-wallpaper`), which
- * keeps it readable whatever the picture, as the host's other apps' words are; else straight on Studio's own wall.
+ * Whether an empty desk's words sit on a picture: a host's wallpaper, or Studio's own wall in Fornax's palette, which is
+ * one (embers or clay, #153). The neutral palette's wall is plain.
+ */
+export const onPicture = (onHostWallpaper: boolean, palette: Palette): boolean => onHostWallpaper || palette === 'fornax'
+
+/**
+ * What an empty desk says, together: on a picture, on Desk's on-wallpaper panel (`.desk-on-wallpaper`), which keeps it
+ * readable whatever the picture, as a host's other apps' words are; else straight on Studio's plain wall.
  */
 export function HintPanel({ children }: { children: ReactNode }) {
-  return <div className={useOnHostWallpaper() ? 'studio-hint-panel desk-on-wallpaper' : 'studio-hint-panel'}>{children}</div>
+  return <div className={onPicture(useOnHostWallpaper(), usePalette()) ? 'studio-hint-panel desk-on-wallpaper' : 'studio-hint-panel'}>{children}</div>
 }
 
 /** The buttons on an empty desk, in their order. */

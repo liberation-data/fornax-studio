@@ -10,11 +10,16 @@
   --studio-ember: #f26b1d;
   --studio-ember-soft: #e2a33b;
   --studio-on-ember: #1b0f08;
-  /* What is behind the windows, and text straight on it. */
-  --studio-wall: linear-gradient(180deg, #120b08, #2a140a 70%, #3b1a0a);
-  --studio-on-wall: rgb(255 255 255 / 82%);
-  --studio-on-wall-title: #ffffff;
-  --studio-on-wall-shadow: 0 1px 12px rgb(0 0 0 / 60%);
+  /*
+   * What is behind the windows, and text straight on it. The wall is a picture (#153: embers, made with Fornax4j; see
+   * docs/walls.md), over its colours from top to bottom, which show while it loads and which theme.test.ts reads it by.
+   */
+  --studio-wall-image: url("/walls/embers.webp") 50% 100% / cover no-repeat;
+  --studio-wall: linear-gradient(180deg, #261b16, #4b3528 50%, #7a553b);
+  /* Words on the wall sit on Desk's on-wallpaper panel over the picture (App.tsx, HintPanel), in the panel's own ink. */
+  --studio-on-wall: var(--desk-ink);
+  --studio-on-wall-title: var(--desk-ink);
+  --studio-on-wall-shadow: none;
 
   --desk-ground: #e7d8cd;
   --desk-surface: #fffdfb;
@@ -32,11 +37,6 @@
   --desk-dock-icon: linear-gradient(160deg, #ffffff, #f3e7de);
   --desk-shadow: 0 1px 2px rgb(22 14 11 / 8%), 0 12px 32px rgb(22 14 11 / 18%);
   --desk-shadow-floating: 0 2px 4px rgb(22 14 11 / 10%), 0 24px 60px rgb(22 14 11 / 34%);
-
-  /* The fornax behind the windows: a glow from its mouth, under brickwork. */
-  --studio-glow: rgb(242 107 29 / 55%);
-  --studio-brick: rgb(255 255 255 / 5%);
-  --studio-frost: rgb(251 246 242 / 72%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -56,9 +56,6 @@
     --desk-dock-icon: linear-gradient(160deg, #3a2619, #1d120c);
     --desk-shadow: 0 12px 32px rgb(0 0 0 / 50%);
     --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 72%);
-    --studio-glow: rgb(242 107 29 / 42%);
-    --studio-brick: rgb(255 255 255 / 3.5%);
-    --studio-frost: rgb(255 255 255 / 12%);
   }
 }
 
@@ -78,13 +75,31 @@
   --desk-dock-icon: linear-gradient(160deg, #3a2619, #1d120c);
   --desk-shadow: 0 12px 32px rgb(0 0 0 / 50%);
   --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 72%);
-  --studio-glow: rgb(242 107 29 / 42%);
-  --studio-brick: rgb(255 255 255 / 3.5%);
-  --studio-frost: rgb(255 255 255 / 12%);
+}
+
+/*
+ * How much of the surface Desk's on-wallpaper panel holds over Studio's own wall: Desk's 38% and 42% are for a host's
+ * wallpaper, and these pictures are mid tones, so it holds the least that keeps its ink 4.5:1 and the accent 3:1 over
+ * every colour of each (theme.test.ts). On a host's wallpaper, Desk's own, as the host's other apps have.
+ */
+:root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) { --desk-stage-panel-opacity: 80%; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]):not([data-theme="light"]) { --desk-stage-panel-opacity: 70%; }
+}
+:root:not([data-host-wallpaper]):not([data-host-draws-wallpaper])[data-theme="dark"] { --desk-stage-panel-opacity: 70%; }
+
+/*
+ * Clay, the other wall Appearance offers (Colours.tsx, data-wall): cream and clay, light in either scheme. Before the
+ * neutral set, which has no picture and wins over it.
+ */
+:root[data-wall="clay"] {
+  --studio-wall-image: url("/walls/clay.webp") 50% 100% / cover no-repeat;
+  --studio-wall: linear-gradient(180deg, #b2a190, #c4b09d 50%, #efc9a5);
 }
 
 /* The neutral set: greys and a blue, on a plain wall. */
 :root[data-palette="neutral"] {
+  --studio-wall-image: none;
   --studio-ember: #2b5fd9;
   --studio-ember-soft: #7fa2f0;
   --studio-on-ember: #ffffff;
@@ -106,9 +121,6 @@
   --desk-dock-icon: linear-gradient(160deg, #ffffff, #eceff5);
   --desk-shadow: 0 1px 2px rgb(16 24 40 / 8%), 0 12px 32px rgb(16 24 40 / 14%);
   --desk-shadow-floating: 0 2px 4px rgb(16 24 40 / 10%), 0 24px 60px rgb(16 24 40 / 24%);
-  --studio-glow: transparent;
-  --studio-brick: transparent;
-  --studio-frost: rgb(250 251 252 / 72%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -135,9 +147,6 @@
     --desk-dock-icon: linear-gradient(160deg, #34373d, #1c1e22);
     --desk-shadow: 0 12px 32px rgb(0 0 0 / 45%);
     --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 65%);
-    --studio-glow: transparent;
-    --studio-brick: transparent;
-    --studio-frost: rgb(255 255 255 / 10%);
   }
 }
 
@@ -164,42 +173,22 @@
   --desk-dock-icon: linear-gradient(160deg, #34373d, #1c1e22);
   --desk-shadow: 0 12px 32px rgb(0 0 0 / 45%);
   --desk-shadow-floating: 0 30px 80px rgb(0 0 0 / 65%);
-  --studio-glow: transparent;
-  --studio-brick: transparent;
-  --studio-frost: rgb(255 255 255 / 10%);
 }
 
 /*
- * The fornax: soot-dark brickwork (courses of mortar every 28px, joints staggered a half-brick each course), lit from
- * below by the glow of its mouth. Drawn the same in Fornax's light and dark, as Drivine's water is: it is the place,
- * not a colour. The neutral set has a plain wall.
+ * The wall: Fornax's picture (embers, or clay where Appearance chose it) over its colours, drawn the same in light and
+ * dark, as Drivine's water is: it is the place, not a colour. The neutral set has a plain wall.
  */
 /*
  * Hosted with the host's wallpaper (hosted.ts: its theme's, or one the host draws itself), none of this is drawn: the
  * wallpaper shows through.
  */
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage { background: none; }
-:root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio {
-  background:
-    radial-gradient(120% 70% at 50% 108%, var(--studio-glow), transparent 62%),
-    repeating-linear-gradient(0deg, var(--studio-brick) 0 1px, transparent 1px 28px),
-    repeating-linear-gradient(90deg, var(--studio-brick) 0 1px, transparent 1px 84px) 0 0 / 84px 56px,
-    repeating-linear-gradient(90deg, var(--studio-brick) 0 1px, transparent 1px 84px) 42px 28px / 84px 56px,
-    var(--studio-wall);
-}
+:root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio { background: var(--studio-wall-image), var(--studio-wall); }
 
 /* Words on the wall in its own colours; on a host's wallpaper, in the desk's, as the host's other apps are. */
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint { color: var(--studio-on-wall); text-shadow: var(--studio-on-wall-shadow); }
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint h2 { color: var(--studio-on-wall-title); }
-
-/* The menu bar: frosted glass over the brick, lit at its top edge. */
-.studio > .desk-menubar {
-  background: var(--studio-frost);
-  backdrop-filter: blur(32px) saturate(140%) brightness(1.08);
-  -webkit-backdrop-filter: blur(32px) saturate(140%) brightness(1.08);
-  border-bottom-color: rgb(255 255 255 / 18%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 1px 14px rgb(0 0 0 / 30%);
-}
 
 /* Fornax's mark before the studio's menu: a fornax's arch with a flame in its mouth. */
 .studio-mark {

@@ -24,7 +24,7 @@ function start({ systemDark = false } = {}) {
 describe('appTheme', () => {
   it('shows the theme chosen in the app\'s own chrome, and starts in it next time', () => {
     const { theme, nativeTheme, painted, say } = start({ systemDark: true })
-    expect(theme.background()).toBe(WALL.fornax.dark)
+    expect(theme.background()).toBe(WALL.embers.dark)
     say({ mode: 'light', palette: 'neutral' })
     expect(nativeTheme.themeSource).toBe('light')
     expect(painted.at(-1)).toBe(WALL.neutral.light)
@@ -52,15 +52,33 @@ describe('appTheme', () => {
   it('starts in the default when none is kept, or what is kept is not a theme', () => {
     for (const bad of ['', '{', 'null', '{"mode":"x","palette":"constructor"}']) {
       fs.writeFileSync(path.join(dir, 'theme.json'), bad)
-      expect(start().theme.background()).toBe(WALL.fornax.light)
+      expect(start().theme.background()).toBe(WALL.embers.light)
     }
-    for (const bad of [null, undefined, 7, { mode: '__proto__', palette: [] }]) expect(cleanTheme(bad)).toEqual({ mode: 'system', palette: 'fornax' })
+    for (const bad of [null, undefined, 7, { mode: '__proto__', palette: [] }]) expect(cleanTheme(bad)).toEqual({ mode: 'system', palette: 'fornax', wall: 'embers' })
   })
 
   it('has the same wall as the page', () => {
     const css = fs.readFileSync(path.join(import.meta.dirname, 'src/studio/theme.css'), 'utf8')
     const walls = [...css.matchAll(/--studio-wall: linear-gradient\(180deg, (#[0-9a-f]{6})/g)].map(m => m[1])
-    expect(walls).toEqual([WALL.fornax.dark, WALL.neutral.light, WALL.neutral.dark, WALL.neutral.dark])
-    expect(WALL.fornax.light).toBe(WALL.fornax.dark)
+    expect(walls).toEqual([WALL.embers.dark, WALL.clay.dark, WALL.neutral.light, WALL.neutral.dark, WALL.neutral.dark])
+    expect(WALL.embers.light).toBe(WALL.embers.dark)
+    expect(WALL.clay.light).toBe(WALL.clay.dark)
+  })
+
+  it('paints the wall chosen, in Fornax\'s palette only, and starts on it next time', () => {
+    const { nativeTheme, painted, say } = start()
+    say({ mode: 'dark', palette: 'fornax', wall: 'clay' })
+    expect([nativeTheme.themeSource, painted.at(-1)]).toEqual(['dark', WALL.clay.dark])
+    expect(start().theme.background()).toBe(WALL.clay.dark)
+    say({ mode: 'dark', palette: 'neutral', wall: 'clay' })
+    expect(painted.at(-1)).toBe(WALL.neutral.dark)
+    // a wall chosen alone repaints too
+    say({ mode: 'dark', palette: 'fornax', wall: 'clay' })
+    say({ mode: 'dark', palette: 'fornax', wall: 'embers' })
+    expect(painted.at(-1)).toBe(WALL.embers.dark)
+    say({ mode: 'dark', palette: 'fornax', wall: 'clay' })
+    // a wall it doesn't know is embers
+    say({ mode: 'dark', palette: 'fornax', wall: '<b>' })
+    expect(painted.at(-1)).toBe(WALL.embers.dark)
   })
 })

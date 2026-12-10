@@ -173,7 +173,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
 - **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
-  ones; it applies at once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the
+  ones, and in Fornax's, behind the windows, embers (the default) or clay ([docs/walls.md](docs/walls.md)); each applies at
+  once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the
   models loaded here may hold together; empty is Automatic, the machine's as Fornax works it out, with its reason. It applies when Studio next starts, and `FORNAX_STUDIO_BUDGET_GB`
   wins over it. Load and Pin point here when a size is over it. Not shown in hosted Studio, where models run on the host's server.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
@@ -237,7 +238,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Hosted, Studio has every window but Video, which no server makes, and Memory, whose meters are this machine's: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow on its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Hosted, Studio has every window but Video, which no server makes, and Memory, whose meters are this machine's: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
 
 | Field | |
 |---|---|

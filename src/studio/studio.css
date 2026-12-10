@@ -15,7 +15,7 @@ html, body { height: 100%; margin: 0; }
 .studio-hint p { margin: 0; max-width: 52ch; font-size: var(--desk-text-body); }
 .studio-hint-actions, .studio-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--desk-space-2); margin-top: var(--desk-space-2); }
 .studio-welcome h2 { font-size: var(--desk-text-hero); }
-/* An empty desk's words, together: on a host's wallpaper, Desk's panel (.desk-on-wallpaper) sized to them (App.tsx, HintPanel). */
+/* An empty desk's words, together: on a picture (a host's wallpaper, or Fornax's wall), Desk's panel (.desk-on-wallpaper) sized to them (App.tsx, HintPanel). */
 .studio-hint-panel { display: flex; flex-direction: column; align-items: center; gap: var(--desk-space-2); }
 /* The panel's ink, the stage ink, reaches its title too: .studio-hint h2's own colour would beat what it inherits. */
 .studio-hint-panel.desk-on-wallpaper h2 { color: inherit; }
