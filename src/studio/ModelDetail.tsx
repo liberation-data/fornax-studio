@@ -40,13 +40,15 @@ export function PinMark(): ReactElement {
  * then each kind's state and its Load or Unload and pin, with room for what they say. The list says only a light, so
  * here the light has its words.
  */
-export function ModelDetail({ group, server, can, pending, failures, idle, act }: {
+export function ModelDetail({ group, server, can, pending, failures, underway = NONE, idle, act }: {
   group: ModelGroup
   server: string | null
   /** What the placement lets the window do with a model. */
   can: ModelActions
   pending: ReadonlySet<string>
   failures: ReadonlyMap<string, string>
+  /** The models a server was still loading, unloading or pinning when Studio stopped waiting. */
+  underway?: ReadonlySet<string>
   /** How long a load lasts on the server unpinned, where Pin is offered. */
   idle: string | null
   act: DetailActions
@@ -70,7 +72,7 @@ export function ModelDetail({ group, server, can, pending, failures, idle, act }
       <ModelAboutPanel key={group.key} id={group.models[0].id} />
       {group.models.map(m => (
         <KindRow key={m.id} m={m} several={group.models.length > 1} server={server} can={can} busy={pending.has(m.id)}
-          failure={failures.get(m.id)} act={act} />
+          failure={failures.get(m.id)} underway={underway.has(m.id)} act={act} />
       ))}
       {idle !== null && can.pin && <p className="desk-text-caption desk-text-muted">{idleLine(idle)}</p>}
     </div>
@@ -91,13 +93,14 @@ function where(m: Model, server: string | null): string {
 }
 
 /** One kind of the model: its light and words, its context, a failure, and Load or Unload and the pin. */
-function KindRow({ m, several, server, can, busy, failure, act }: {
+function KindRow({ m, several, server, can, busy, failure, underway, act }: {
   m: Model
   several: boolean
   server: string | null
   can: ModelActions
   busy: boolean
   failure: string | undefined
+  underway: boolean
   act: DetailActions
 }) {
   const s = listState(m, busy, server)
@@ -119,6 +122,7 @@ function KindRow({ m, several, server, can, busy, failure, act }: {
         {m.loaded && m.loadSeconds != null && <span className="desk-text-muted"> · loaded in {seconds(m.loadSeconds)}</span>}</p>
       {download && <p className={`desk-text-caption ${m.download?.state === 'failed' ? 'studio-failure' : 'desk-text-muted'}`}>{download}</p>}
       {failure && <p className="desk-text-caption studio-failure" role="alert">{failure}</p>}
+      {underway && !failure && <p className="desk-text-caption desk-text-muted" role="status">{underwayWords(server)}</p>}
       {can.load && (
         <div className="studio-model-kind-actions">
           {reason !== null && !m.loaded ? <span title={reason}>{loadButton}</span> : loadButton}
@@ -127,6 +131,24 @@ function KindRow({ m, several, server, can, busy, failure, act }: {
         </div>
       )}
       {can.load && reason !== null && !m.loaded && <p className="desk-text-caption desk-text-muted">{reason}</p>}
+      {can.load && heldWords(m, reason, can.pin) && <p className="desk-text-caption desk-text-muted">{heldWords(m, reason, can.pin)}</p>}
     </section>
   )
+}
+
+const NONE: ReadonlySet<string> = new Set()
+
+/** What a row says of an action the server was still doing when Studio stopped waiting for it. */
+export const underwayWords = (server: string | null): string =>
+  `Still under way on ${server ?? 'the server'}: Studio stopped waiting, and this shows how it ends once it has.`
+
+/**
+ * Why Unload or Pin is held back where the Load reason doesn't say: a model in use can't be unloaded, and one loading
+ * can't be pinned until it has loaded (where Pin is offered, `pin`). Null when neither is held, or the Load reason
+ * already says why.
+ */
+export function heldWords(m: Pick<Model, 'loaded' | 'loading' | 'inUse' | 'pinned'>, reason: string | null, pin = true): string | null {
+  if (m.loaded && m.inUse) return 'In use, so it can\'t be unloaded until that finishes.'
+  if (pin && m.loading && !m.pinned && reason === null) return 'It can be pinned once it has loaded.'
+  return null
 }

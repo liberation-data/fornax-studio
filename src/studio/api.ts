@@ -159,17 +159,20 @@ export const loadModelAbout = async (id: string, signal?: AbortSignal): Promise<
 export const saveModelNotes = (id: string, notes: string) =>
   fetch('/api/models/notes', { method: 'POST', body: JSON.stringify({ id, notes }) }).then(r => json<ModelAbout>(r))
 
-/** Loads a model, with a context of `contextLength` tokens where it takes one, else the default. */
+/**
+ * Loads a model, with a context of `contextLength` tokens where it takes one, else the default. With a server, `underway`
+ * says it was still loading there when the backend stopped waiting.
+ */
 export const loadModel = (id: string, contextLength?: number) =>
-  fetch('/api/models/load', { method: 'POST', body: JSON.stringify(sized({ id }, contextLength)) }).then(r => json<{ loadSeconds: number | null }>(r))
+  fetch('/api/models/load', { method: 'POST', body: JSON.stringify(sized({ id }, contextLength)) }).then(r => json<{ loadSeconds: number | null; underway?: boolean }>(r))
 
 export const unloadModel = (id: string) =>
-  fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ unloaded: boolean }>(r))
+  fetch('/api/models/unload', { method: 'POST', body: JSON.stringify({ id }) }).then(r => json<{ unloaded: boolean; underway?: boolean }>(r))
 
 /** Pins a model on the server (loading it first), or lets its pin go: a server's alone; refused with none. */
 export const pinModel = (id: string, pinned: boolean, contextLength?: number) =>
   fetch(pinned ? '/api/models/pin' : '/api/models/unpin', { method: 'POST', body: JSON.stringify(pinned ? sized({ id }, contextLength) : { id }) })
-    .then(r => json<{ pinned: boolean }>(r))
+    .then(r => json<{ pinned: boolean; underway?: boolean }>(r))
 
 /** What loading a model with each of these context sizes (at most 16) would take, in the order asked. */
 export const estimateContexts = (id: string, contextLengths: readonly number[], signal?: AbortSignal) =>

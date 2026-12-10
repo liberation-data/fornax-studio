@@ -69,7 +69,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the detail says so under
   a model's actions ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
   never unloads one, or doesn't say, gets no such line. A
-  refusal is shown in the model's detail in the server's words, and its name in the list is marked. A server older than those routes leaves
+  refusal is shown in the model's detail in the server's words, and its name in the list is marked, until the list shows the
+  model as the action asked (or no longer lists it) or the next action is asked. A load, pin or unload the server is still
+  doing when Studio stops waiting for it is said to be under way until it has done so, or a load stopped loading or an
+  unload's model is no longer in use; Unload held back while the
+  model is in use, and Pin while it loads, say why; and Refresh reads again how the server loads. A server older than those routes leaves
   the list without them, and says so. A chat or vision model's **Load…**, and turning **Pinned** on for one not loaded, ask its context size first: its
   default, 8K, 32K and 128K where its window holds them, and its window (the most it was trained for), each with the
   memory it would take and what is left of the model budget (Studio's, or the server's); a size that won't fit can't be chosen, and says why (for a pin, one over the server's pin cap too, where the server

@@ -68,7 +68,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   /** The actions as given (a test's), else as the backend's placement says. */
   actions?: ModelActions
 } & ModelsProps) {
-  const { status, problem, refresh, load, unload, pin, pending, failures, largerContext, askLargerContext } = useStudio()
+  const { status, problem, refresh, load, unload, pin, pending, failures, underway, largerContext, askLargerContext } = useStudio()
   // A Load or Pin of a model that takes a context size asks which first; any other loads or pins at once.
   // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
   const [sizing, setSizing] = useState<{ id: string; action: ContextAction; above?: number | null } | null>(null)
@@ -89,7 +89,9 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
   // Read again when the polled status lists another place, so Get models follows a switch made while it is open.
-  const placement = usePlacement(server)
+  // Read again for another server, and on Refresh: the same server may start taking loads, or change its idle span.
+  const [placementAsked, askPlacement] = useState(0)
+  const placement = usePlacement(server, placementAsked)
   // Memoized: a server's downloads are a new object each time, and Get models reads the catalogue again when they change.
   const placed = useMemo(() => getModelsWhile(placement, hosted), [placement, hosted])
   const mode = getModels === undefined ? placed : getModels
@@ -181,7 +183,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   return (
     <Pane
       label="Models"
-      header={<PaneHeader title="Models" actions={<Button size="small" intent="quiet" onClick={refresh}>Refresh</Button>} />}
+      header={<PaneHeader title="Models" actions={<Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>} />}
       footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
       <div className="studio-models">
@@ -235,7 +237,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
               onSelect={id => pick(id)}
               empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
             />
-            {group && <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} idle={idle} act={act} />}
+            {group && <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />}
           </div>
         </Section>
       </div>

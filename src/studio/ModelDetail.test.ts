@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { Model } from './api'
 import type { ModelActions } from './modelActions'
-import { ModelDetail, PinMark } from './ModelDetail'
+import { ModelDetail, PinMark, heldWords } from './ModelDetail'
 import type { DetailActions } from './ModelDetail'
 import { groupModels } from './modelGroups'
 
@@ -212,6 +212,32 @@ describe('a model\'s detail, pressed', () => {
     expect(press([{ ...served, loaded: true, pinned: true }], { server: SERVER, can: THERE, act: loaded })).toEqual(['Unload', 'Pinned off'])
     expect(loaded.unload).toHaveBeenCalledWith(id)
     expect(loaded.pin).toHaveBeenCalledWith(id, false)
+  })
+})
+
+describe('what a row says beyond its state', () => {
+  it('says a load the server was still doing when Studio stopped waiting, unless it failed', () => {
+    const html = drawn([model('chat:a', 'a')], { server: SERVER, can: THERE, underway: new Set(['chat:a']) })
+    expect(html).toContain(`Still under way on ${SERVER}: Studio stopped waiting`)
+    expect(html).toContain('role="status"')
+    const failed = drawn([model('chat:a', 'a')], { server: SERVER, can: THERE, underway: new Set(['chat:a']), failures: new Map([['chat:a', 'no room']]) })
+    expect(failed).not.toContain('Still under way')
+  })
+
+  it('says why Unload or Pin is held back', () => {
+    expect(heldWords({ loaded: true, inUse: true, loading: false, pinned: false }, null)).toBe('In use, so it can\'t be unloaded until that finishes.')
+    expect(heldWords({ loaded: false, inUse: false, loading: true, pinned: false }, null)).toBe('It can be pinned once it has loaded.')
+    expect(heldWords({ loaded: false, inUse: false, loading: true, pinned: false }, 'Not on this server')).toBeNull()
+    expect(heldWords({ loaded: false, inUse: false, loading: true, pinned: true }, null)).toBeNull()
+    expect(heldWords({ loaded: true, inUse: false, loading: false, pinned: false }, null)).toBeNull()
+    const html = drawn([model('chat:a', 'a', { loaded: true, inUse: true })], { server: SERVER, can: THERE })
+    expect(html).toContain('In use, so it can&#x27;t be unloaded until that finishes.')
+  })
+
+  it('says nothing of a pin where there is no Pin, as on this computer', () => {
+    const html = drawn([model('chat:a', 'a', { loading: true })], { can: HERE })
+    expect(html).not.toContain('pinned once')
+    expect(drawn([model('chat:a', 'a', { loading: true })], { server: SERVER, can: THERE })).toContain('It can be pinned once it has loaded.')
   })
 })
 
