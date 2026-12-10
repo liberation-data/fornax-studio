@@ -128,8 +128,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   its answer handed back. A reply is drawn as GitHub-flavoured markdown (headings, emphasis, lists and task lists,
   links, quotes, tables, inline code, and fenced code with a Copy button); while it streams, an unclosed code fence or a
   table still being written shows as text until it closes. **Show as text** shows a reply as the model wrote it, and
-  **Copy** copies that. A reply is untrusted: HTML in it shows as text, a link opens in the system browser and only for
-  http(s) and mailto, and an image isn't fetched (its alt text and address show instead). Thinking stays plain text.
+  **Copy** copies that. Chat shows exactly what the model emits, drawn as markdown: Studio is for trying models, so it
+  changes nothing in a reply (an application that puts a model to work does that in its own framework). Links open as
+  written, a mail link with all it carries, and only web (http, https) and mail links are handed to the system; any
+  other is shown as text. HTML in a reply shows as text, and an image isn't fetched (its alt text and address show
+  instead). Thinking stays plain text.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
 - **Song**: a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took and
   the request as the engine resolved it. Two engines: ACE-Step 1.5, and YuE2 (style, lyrics and length only; it also
