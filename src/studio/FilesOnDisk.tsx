@@ -13,10 +13,10 @@ import { deleteAsk, deleteTarget, fileRows, fileSizeWords, freedWords, rowAction
 import type { FileRow } from './modelFiles'
 
 /**
- * The model files on this computer (#203), under the Models list: each with its size and status, Resume for a download
- * that stopped part way, and Delete, which asks first. Only this computer's cache: with a server, its models are on its
- * disk, and the window doesn't draw this. A backend older than the files view (fornax4j#749) lists nothing, and this
- * says nothing.
+ * The model files on this computer (#203), on the Models window's Files tab: each with its size and status, Resume for
+ * a download that stopped part way, and Delete, which asks first. Only this computer's cache: with a server, its models
+ * are on its disk, and the window has no Files tab. A backend older than the files view (fornax4j#749) lists nothing,
+ * and this says nothing.
  *
  * `asked` reads the files again when it changes (the window's Refresh); `onChanged` is told after a delete or a resumed
  * download ends, so the models listed follow.

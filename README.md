@@ -88,7 +88,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   the kind its lookup read from the start of its GGUF (an embedding model under Embedding), and under Chat when the lookup
   couldn't tell, as for one added before Studio kept its kind; never under Tools. Adding one under a segment of another kind
   goes to All. The search on its right
-  (Tab or Ctrl+F, ⌘F on a Mac, reaches it) filters by name, engine, kind, repo and licence (every word must match; Esc
+  (Tab or Ctrl+F, ⌘F on a Mac, reaches it, from the Files tab too) filters by name, engine, kind, repo and licence (every word must match; Esc
   clears it): starting one searches every kind, each segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
   below the segments, which scroll sideways. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
@@ -119,12 +119,12 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   doesn't run, or too little disk is refused in words; with a server, the admin's `fornax pull` for a repo its access
   can't read is pinned to the revision shown. The model then downloads like a catalogue one (to the server,
   with one) and shows in the list as any GGUF chat model does. **Added by you** lists what you added, with each
-  licence and card; Remove forgets one there and leaves its files. **Files on disk**, under the list (with no server, and
-  not hosted), lists every file in this computer's Hugging Face cache with its size and status: ready, [unreadable] (its
+  licence and card; Remove forgets one there and leaves its files. The window has two tabs on a row of their own, **Models** (all of the above) and
+  **Files** (with no server, and not hosted; otherwise the window is the models alone, without the row). **Files** lists every file in this computer's Hugging Face cache with its size and status: ready, [unreadable] (its
   GGUF header can't be read, so no model loads from it), [partial] (a download that stopped part way) or [downloading].
   Partial and unreadable files are listed there only, never as models. **Resume** carries on a stopped download, and
   **Delete** asks first, with keeping the file as the default; a file a download or a loaded model holds is refused, in
-  the backend's words. A backend older than the files view leaves the section out.
+  the backend's words. A backend older than the files view leaves the Files tab empty.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   A conversation longer than the model's context says so, with its size; where the model takes a larger one,
   **Unload and choose a larger context…** unloads it and opens the Models window's picker on the next size up (to pin it again, where it was pinned).
