@@ -20,8 +20,8 @@ export function safeUrl(url: string | null | undefined): string | null {
   }
 }
 
-/** A fenced block's opening or closing line: up to three spaces, then three or more backticks or tildes. */
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
+/** A fenced block's opening or closing line: up to three spaces, then three or more backticks or tildes (CRLF allowed). */
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*?)\r?$/
 
 /**
  * A reply still being written, split where markdown stops being safe to draw: from an unclosed fence, or from a table
@@ -30,25 +30,31 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
  */
 export function streamingSplit(text: string): { markdown: string; tail: string } {
   const lines = text.split('\n')
-  const open = openFenceAt(lines)
+  const { open, after } = fences(lines)
   if (open !== null) return at(lines, open)
-  // The last block (after the last blank line) is a table still being written if any of its lines is a row.
-  const start = lines.reduce((after, l, i) => (l.trim() === '' ? i + 1 : after), 0)
+  // The last block (after the last blank line or closed fence) is a table still being written if any of its lines is a
+  // row. The last line is never known to be complete, so an empty one ends a row rather than the table.
+  const blank = lines.slice(0, -1).reduce((past, l, i) => (l.trim() === '' ? i + 1 : past), 0)
+  const start = Math.max(blank, after)
   const row = lines.slice(start).findIndex(l => l.trimStart().startsWith('|'))
   return row >= 0 ? at(lines, start + row) : { markdown: text, tail: '' }
 }
 
-/** The line an unclosed fence opens on, or null when every fence is closed. */
-function openFenceAt(lines: readonly string[]): number | null {
-  return lines.reduce<{ at: number; marker: string } | null>((open, line, i) => {
+/** The line an unclosed fence opens on (null when every fence is closed), and the line after the last closed one. */
+function fences(lines: readonly string[]): { open: number | null; after: number } {
+  const state = lines.reduce<{ open: { at: number; marker: string } | null; after: number }>((state, line, i) => {
     const fence = FENCE.exec(line)
-    if (!fence) return open
-    const marker = fence[1] ?? ''
-    if (open === null) return { at: i, marker }
+    const marker = fence?.[1] ?? ''
+    const info = fence?.[2] ?? ''
+    // a backtick fence's info string has no backtick: "```npm test```" is inline code, not a fence
+    if (!fence || (marker[0] === '`' && info.includes('`'))) return state
+    const { open } = state
+    if (open === null) return { open: { at: i, marker }, after: state.after }
     // a fence closes on the same character, at least as long, with nothing after it
-    const closes = marker[0] === open.marker[0] && marker.length >= open.marker.length && (fence[2] ?? '').trim() === ''
-    return closes ? null : open
-  }, null)?.at ?? null
+    const closes = marker[0] === open.marker[0] && marker.length >= open.marker.length && info.trim() === ''
+    return closes ? { open: null, after: i + 1 } : state
+  }, { open: null, after: 0 })
+  return { open: state.open?.at ?? null, after: state.after }
 }
 
 const at = (lines: readonly string[], i: number) => ({ markdown: lines.slice(0, i).join('\n'), tail: lines.slice(i).join('\n') })
@@ -76,7 +82,9 @@ function Fenced({ node }: ExtraProps): ReactElement {
   const classes = code?.properties?.className
   const named = (Array.isArray(classes) ? classes : []).map(String).find(c => c.startsWith('language-'))?.slice('language-'.length)
   const source = code ? textOf(code).replace(/\n$/, '') : ''
-  return <CodeBlock code={source} language={(named && LANGUAGES[named.toLowerCase()]) || 'text'} />
+  const key = named?.toLowerCase() ?? ''
+  // own keys only: a fence named "constructor" or "__proto__" would otherwise hand CodeBlock an Object's method
+  return <CodeBlock code={source} language={Object.hasOwn(LANGUAGES, key) ? LANGUAGES[key] : 'text'} />
 }
 
 /** A link opens in the system browser (Electron's window-open handler), never inside Studio; one going elsewhere is text. */
@@ -122,8 +130,22 @@ export function Markdown({ text, streaming = false }: { text: string; streaming?
   const { markdown, tail } = streaming ? streamingSplit(text) : { markdown: text, tail: '' }
   return (
     <div className="studio-md">
-      <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS} urlTransform={url => safeUrl(url) ?? ''}>{markdown}</ReactMarkdown>
+      {drawn(markdown)}
       {tail && <p className="studio-md-pending">{tail}</p>}
     </div>
   )
+}
+
+/**
+ * The markup, or the text as it is when it nests too deep for the parser's recursion (thousands of `>`, as a model
+ * stuck repeating one writes): a throw here would unmount the window. ReactMarkdown is synchronous and holds no hooks,
+ * so it is called here rather than rendered, to catch that.
+ */
+function drawn(markdown: string): ReactNode {
+  try {
+    return ReactMarkdown({ children: markdown, remarkPlugins: PLUGINS, components: COMPONENTS, urlTransform: url => safeUrl(url) ?? '' })
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e
+    return <p className="studio-md-pending">{markdown}</p>
+  }
 }

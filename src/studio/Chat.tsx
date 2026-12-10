@@ -15,7 +15,7 @@ import { CONTEXT_FULL, contextChoices, largerChoice, offersContext, tooLongWords
 type Mode = 'chat' | 'tools'
 
 /** One turn as the window keeps it: what was said, and for a reply, how it was made. */
-interface Turn {
+export interface Turn {
   id: string
   from: 'me' | 'fornax'
   text: string
@@ -71,10 +71,12 @@ export function ReplyTools({ asText, copied, onAsText, onCopy }: {
 export const copyReply = (answer: string, write: (text: string) => Promise<void>, copied: (done: boolean) => void): Promise<void> =>
   write(answer).then(() => copied(true), () => copied(false))
 
-function Reply({ turn, showThinking, onLarger }: { turn: Turn; showThinking: boolean; onLarger: (ask: LargerContext) => void }) {
+export function Reply({ turn, showThinking, onLarger }: { turn: Turn; showThinking: boolean; onLarger: (ask: LargerContext) => void }) {
   const [asText, setAsText] = useState(false)
   const [copied, setCopied] = useState(false)
-  const { thinking, answer, thinkingOpen } = splitThinking(turn.text)
+  const { thinking, answer: written, thinkingOpen } = splitThinking(turn.text)
+  // a reply of only whitespace is none: nothing to draw, copy or show as text
+  const answer = written.trim() ? written : ''
   const reasoning = turn.reasoning ?? thinking
   return (
     <div className="studio-reply">

@@ -26,6 +26,10 @@ describe('a reply as markdown (#69)', () => {
     expect(drawn).not.toContain('```')
   })
 
+  it('takes a fence named after an object\'s own property for plain text', () => {
+    for (const named of ['constructor', '__proto__', 'toString']) expect(html(`\`\`\`${named}\na\n\`\`\``)).toContain('data-language="text"')
+  })
+
   it('opens a web or mail link outside Studio', () => {
     expect(html('[site](https://example.com) [mail](mailto:a@example.com)'))
       .toMatch(/<a href="https:\/\/example.com" target="_blank" rel="noreferrer">site<\/a> <a href="mailto:a@example.com" target="_blank"/)
@@ -57,6 +61,11 @@ describe('a reply is untrusted (#69)', () => {
     expect(['https://a.b', 'http://a.b', 'mailto:x@a.b'].map(safeUrl)).toEqual(['https://a.b', 'http://a.b', 'mailto:x@a.b'])
     expect(['javascript:x', 'file:///x', 'x', '', null, undefined].map(safeUrl)).toEqual([null, null, null, null, null, null])
   })
+
+  it('shows a reply nested too deep to draw as text rather than throwing, which would blank the window', () => {
+    const deep = `${'>'.repeat(5000)} x`
+    expect(html(deep)).toContain(`<p class="studio-md-pending">${'&gt;'.repeat(5000)} x</p>`)
+  })
 })
 
 describe('a reply still being written (#69)', () => {
@@ -79,6 +88,21 @@ describe('a reply still being written (#69)', () => {
     expect(streamingSplit('Totals:\n| a | b |\n|---|')).toEqual({ markdown: 'Totals:', tail: '| a | b |\n|---|' })
     expect(streamingSplit('| a |\n|---|\n| 1 |\n\nAfter')).toEqual({ markdown: '| a |\n|---|\n| 1 |\n\nAfter', tail: '' })
     expect(html('| a | b |\n|---|---|\n| 1 |', true)).not.toContain('<table')
+  })
+
+  it('keeps a table being written as text when its row has just ended', () => {
+    expect(streamingSplit('| a |\n|---|\n| 1 |\n')).toEqual({ markdown: '', tail: '| a |\n|---|\n| 1 |\n' })
+  })
+
+  it('takes no row inside a closed fence for a table being written', () => {
+    expect(streamingSplit('```\n| a |\n```').tail).toBe('')
+    expect(streamingSplit('```\na\n\n| b |\n```').tail).toBe('')
+  })
+
+  it('finds a fence in a reply written with CRLF, and none in a line of inline code', () => {
+    expect(streamingSplit('Here:\r\n```js\r\ncode').tail).toBe('```js\r\ncode')
+    expect(streamingSplit('```js\r\ncode\r\n```\r\nafter').tail).toBe('')
+    expect(streamingSplit('```npm test``` runs it\nmore').tail).toBe('')
   })
 
   it('draws all of a finished reply, closed or not', () => {

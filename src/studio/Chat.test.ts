@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { ReplyTools, chatFailure, copyReply } from './Chat'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Reply, ReplyTools, chatFailure, copyReply } from './Chat'
 
 const qwen = { id: 'chat:qwen3', name: 'Qwen3', takesContext: true, contextLength: 8192, maxContextLength: 40960 }
 
@@ -62,5 +64,16 @@ describe('a finished reply\'s tools (#69)', () => {
     expect([write.mock.calls, said.mock.calls]).toEqual([[['# Title\n**a**']], [[true]]])
     await copyReply('x', async () => { throw new Error('denied') }, said)
     expect(said).toHaveBeenLastCalledWith(false)
+  })
+})
+
+describe('a reply that is only whitespace (#69)', () => {
+  const reply = (text: string, streaming = false) =>
+    renderToStaticMarkup(createElement(Reply, { turn: { id: 't', from: 'fornax', text, streaming }, showThinking: false, onLarger: () => {} }))
+
+  it('offers nothing to copy or show as text, and keeps the placeholder while it streams', () => {
+    expect(reply('\n\n')).not.toContain('Copy')
+    expect(reply('\n', true)).toContain('…')
+    expect(reply('Hi')).toContain('Copy')
   })
 })
