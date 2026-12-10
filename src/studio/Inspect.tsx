@@ -9,6 +9,7 @@ import { PRESETS, SAMPLES, cell, contain, fieldsOf, findBoxes, humanize, inspect
 import type { Box, Preset, PresetId, Read } from './inspectPresets'
 import { Figures, LicenseNote, ModelPicker, StubNotice, TextArea } from './parts'
 import { postStream } from './sse'
+import { Markdown } from './Markdown'
 import { useStudio } from './state'
 
 /** The image being inspected: a data: URL, and whether it is one of the window's samples (a preset may replace it). */
@@ -63,20 +64,6 @@ function Stage({ picture, boxes }: { picture: Picture; boxes: readonly Box[] }) 
           </div>
         ))}
       </div>
-    </div>
-  )
-}
-
-/** **Bold** and bulleted lines, as a model writes them in a free-text answer; anything else in it stays text. */
-export function Prose({ text }: { text: string }) {
-  const inline = (line: string) => line.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
-  return (
-    <div className="studio-inspect-prose">
-      {text.split('\n').map((line, i) => {
-        const bullet = /^\s*[*-]\s+(.*)$/.exec(line)
-        if (bullet) return <p key={i} className="studio-inspect-bullet">{inline(bullet[1] ?? '')}</p>
-        return line.trim() ? <p key={i}>{inline(line)}</p> : <div key={i} className="studio-inspect-gap" />
-      })}
     </div>
   )
 }
@@ -307,7 +294,7 @@ export function InspectWindow() {
   ) : schema && (text || busy) ? (
     <pre className="studio-inspect-text studio-mono">{text || '…'}</pre>
   ) : text || busy ? (
-    <div className="studio-inspect-text">{text ? <Prose text={text} /> : '…'}</div>
+    <div className="studio-inspect-text">{text ? <Markdown text={text} streaming={busy} /> : '…'}</div>
   ) : null
 
   return (

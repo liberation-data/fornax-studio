@@ -125,7 +125,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   **Unload and choose a larger context…** unloads it and opens the Models window's picker on the next size up (to pin it again, where it was pinned).
   **Thinking** shows the model's reasoning (off asks it to answer without, where its chat template can). **Tools**
   offers the model a clock and a calculator through `LlamaModel.chatJson`: each call it makes is run by the backend and
-  its answer handed back.
+  its answer handed back. A reply is drawn as GitHub-flavoured markdown (headings, emphasis, lists and task lists,
+  links, quotes, tables, inline code, and fenced code with a Copy button); while it streams, an unclosed code fence or a
+  table still being written shows as text until it closes. **Show as text** shows a reply as the model wrote it, and
+  **Copy** copies that. A reply is untrusted: HTML in it shows as text, a link opens in the system browser and only for
+  http(s) and mailto, and an image isn't fetched (its alt text and address show instead). Thinking stays plain text.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
 - **Song**: a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took and
   the request as the engine resolved it. Two engines: ACE-Step 1.5, and YuE2 (style, lyrics and length only; it also
@@ -141,7 +145,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 - **Inspect**: an image (dropped on, chosen, or one of the samples) and a prompt in; a vision model's answer out,
   streamed with tokens per second, as free text or as JSON held to a schema (`LlamaModel.chatJson` with images, through
   llama.cpp's mtmd). Four models: Qwen3-VL 4B (the default), PaddleOCR-VL 1.6, MedGemma 1.5 4B and OCRia-1, which
-  transcribes a page to markdown (leave the prompt empty for its own). Three presets fill the prompt and schema:
+  transcribes a page to markdown (leave the prompt empty for its own). A free-text answer is drawn as markdown, as Chat's is. Three presets fill the prompt and schema:
   **Read an invoice** (vendor, number, date, line items and totals, shown as JSON and as tables), **Find defects**
   (boxes as JSON, drawn over the image) and **Describe for review** (free text, with MedGemma: an aid for a clinician's
   review, not a diagnosis). PaddleOCR-VL takes task prompts (`OCR:`); given a schema, it reads the

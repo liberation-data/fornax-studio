@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Model } from './api'
-import { Prose } from './Inspect'
+import { Markdown } from './Markdown'
 import { PRESETS, cell, contain, fieldsOf, findBoxes, humanize, inspectPhase, inspectRequest, ownPrompt, parseSchema, readOf } from './inspectPresets'
 import { defaultModel } from './state'
 
@@ -135,8 +135,8 @@ describe('a look', () => {
 })
 
 describe('a free-text answer', () => {
-  it('shows a model’s markup as text, with only bold and bullets made of it', () => {
-    const html = renderToStaticMarkup(createElement(Prose, { text: '**Lungs:** clear <img src=x onerror=alert(1)>\n- <script>alert(2)</script>' }))
+  it('draws a model\'s markdown, and shows its HTML as text (#69)', () => {
+    const html = renderToStaticMarkup(createElement(Markdown, { text: '**Lungs:** clear <img src=x onerror=alert(1)>\n- <script>alert(2)</script>' }))
     expect(html).toContain('<strong>Lungs:</strong>')
     expect(html).not.toMatch(/<img|<script/)
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
