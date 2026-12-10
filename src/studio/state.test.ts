@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { outages, remembered, withFailure } from './state'
+import { failuresOf, met, outages, remembered, settleAsks, stillUnderway, underwayOf, withAsk } from './state'
+import type { Ask } from './state'
+import type { Model } from './api'
 
 const storage = (items: Record<string, string>) => ({ getItem: (key: string) => items[key] ?? null })
 
@@ -38,13 +40,79 @@ describe('the backend not answering', () => {
   })
 })
 
-describe('withFailure', () => {
-  it('keeps a model\'s failure until it is taken away, and the same map when nothing changes', () => {
-    const none: ReadonlyMap<string, string> = new Map()
-    const one = withFailure(none, 'chat:qwen3-4b', 'the server (https://fornax.example): no room')
-    expect([...one]).toEqual([['chat:qwen3-4b', 'the server (https://fornax.example): no room']])
+const ID = 'chat:qwen3-4b'
+const ask = (over: Partial<Ask> = {}): Ask => ({ goal: { loaded: true }, failure: null, underway: false, ...over })
+const listed = (over: Partial<Model> = {}) => [{ id: ID, loaded: false, loading: false, pinned: false, ...over } as Model]
+
+describe('withAsk', () => {
+  it('keeps a model\'s ask until it is taken away, and the same map when nothing changes', () => {
+    const none: ReadonlyMap<string, Ask> = new Map()
+    const one = withAsk(none, ID, ask({ failure: 'the server (https://fornax.example): no room' }))
+    expect([...failuresOf(one)]).toEqual([[ID, 'the server (https://fornax.example): no room']])
     expect(none.size).toBe(0)
-    expect(withFailure(one, 'chat:qwen3-4b', null).size).toBe(0)
-    expect(withFailure(none, 'chat:qwen3-4b', null)).toBe(none)
+    expect(withAsk(one, ID, null).size).toBe(0)
+    expect(withAsk(none, ID, null)).toBe(none)
+  })
+})
+
+describe('met', () => {
+  it('reads only what the goal asked', () => {
+    expect(met({ loaded: true, pinned: false }, { loaded: true })).toBe(true)
+    expect(met({ loaded: true, pinned: false }, { loaded: false })).toBe(false)
+    expect(met({ loaded: true, pinned: undefined }, { pinned: false })).toBe(true)
+    expect(met({ loaded: true, pinned: true }, { pinned: true })).toBe(true)
+  })
+})
+
+describe('settleAsks', () => {
+  it('keeps a failure while the model isn\'t as it asked, and the same map', () => {
+    const asks = withAsk(new Map(), ID, ask({ failure: 'no room' }))
+    expect(settleAsks(asks, listed())).toBe(asks)
+  })
+
+  it('settles a failure once the model is listed as it asked, or isn\'t listed', () => {
+    const asks = withAsk(new Map(), ID, ask({ failure: 'no room' }))
+    expect(failuresOf(settleAsks(asks, listed({ loaded: true }))).size).toBe(0)
+    expect(settleAsks(asks, []).size).toBe(0)
+    const unpin = withAsk(new Map(), ID, ask({ goal: { pinned: false }, failure: 'refused' }))
+    expect(settleAsks(unpin, listed({ loaded: true, pinned: true })).size).toBe(1)
+    expect(settleAsks(unpin, listed({ loaded: true, pinned: false })).size).toBe(0)
+  })
+
+  it('keeps a load under way while it is listed loading, until it is loaded or stops', () => {
+    let asks = withAsk(new Map(), ID, ask({ underway: true }))
+    expect([...underwayOf(asks)]).toEqual([ID])
+    asks = settleAsks(asks, listed({ loading: true }))
+    expect(underwayOf(asks).size).toBe(1)
+    expect(settleAsks(asks, listed({ loading: true }))).toBe(asks)
+    expect(settleAsks(asks, listed()).size).toBe(0)   // not loading, not loaded: the server is done with it, whatever it did
+    expect(settleAsks(asks, listed({ loaded: true })).size).toBe(0)
+  })
+
+  it('keeps an unload under way while its model is listed loaded and in use, as an unload waits for its requests', () => {
+    const asks = withAsk(new Map(), ID, ask({ goal: { loaded: false }, underway: true }))
+    expect(settleAsks(asks, listed({ loaded: true, inUse: true }))).toBe(asks)
+    expect(settleAsks(asks, listed({ loaded: true, inUse: false })).size).toBe(0)
+    expect(settleAsks(asks, listed()).size).toBe(0)
+  })
+
+  it('keeps a pin under way while it is listed loading, and an unpin while its model is in use', () => {
+    const pin = withAsk(new Map(), ID, ask({ goal: { pinned: true }, underway: true }))
+    expect(settleAsks(pin, listed({ loading: true }))).toBe(pin)
+    expect(settleAsks(pin, listed({ loaded: true })).size).toBe(0)
+    const unpin = withAsk(new Map(), ID, ask({ goal: { pinned: false }, underway: true }))
+    expect(settleAsks(unpin, listed({ loaded: true, pinned: true, inUse: true }))).toBe(unpin)
+    expect(settleAsks(unpin, listed({ loaded: true, pinned: true, inUse: false })).size).toBe(0)
+  })
+})
+
+describe('stillUnderway', () => {
+  it('reads the backend\'s underway: true, and nothing else', () => {
+    expect(stillUnderway({ loadSeconds: null, underway: true })).toBe(true)
+    expect(stillUnderway({ unloaded: false, underway: false })).toBe(false)
+    expect(stillUnderway({ pinned: true })).toBe(false)
+    expect(stillUnderway({ underway: 'true' })).toBe(false)
+    expect(stillUnderway(null)).toBe(false)
+    expect(stillUnderway(undefined)).toBe(false)
   })
 })
