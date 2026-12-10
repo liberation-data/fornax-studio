@@ -1,6 +1,9 @@
 import { Alert } from '@liberation-data/desk/react'
 import { describe, expect, it, vi } from 'vitest'
-import { PinnedConfirm, pinnedAsk } from './PinnedConfirm'
+import type { Model } from './api'
+import { PinnedConfirm, pinnedAsk, stillAsking } from './PinnedConfirm'
+
+const model = (extra: Partial<Model> = {}) => ({ id: 'chat:qwen3-4b', name: 'Qwen3 4B', loaded: true, pinned: true, ...extra }) as Model
 
 describe('the question asked before a pinned model is let go of (#97)', () => {
   it('asks before an unload in the words decided, naming the model', () => {
@@ -34,5 +37,16 @@ describe('the question asked before a pinned model is let go of (#97)', () => {
     expect([onKeep.mock.calls.length, onGo.mock.calls.length]).toEqual([1, 0])
     p.onConfirm()
     expect(onGo).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the question once it no longer holds: the model gone, unpinned, or (for an unload) unloaded meanwhile', () => {
+    const unload = { id: 'chat:qwen3-4b', what: 'unload' } as const, unpin = { id: 'chat:qwen3-4b', what: 'unpin' } as const
+    expect(stillAsking(unload, [model()])?.name).toBe('Qwen3 4B')
+    expect(stillAsking(unpin, [model({ loaded: false })])?.name).toBe('Qwen3 4B')
+    expect(stillAsking(unload, [model({ loaded: false })])).toBeNull()
+    expect(stillAsking(unload, [model({ pinned: false })])).toBeNull()
+    expect(stillAsking(unpin, [model({ pinned: false })])).toBeNull()
+    expect(stillAsking(unpin, [model({ id: 'chat:other' })])).toBeNull()
+    expect(stillAsking(null, [model()])).toBeNull()
   })
 })

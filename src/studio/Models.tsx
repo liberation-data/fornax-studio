@@ -7,7 +7,7 @@ import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
 import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
-import { PinnedConfirm } from './PinnedConfirm'
+import { PinnedConfirm, stillAsking } from './PinnedConfirm'
 import type { PinnedAsking } from './PinnedConfirm'
 import { GetModels } from './GetModels'
 import type { AddAsk } from './GetModels'
@@ -75,12 +75,15 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
   const [sizing, setSizing] = useState<{ id: string; action: ContextAction; above?: number | null } | null>(null)
   const sizingModel = stillSizing(sizing?.id ?? null, status?.models ?? [])
-  // A pinned model's unload or unpin, asked first; it goes if the model is gone meanwhile.
+  // A pinned model's unload or unpin, asked first; it goes if the model is gone, unloaded or unpinned meanwhile.
   const [asking, setAsking] = useState<PinnedAsking | null>(null)
-  const askingModel = asking ? status?.models.find(m => m.id === asking.id) ?? null : null
+  const askingModel = stillAsking(asking, status?.models ?? [])
   useEffect(() => {
     if (sizing && !sizingModel) setSizing(null)
   }, [sizing, sizingModel])
+  useEffect(() => {
+    if (asking && !askingModel) setAsking(null)
+  }, [asking, askingModel])
   // A larger context asked for from the chat: the picker opens once the model is unloaded, and the ask is dropped
   // where it can't be (the unload failed, or the model is gone or takes no size).
   useEffect(() => {

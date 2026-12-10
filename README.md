@@ -65,7 +65,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   Unpin act on the server, hosted too: a load is strict (the server unloads nothing to make room, and says what holds
   the memory when it doesn't fit), an unload waits for the replies running on the model and unpins it, and a pinned
   model stays loaded until it is unpinned or unloaded. Unloading or unpinning a pinned model asks first, with keeping it
-  as the default; Memory's **Unload All** leaves pinned models loaded. They show when the server takes them (its `/health` says how it
+  as the default; Memory's **Unload All** leaves pinned models loaded. The four actions show when the server takes them (its `/health` says how it
   loads); one still downloading, or whose download failed, can't be loaded or pinned, and the detail says why. Where the
   server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the detail says so under
   a model's actions ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
@@ -161,7 +161,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   fits as it is (a phone call's, at 8 kHz), which is sent so. **Stop** stops at the next token or
   percent, once any audio being encoded is done. A transcript from Qwen3-ASR that may be cut short is marked.
 - **Memory**: the models loaded in Fornax's `ModelPool`, the memory they hold against its budget, and the GPU's own memory
-  use. Unload one, or all that aren't in use. A Desk widget in the desk's top right corner says the same in brief, with
+  use. Unload one (a pinned one asks first), or all that aren't in use or pinned. A Desk widget in the desk's top right corner says the same in brief, with
   the GPU engine, and opens this window; with a Fornax4j server, and hosted, it says what is loaded on the server, by
   Studio or any other client, and the memory it holds there, KV cache included (its files' size is in the tooltip; from
   a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,

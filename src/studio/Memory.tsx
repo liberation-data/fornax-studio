@@ -2,12 +2,12 @@
 
 import { Button, Pane, PaneHeader, Section, Table } from '@liberation-data/desk/react'
 import type { Column, Widget } from '@liberation-data/desk/react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Model } from './api'
 import { bytes } from './format'
 import { gpuText, heldPool, loadedModels, unloadable } from './pool'
 import { Meter, gpuMeters } from './meters'
-import { PinnedConfirm } from './PinnedConfirm'
+import { PinnedConfirm, stillAsking } from './PinnedConfirm'
 import { useStudio } from './state'
 
 /** The Memory window: what Fornax holds, the memory in use, and a way to let go of it. */
@@ -15,9 +15,12 @@ export function Memory() {
   const { status, problem, unload, pending, failures } = useStudio()
   const loaded = loadedModels(status)
   const free = unloadable(status, pending)
-  // A pinned model's Unload asks first (#97); the question goes if the model is no longer loaded.
+  // A pinned model's Unload asks first (#97); the question goes if the model is no longer loaded or pinned.
   const [asking, setAsking] = useState<string | null>(null)
-  const askingModel = asking ? loaded.find(m => m.id === asking) ?? null : null
+  const askingModel = stillAsking(asking === null ? null : { id: asking, what: 'unload' }, loaded)
+  useEffect(() => {
+    if (asking && !askingModel) setAsking(null)
+  }, [asking, askingModel])
 
   const columns = useMemo<Column<Model>[]>(() => [
     {

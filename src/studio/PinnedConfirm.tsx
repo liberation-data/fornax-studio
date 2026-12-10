@@ -2,6 +2,7 @@
 
 import { Alert } from '@liberation-data/desk/react'
 import type { ReactElement } from 'react'
+import type { Model } from './api'
 
 /** What is asked before a pinned model is let go of: an unload, or an unpin. */
 export type PinnedAsk = 'unload' | 'unpin'
@@ -10,6 +11,16 @@ export type PinnedAsk = 'unload' | 'unpin'
 export interface PinnedAsking {
   readonly id: string
   readonly what: PinnedAsk
+}
+
+/**
+ * The model a question is still about, as the list has it now, or null once the question no longer holds: the model is
+ * gone, no longer pinned, or (for an unload) no longer loaded. Held by id, as a context size is (stillSizing), so a
+ * question about a model unloaded or unpinned elsewhere meanwhile goes, rather than asking about a pin it no longer has.
+ */
+export function stillAsking(asking: PinnedAsking | null, models: readonly Model[]): Model | null {
+  const m = asking === null ? undefined : models.find(x => x.id === asking.id)
+  return m && m.pinned && (asking?.what === 'unpin' || m.loaded) ? m : null
 }
 
 /**
