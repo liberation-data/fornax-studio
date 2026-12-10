@@ -9,6 +9,7 @@ import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
 import { PinnedConfirm, stillAsking } from './PinnedConfirm'
 import type { PinnedAsking } from './PinnedConfirm'
+import { FilesOnDisk } from './FilesOnDisk'
 import { GetModels } from './GetModels'
 import type { AddAsk } from './GetModels'
 import { isHosted } from './hosted'
@@ -248,6 +249,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             {group && <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />}
           </div>
         </Section>
+        {/* this computer's cache alone: with a server its models are on its disk, and hosted there is no cache here */}
+        {!server && !hosted && <FilesOnDisk asked={placementAsked} onChanged={refresh} />}
       </div>
       {sizing && sizingModel && (
         <ContextSheet

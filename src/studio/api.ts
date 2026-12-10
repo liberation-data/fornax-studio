@@ -516,3 +516,49 @@ export const memorySettings = (): Promise<MemorySettings> =>
 /** Saves the budget for the next start, in GB; null goes back to Automatic, the machine's. */
 export const saveBudget = (budgetGb: number | null): Promise<MemorySettings> =>
   fetch('/api/settings/memory/budget', { method: 'POST', body: JSON.stringify({ budgetGb }) }).then(r => json<MemorySettings>(r))
+
+/** A file in this computer's Hugging Face cache (the backend's GET /api/models/files, fornax4j#749). */
+export interface CachedFile {
+  repo: string
+  /** Its path in the repo. */
+  file: string
+  size: number
+  /** ready: whole; unreadable: a .gguf whose GGUF header can't be read, so nothing loads it (`reason` says why). */
+  state: 'ready' | 'unreadable'
+  reason: string | null
+}
+
+/** An interrupted download in the cache, or one under way (`downloading`). */
+export interface PartialFile {
+  repo: string
+  file: string
+  etag: string
+  bytesSoFar: number
+  size: number
+  downloading: boolean
+  /** The id a pull resumes it with: the catalogue set that uses the file, else the reference `repo:file`. */
+  resume: string
+}
+
+export interface ModelFilesListing {
+  /** With a server, its models are on its disk, and nothing of this computer's cache is listed. */
+  onServer: boolean
+  files: CachedFile[]
+  partials: PartialFile[]
+}
+
+/** The model files on this computer, or null from a backend older than the files view (a 404). */
+export const loadModelFiles = async (signal?: AbortSignal): Promise<ModelFilesListing | null> => {
+  const res = await fetch('/api/models/files', { cache: 'no-store', signal })
+  return res.status === 404 ? null : json<ModelFilesListing>(res)
+}
+
+/** What a delete freed: its bytes, and how many files went. */
+export interface Removal {
+  bytesFreed: number
+  removed: number
+}
+
+/** Deletes a cached file, or ({etag}) an interrupted download; refused while a download or a loaded model holds it. */
+export const deleteModelFile = (what: { repo: string; file: string } | { repo: string; etag: string }) =>
+  fetch('/api/models/files/delete', { method: 'POST', body: JSON.stringify(what) }).then(r => json<Removal>(r))

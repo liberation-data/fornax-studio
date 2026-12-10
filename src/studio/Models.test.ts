@@ -41,6 +41,15 @@ vi.mock('./AddModel', async original => {
     return createElement(real.AddModel, props)
   } }
 })
+/** How many times the window drew "Files on disk" (it draws nothing in a static render until it has read). */
+const { filesDrawn } = vi.hoisted(() => ({ filesDrawn: { current: 0 } }))
+vi.mock('./FilesOnDisk', async original => {
+  const real = await original<typeof import('./FilesOnDisk')>()
+  return { ...real, FilesOnDisk: () => {
+    filesDrawn.current++
+    return null
+  } }
+})
 vi.mock('./GetModels', async original => {
   const real = await original<typeof import('./GetModels')>()
   return { ...real, GetModels: (props: Parameters<typeof real.GetModels>[0]) => {
@@ -593,6 +602,22 @@ describe('Get models, where models run', () => {
   it('is nothing while it isn\'t known', () => {
     expect(drawn(null, true)).not.toContain('Get models')
     expect(drawn(null, true)).not.toContain('studio-get-off')
+  })
+})
+
+describe('Files on disk', () => {
+  it('is under the list for this computer\'s cache only: not with a server, nor hosted', () => {
+    const drawsFiles = (hosted: boolean) => {
+      filesDrawn.current = 0
+      renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, getModels: null }))
+      return filesDrawn.current > 0
+    }
+    expect(drawsFiles(false)).toBe(true)
+    expect(drawsFiles(true), 'hosted').toBe(false)
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: 'https://fornax.example:8443' } as unknown as Status)
+    expect(drawsFiles(false), 'with a server').toBe(false)
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: null } as unknown as Status)
+    expect(drawsFiles(false), 'with a server that can\'t be used').toBe(false)
   })
 })
 
