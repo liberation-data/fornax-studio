@@ -25,7 +25,7 @@ export function listState(m: Model, pending: boolean, server: string | null = nu
 }
 
 /**
- * What the list says under a model's name: its download, where it is (the server, and for a kind no window here runs, that
+ * What a model's detail says of it: its download, where it is (the server, and for a kind no window here runs, that
  * it is there for the server's other apps), or its files here.
  */
 export function modelDetail(m: Model, server: string | null | undefined): string {

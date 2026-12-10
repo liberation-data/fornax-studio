@@ -24,8 +24,16 @@ export const shownWhen = (hosted: boolean) => (id: string): boolean => !hosted |
 /** The line About adds, hosted, so nobody looks for what isn't there. */
 export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fornax4j server: it chats, inspects, makes images and songs and transcribes with the server’s models, loads, unloads and pins them there, and gets new ones when the server downloads them on request. Video and the models’ memory are in the desktop app.'
 
-/** Desk's tokens that are Studio's own accent, kept when the host's theme is worn. */
-const OWN_TOKENS = new Set(['--desk-accent', '--desk-on-accent'])
+/**
+ * Studio's own colours that follow the host's accent while its theme is worn (fornax-studio#188): inside a workspace
+ * Studio's orange reads as a stray colour, not the brand, so badges, tints and meters take the host's accent as Desk's
+ * controls do. Studio's orange stays in its icon, in its wall's glow where the host shows no wallpaper, and on its own.
+ */
+export const HOST_ACCENT_TOKENS: Readonly<Record<string, string>> = {
+  '--studio-ember': 'var(--desk-accent)',
+  '--studio-ember-soft': 'color-mix(in srgb, var(--desk-accent) 60%, var(--desk-surface))',
+  '--studio-on-ember': 'var(--desk-on-accent)',
+}
 
 /** The root's attribute that says the host gave a wallpaper: Studio's own wall is then not drawn over it (theme.css). */
 export const HOST_WALLPAPER = 'data-host-wallpaper'
@@ -53,14 +61,24 @@ export const useOnHostWallpaper = (): boolean =>
   useSyncExternalStore(watchRoot, () => onHostWallpaper(document.documentElement), () => false)
 
 /**
- * The host's theme, worn with Studio's own accent: light or dark, the look and every other token are the host's. Where
- * it has a wallpaper (its own, or a `--desk-wallpaper` token), the root says so, and the desk shows it in place of
+ * The host's theme, worn whole: light or dark, the look and every token, its accent included, which Studio's own
+ * colours follow (HOST_ACCENT_TOKENS) where the host gives one. Where it has a wallpaper (its own, or a `--desk-wallpaper` token), the root says so, and the desk shows it in place of
  * Studio's fornax wall.
  */
 export function wearHostTheme(theme: DeskTheme, root?: HTMLElement): void {
-  const tokens = Object.fromEntries(Object.entries(theme.tokens ?? {}).filter(([name]) => !OWN_TOKENS.has(name)))
-  applyTheme({ ...theme, tokens }, root)
+  const tokens = theme.tokens ?? {}
+  applyTheme(theme, root)
   const on = root ?? document.documentElement
+  // Without a host accent, Desk's is Studio's (theme.css), so Studio's own colours stay as they are.
+  const accent = Boolean(tokens['--desk-accent']?.trim())
+  for (const [name, value] of Object.entries(HOST_ACCENT_TOKENS)) {
+    if (accent) on.style.setProperty(name, value)
+    else on.style.removeProperty(name)
+  }
+  // Studio's badge is its ember, now the host's accent, so its ink is the accent's unless the host gives a badge of its own.
+  // A host's badge ink without its badge is for a badge Studio does not wear, so the accent's ink wins over it.
+  if (accent && !tokens['--desk-badge']?.trim()) on.style.setProperty('--desk-badge-ink', 'var(--desk-on-accent)')
+  else if (!tokens['--desk-badge-ink']?.trim()) on.style.removeProperty('--desk-badge-ink')
   // An empty one draws nothing, so Studio's wall stays; Desk lets the wallpaper field win over the token.
   if ((theme.wallpaper ?? tokens['--desk-wallpaper'])?.trim()) on.setAttribute(HOST_WALLPAPER, '')
   else on.removeAttribute(HOST_WALLPAPER)

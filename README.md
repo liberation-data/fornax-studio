@@ -42,7 +42,15 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
-  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here.
+  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. It is a list and a detail beside it
+  (fornax-studio#187): each model once, with every kind it does ("Chat, Vision"), a light for its state (off, amber while
+  loading or downloading, green when loaded, red when its files are missing or it failed; the words in its tooltip and the detail), a pin after a
+  pinned one's name, its kind and size. The detail is the chosen model's (the first until one is chosen): its engine,
+  files or server, licence, size and memory, and for each kind its state, context, Load or Unload and Pinned switch.
+  Under the facts (fornax-studio#191): the summary of its Hugging Face card, fetched once and kept so it reads offline;
+  how often it has been used here, when last, and its typical speed (tokens a second, time to the first token), kept
+  as a small rolling summary in Studio's home; and your notes on it, saved as you leave the field. Each is the
+  model's, whichever of its kinds is used.
   With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
@@ -57,18 +65,22 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   Unpin act on the server, hosted too: a load is strict (the server unloads nothing to make room, and says what holds
   the memory when it doesn't fit), an unload waits for the replies running on the model and unpins it, and a pinned
   model stays loaded until it is unpinned or unloaded. They show when the server takes them (its `/health` says how it
-  loads); one still downloading, or whose download failed, can't be loaded or pinned, and its buttons say why. Where the
-  server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the list says so under its
-  models ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
+  loads); one still downloading, or whose download failed, can't be loaded or pinned, and the detail says why. Where the
+  server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the detail says so under
+  a model's actions ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that
   never unloads one, or doesn't say, gets no such line. A
-  refusal is shown on the model's row in the server's words, under its name. A server older than those routes leaves
-  the list without them, and says so. A chat or vision model's **Load…** and **Pin…** ask its context size first: its
+  refusal is shown in the model's detail in the server's words, and its name in the list is marked, until the list shows the
+  model as the action asked (or no longer lists it) or the next action is asked. A load, pin or unload the server is still
+  doing when Studio stops waiting for it is said to be under way until it has done so, or a load stopped loading or an
+  unload's model is no longer in use; Unload held back while the
+  model is in use, and Pin while it loads, say why; and Refresh reads again how the server loads. A server older than those routes leaves
+  the list without them, and says so. A chat or vision model's **Load…**, and turning **Pinned** on for one not loaded, ask its context size first: its
   default, 8K, 32K and 128K where its window holds them, and its window (the most it was trained for), each with the
-  memory it would take and what is left of the model budget (Studio's, or the server's); a size that won't fit can't be chosen, and says why (for **Pin…**, one over the server's pin cap too, where the server
+  memory it would take and what is left of the model budget (Studio's, or the server's); a size that won't fit can't be chosen, and says why (for a pin, one over the server's pin cap too, where the server
   says it). A
-  loaded or loading model's row says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
+  loaded or loading model's detail says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
   context it has; to load one with another, unload it first. Hosted with no Fornax4j server (the launch line's `fornax` is
-  `null`), the list has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
+  `null`), the detail has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
   narrows both lists: **All**, then a segment for each kind there is a model of (Chat; Tools, for the models of any kind
   that call tools, as the catalogue's and the server's capabilities say; Vision; Image; Video; Audio, for song, speech,
   stems and transcription models; Embedding; and Rerank), which the arrow keys, Home and End move between. A model added by reference is listed under
@@ -220,7 +232,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Hosted, Studio has every window but Video, which no server makes, and Memory, whose meters are this machine's: Image, Song and Transcribe make their work on the host's server. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
+headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Hosted, Studio has every window but Video, which no server makes, and Memory, whose meters are this machine's: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow on its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no brick wall of its own and the host's wallpaper shows; an empty desk's words then sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture. The launch line:
 
 | Field | |
 |---|---|

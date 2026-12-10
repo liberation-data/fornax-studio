@@ -119,14 +119,14 @@ export function LicenseNote({ model }: { model: Model | null }) {
   )
 }
 
-/** A multi-line field, drawn as the desk draws its text fields. */
-export function TextArea({ label, help, ...rest }: { label: string; help?: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+/** A multi-line field, drawn as the desk draws its text fields; `helpLive` announces a help that says how something went. */
+export function TextArea({ label, help, helpLive, ...rest }: { label: string; help?: string; helpLive?: boolean } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const id = useId()
   return (
     <div className="desk-field">
       <label htmlFor={id} className="desk-label">{label}</label>
-      <textarea id={id} className="desk-input studio-textarea" {...rest} />
-      {help && <span className="desk-help">{help}</span>}
+      <textarea id={id} className="desk-input studio-textarea" aria-describedby={help ? `${id}-help` : undefined} {...rest} />
+      {help && <span id={`${id}-help`} className="desk-help" role={helpLive ? 'status' : undefined}>{help}</span>}
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { ADDED_KEY } from './addedModels'
 import type { AddedModel } from './addedModels'
 import type { Model, Placement, Status } from './api'
 import { GetModels, addedSearchable, offeredSearchable } from './GetModels'
-import { FIND_MODELS, ModelLists, Models, NoMatches, detailWithContext, largerContextStep, referenceIn, sized, stillSizing } from './Models'
+import { FIND_MODELS, ModelLists, Models, NoMatches, detailActions, largerContextStep, referenceIn, sized, stillSizing } from './Models'
 import { HOST_SERVER_OFF, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
@@ -24,8 +24,6 @@ vi.mock('./usePlacement', async original => ({ ...(await original<typeof import(
 } }))
 /** The props the search field was last drawn with, to type into it and press keys. */
 const { field } = vi.hoisted(() => ({ field: { current: {} as { onChange?: (e: unknown) => void; onKeyDown?: (e: unknown) => void; ref?: { current: unknown } } } }))
-/** The columns the models' table was last drawn with, to draw a row's cells and press its buttons. */
-const { table } = vi.hoisted(() => ({ table: { columns: [] as { key: string; render?: (row: never) => unknown }[] } }))
 /** The commands the window last answered, by id. */
 const { commands } = vi.hoisted(() => ({ commands: new Map<string, () => void>() }))
 /** The props the kinds' segmented control and Get models were last drawn with. */
@@ -60,9 +58,6 @@ vi.mock('@liberation-data/desk/react', async original => {
   }, TextField: (props: Parameters<typeof desk.TextField>[0]) => {
     field.current = props as typeof field.current
     return createElement(desk.TextField, props)
-  }, Table: (props: Parameters<typeof desk.Table>[0]) => {
-    table.columns = props.columns as unknown as typeof table.columns
-    return createElement(desk.Table, props)
   } }
 })
 
@@ -130,6 +125,14 @@ describe('the Models window\'s search', () => {
   it('keeps the list\'s own words for an empty cache', () => {
     given(status())
     expect(draw('qwen')).toContain('Nothing in the cache that Fornax can run yet.')
+    // and no detail beside a list with nothing to choose
+    expect(draw('')).not.toContain('studio-model-detail')
+  })
+
+  it('shows the first model that matches when the chosen one is filtered out, and none when nothing matches', () => {
+    given(status(model('chat:a', 'alpha'), model('chat:b', 'beta')))
+    expect(draw('beta')).toContain('<h3 class="studio-model-detail-title">beta</h3>')
+    expect(draw('gamma')).not.toContain('studio-model-detail')
   })
 })
 
@@ -442,74 +445,74 @@ describe('Load, Unload and Pin', () => {
     placed.current = onServer(15)
     expect(drawn(HERE), 'nowhere to pin').not.toContain('unloads after')
   })
-  /** Each row's buttons, in order: its words, "disabled", and the title that says why. */
+  /**
+   * The shown model's controls, in the detail beside the list: Load or Unload with "disabled" and the title that says
+   * why, and the pin switch, on or off.
+   */
   const buttons = (html: string) =>
-    [...html.matchAll(/(<span title="([^"]*)">)?(<button[^>]*>)(Load|Unload|Pin|Unpin)</g)].map(m => `${m[4]}${/\bdisabled\b/.test(m[3] ?? '') ? ' disabled' : ''}${m[2] ? ` (${m[2]})` : ''}`)
+    [...html.matchAll(/(<span title="([^"]*)">)?(<button[^>]*>)(Load…|Load|Unload)<|<button type="button" role="switch"[^>]*aria-checked="(true|false)"[^>]*>/g)]
+      .map(m => (m[5] !== undefined
+        ? `Pinned ${m[5] === 'true' ? 'on' : 'off'}${/\bdisabled\b/.test(m[0]) ? ' disabled' : ''}`
+        : `${m[4]}${/\bdisabled\b/.test(m[3] ?? '') ? ' disabled' : ''}${m[2] ? ` (${m[2]})` : ''}`))
 
-  it('loads and unloads each of this computer\'s models, with nothing to pin', () => {
-    expect(buttons(drawn(HERE))).toEqual(['Load', 'Unload'])
+  it('shows the first model beside the list until one is chosen, loaded here with nothing to pin', () => {
+    expect(buttons(drawn(HERE))).toEqual(['Load'])
+    expect(drawn(HERE)).toContain('<h3 class="studio-model-detail-title">here</h3>')
   })
 
-  it('loads, unloads, pins and unpins a server\'s models, hosted as not', () => {
-    given({ ...status(model('a', 'a', { parts: [] }), model('b', 'b', { loaded: true }), model('c', 'c', { loaded: true, pinned: true })), cacheRoot: null, server: SERVER } as unknown as Status)
+  it('marks a pinned model with a pin, not a light, and offers its pin in the detail, hosted as not', () => {
+    given({ ...status(model('c', 'c', { loaded: true, pinned: true }), model('a', 'a', { parts: [] })), cacheRoot: null, server: SERVER } as unknown as Status)
     for (const hosted of [false, true]) {
       const html = drawn(THERE, hosted)
-      expect(buttons(html)).toEqual(['Load', 'Pin', 'Unload', 'Pin', 'Unload', 'Unpin'])
-      expect(rows(html, `Models on ${SERVER}`)[2]).toContain('<span class="studio-badge">pinned</span>')
+      expect(buttons(html)).toEqual(['Unload', 'Pinned on'])
+      const [pinned, plain] = rows(html, `Models on ${SERVER}`)
+      expect(pinned).toContain('aria-label="Pinned"')
+      expect(pinned).toContain('data-color="green"')
+      expect(plain).not.toContain('aria-label="Pinned"')
+      expect(plain).toContain('data-color="off"')
     }
   })
 
-  it('lists a server\'s embedding model as one, and loads, unloads, pins and unpins it there by its id', () => {
-    const embedder = model('embedding:qwen3-embedding-0.6b', 'qwen3-embedding-0.6b', { kind: 'embedding', parts: [], defaults: {} })
-    const load = vi.fn(), unload = vi.fn(), pin = vi.fn()
-    const press = (m: Model) => {
-      studio.current = { ...studio.current, load, unload, pin }
-      renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted: true, actions: THERE, getModels: null }))
-      const cell = table.columns.find(c => c.key === 'action')?.render?.(m as never)
-      // each Button in the cell, by its words
-      const found: ReactElement<{ onClick: () => void; children: ReactNode }>[] = []
-      const walk = (node: unknown) => {
-        if (!isValidElement<{ children?: ReactNode }>(node)) return
-        if (node.type === Button) found.push(node as ReactElement<{ onClick: () => void; children: ReactNode }>)
-        ;[node.props.children].flat().forEach(walk)
-      }
-      walk(cell)
-      for (const b of found) b.props.onClick()
-      return found.map(b => b.props.children)
-    }
-    given({ ...status(embedder), cacheRoot: null, server: SERVER } as unknown as Status)
+  it('badges a stub in its row, and in its detail', () => {
+    given(status(model('s', 's', { stub: true }), model('r', 'r')))
+    const html = drawn(HERE)
+    const [stub, real] = rows(html, 'Models in the cache')
+    expect(stub).toContain('<span class="studio-badge">stub</span>')
+    expect(real).not.toContain('studio-badge')
+    expect(html).toContain('<h3 class="studio-model-detail-title">s<span class="studio-badge">stub</span></h3>')
+  })
+
+  it.each([
+    ['embedding', 'qwen3-embedding-0.6b', 'Embedding'],
+    ['rerank', 'qwen3-reranker-0.6b', 'Rerank'],
+  ] as const)('lists a server\'s %s model as one, its kind beside its name, and offers to load and pin it', (kind, name, word) => {
+    const served = model(`${kind}:${name}`, name, { kind, parts: [], defaults: {} })
+    given({ ...status(served), cacheRoot: null, server: SERVER } as unknown as Status)
     const html = drawn(THERE, true)
     const [row] = rows(html, `Models on ${SERVER}`)
-    expect(row).toContain('qwen3-embedding-0.6b')
-    expect(row).toContain('Embedding')
-    expect(buttons(html)).toEqual(['Load', 'Pin'])
-
-    expect(press(embedder)).toEqual(['Load', 'Pin'])
-    expect(load).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b')
-    expect(pin).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b', true)
-    expect(press({ ...embedder, loaded: true, pinned: true })).toEqual(['Unload', 'Unpin'])
-    expect(unload).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b')
-    expect(pin).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b', false)
+    expect(row).toContain(name)
+    expect(row).toContain(word)
+    expect(buttons(html)).toEqual(['Load', 'Pinned off'])
   })
 
-  it('finds a server\'s embedding model by its kind', () => {
-    given({ ...status(model('chat:a', 'a'), model('embedding:e', 'e', { kind: 'embedding' })), cacheRoot: null, server: SERVER } as unknown as Status)
-    const shown = rows(renderToStaticMarkup(createElement(ModelLists, { query: 'embedding', onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)
+  it.each([['embedding', 'Embedding'], ['rerank', 'Rerank']] as const)('finds a server\'s %s model by its kind', (kind, word) => {
+    given({ ...status(model('chat:a', 'a'), model(`${kind}:e`, 'e', { kind })), cacheRoot: null, server: SERVER } as unknown as Status)
+    const shown = rows(renderToStaticMarkup(createElement(ModelLists, { query: kind, onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)
     expect(shown).toHaveLength(1)
-    expect(shown[0]).toContain('Embedding')
+    expect(shown[0]).toContain(word)
   })
 
-  it('holds back Load and Pin, saying why, for a model still downloading or whose download failed; never Unload or Unpin', () => {
+  it('lights a model still downloading amber and one whose download failed red, saying so in the light\'s words', () => {
     given({ ...status(
       model('down', 'down', { available: false, download: { state: 'downloading', progress: null } }),
       model('fail', 'fail', { available: false, download: { state: 'failed', code: 'x', message: null }, pinned: true }),
     ), cacheRoot: null, server: SERVER } as unknown as Status)
-    const still = `Still downloading to ${SERVER}: load it once it is there`
     const html = drawn(THERE)
-    expect(buttons(html)).toEqual([`Load disabled (${still})`, `Pin disabled (${still})`,
-      'Load disabled (Its download failed: get it again to load it)', 'Unpin'])
-    // said to a screen reader too: a disabled button takes no focus, and its title isn't read out
-    expect(html).toContain(`<span class="studio-sr">${still}</span>`)
+    const [down, fail] = rows(html, `Models on ${SERVER}`)
+    expect(down).toContain('data-color="amber" role="img" aria-label="Downloading…"')
+    expect(fail).toContain('data-color="red" role="img" aria-label="Download failed"')
+    // the first is shown: Load waits for its files, and says why
+    expect(buttons(html)).toEqual([`Load disabled (Still downloading to ${SERVER}: load it once it is there)`, 'Pinned off disabled'])
   })
 
   it('holds back Load for one of this computer\'s models missing files', () => {
@@ -517,11 +520,14 @@ describe('Load, Unload and Pin', () => {
     expect(buttons(drawn(HERE))).toEqual(['Load disabled (Some of its files aren’t here)'])
   })
 
-  it('says a failed load on its row, in the backend\'s words', () => {
+  it('marks a model whose load failed on its row, and says why in the backend\'s words in the detail', () => {
     const refused = `the server (${SERVER}): qwen3-4b doesn't fit: it needs 9\u00a0GB, 3\u00a0GB is free`
     given(status(model('here', 'here')), new Map([['here', refused]]))
-    const [row] = rows(drawn(THERE), 'Models in the cache')
-    expect(row).toContain('<span class="desk-text-caption studio-failure" role="alert">the server (https://fornax.example:8443): qwen3-4b doesn&#x27;t fit')
+    const html = drawn(THERE)
+    const [row] = rows(html, 'Models in the cache')
+    expect(row).toContain('<span class="studio-failure">here</span>')
+    expect(row).toContain('data-color="red" role="img" aria-label="In the cache · Failed"')
+    expect(html).toContain('<p class="desk-text-caption studio-failure" role="alert">the server (https://fornax.example:8443): qwen3-4b doesn&#x27;t fit')
   })
 
   it('has no actions, and says why when there is something to say, where the placement takes none', () => {
@@ -537,17 +543,17 @@ describe('Load, Unload and Pin', () => {
     const off = drawn(modelActions({ ...here, local: 'off' }, true, null), true)
     expect(buttons(off)).toEqual([])
     expect(off).toContain(note)
-    expect(buttons(drawn(modelActions({ ...here, local: 'on' }, false, null)))).toEqual(['Load', 'Unload'])
+    expect(buttons(drawn(modelActions({ ...here, local: 'on' }, false, null)))).toEqual(['Load'])
     expect(drawn(modelActions({ ...here, local: 'on' }, false, null))).not.toContain(HOST_SERVER_OFF)
     given({ ...status(model('a', 'a')), cacheRoot: null, server: SERVER } as unknown as Status)
     const served = drawn(modelActions({ ...here, placement: 'server', server: SERVER, provided: true, local: 'off', features: { load: 'server' } }, true, SERVER), true)
-    expect(buttons(served)).toEqual(['Load', 'Pin'])
+    expect(buttons(served)).toEqual(['Load', 'Pinned off'])
     expect(served).not.toContain(HOST_SERVER_OFF)
   })
 
   it('is as it was until the placement is known: here, Load and Unload; hosted, or a server\'s list, none', () => {
     const unknown = (hosted: boolean) => renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, getModels: null }))
-    expect(buttons(unknown(false))).toEqual(['Load', 'Unload'])
+    expect(buttons(unknown(false))).toEqual(['Load'])
     expect(buttons(unknown(true))).toEqual([])
     given({ ...status(model('a', 'a')), cacheRoot: null, server: SERVER } as unknown as Status)
     expect(buttons(unknown(false))).toEqual([])
@@ -595,17 +601,18 @@ describe('with a server, the server\'s models', () => {
   const onServer = (...models: Model[]) => ({ ...status(...models), cacheRoot: null, server: SERVER }) as unknown as Status
   const served = (id: string, name: string, extra: Partial<Model> = {}) => model(id, name, { parts: [], sizeBytes: -1, ...extra })
 
-  it('lists them where the cache was, saying where they are, and not this computer\'s cache', () => {
+  it('lists them where the cache was, saying where they are once, not on every row, and not this computer\'s cache', () => {
     given(onServer(served('chat:qwen3-0.6b', 'Qwen3 0.6B'), served('chat:acme/x-GGUF:Q4_K_M', 'acme/x-GGUF:Q4_K_M', { loaded: true })))
     const html = draw('')
     expect(html).toContain(`>On ${SERVER}<`)
     expect(html).not.toContain('In the cache')
     const shown = rows(html, `Models on ${SERVER}`)
     expect(shown).toHaveLength(2)
-    expect(shown[0]).toContain(`On ${SERVER}`)
-    expect(shown[0]).toContain('Not loaded')
+    for (const row of shown) expect(row).not.toContain(SERVER)
+    expect(shown[0]).toContain('aria-label="Not loaded"')
     expect(shown[0]).toContain('—')
-    expect(shown[1]).toContain('Loaded')
+    expect(shown[1]).toContain('aria-label="Loaded"')
+    expect(html).toContain(`<dt class="desk-text-muted">Runs on</dt><dd>${SERVER}</dd>`)
     expect(html).toContain(`Models on ${SERVER}</p>`)
     expect(html).not.toContain('Hugging Face cache')
     // no actions until the placement says the server takes them (an older backend refused them)
@@ -622,15 +629,16 @@ describe('with a server, the server\'s models', () => {
   })
 
   it('says a download under way, with its progress, and one that failed, in the server\'s words', () => {
-    given(onServer(
-      served('chat:acme/down-GGUF:Q4_K_M', 'down', { available: false, download: { state: 'downloading', progress: { fraction: 0.25, phase: 'DOWNLOADING', setBytesDone: 250, setBytesTotal: 1000, bytesPerSecond: 0, etaSeconds: null } as never } }),
-      served('chat:acme/fail-GGUF:Q4_K_M', 'fail', { available: false, download: { state: 'failed', code: 'hub_access_denied', message: 'the server\'s token can\'t read it' } }),
-    ))
-    const [down, fail] = rows(draw(''), `Models on ${SERVER}`)
-    expect(down).toContain('Downloading 25%')
-    expect(down).toContain('250\u00a0B of 1000\u00a0B')
-    expect(fail).toContain('Download failed')
-    expect(fail).toContain(`Its download on ${SERVER} failed: the server&#x27;s token can&#x27;t read it`)
+    const down = served('chat:acme/down-GGUF:Q4_K_M', 'down', { available: false, download: { state: 'downloading', progress: { fraction: 0.25, phase: 'DOWNLOADING', setBytesDone: 250, setBytesTotal: 1000, bytesPerSecond: 0, etaSeconds: null } as never } })
+    const fail = served('chat:acme/fail-GGUF:Q4_K_M', 'fail', { available: false, download: { state: 'failed', code: 'hub_access_denied', message: 'the server\'s token can\'t read it' } })
+    given(onServer(down, fail))
+    const [downRow, failRow] = rows(draw(''), `Models on ${SERVER}`)
+    expect(downRow).toContain('aria-label="Downloading 25%"')
+    expect(failRow).toContain('aria-label="Download failed"')
+    // the detail of each says the rest
+    expect(draw('')).toContain('250\u00a0B of 1000\u00a0B')
+    given(onServer(fail))
+    expect(draw('')).toContain(`Its download on ${SERVER} failed: the server&#x27;s token can&#x27;t read it`)
   })
 
   it('finds a model added by you under the kind its lookup said: ready, or failed (fornax-studio#139)', () => {
@@ -681,35 +689,20 @@ describe('a context size, for a model that takes one (#103)', () => {
   const THERE: ModelActions = { load: true, pin: true, note: null }
   const sizedModel = (extra: Partial<Model> = {}) =>
     model('chat:qwen3-0.6b', 'Qwen3 0.6B', { parts: [], takesContext: true, contextLength: 8192, maxContextLength: 40960, ...extra })
-  /** The buttons in the model's action cell, by their words, each pressed. */
-  const press = (m: Model) => {
-    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null }))
-    const cell = table.columns.find(c => c.key === 'action')?.render?.(m as never)
-    const found: ReactElement<{ onClick: () => void; children: ReactNode }>[] = []
-    const walk = (node: unknown) => {
-      if (!isValidElement<{ children?: ReactNode }>(node)) return
-      if (node.type === Button) found.push(node as ReactElement<{ onClick: () => void; children: ReactNode }>)
-      ;[node.props.children].flat().forEach(walk)
-    }
-    walk(cell)
-    for (const b of found) b.props.onClick()
-    return found.map(b => b.props.children)
-  }
-
-  it('asks which size before it loads or pins one not loaded, and loads or pins any other at once', () => {
-    const load = vi.fn(), pin = vi.fn()
+  it('opens the size picker for the model the detail asks it for (ModelDetail.test presses the detail)', () => {
     given({ ...status(sizedModel()), cacheRoot: null, server: SERVER } as unknown as Status)
-    studio.current = { ...studio.current, load, pin }
-    expect(press(sizedModel())).toEqual(['Load…', 'Pin…'])
-    expect(load).not.toHaveBeenCalled()
-    expect(pin).not.toHaveBeenCalled()
-    // loaded, it is pinned with the context it has
-    expect(press(sizedModel({ loaded: true }))).toEqual(['Unload', 'Pin'])
-    expect(pin).toHaveBeenCalledWith('chat:qwen3-0.6b', true)
-    // one that takes no size (an embedding model), or from a backend that doesn't say, loads at once
-    expect(press(sizedModel({ takesContext: false }))).toEqual(['Load', 'Pin'])
-    expect(load).toHaveBeenCalledWith('chat:qwen3-0.6b')
-    expect(press(model('chat:old', 'old', { parts: [] }))).toEqual(['Load', 'Pin'])
+    expect(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })))
+      .toMatch(/<button[^>]*>Load…<\/button>/)
+    const opened = vi.fn(), load = vi.fn(async () => {}), unload = vi.fn(async () => {}), pin = vi.fn(async () => {})
+    const act = detailActions({ load, unload, pin }, opened)
+    act.size('chat:qwen3-0.6b', 'load')
+    expect(opened).toHaveBeenCalledWith({ id: 'chat:qwen3-0.6b', action: 'load' })
+    act.size('chat:qwen3-0.6b', 'pin')
+    expect(opened).toHaveBeenCalledWith({ id: 'chat:qwen3-0.6b', action: 'pin' })
+    act.load('a')
+    act.unload('b')
+    act.pin('c', false)
+    expect([load.mock.calls, unload.mock.calls, pin.mock.calls]).toEqual([[['a']], [['b']], [['c', false]]])
   })
 
   it('loads or pins with the size chosen', async () => {
@@ -729,12 +722,9 @@ describe('a context size, for a model that takes one (#103)', () => {
     expect(stillSizing(null, [sizedModel()])).toBeNull()
   })
 
-  it('says a loaded or loading model\'s context of its window on its row, and nothing of one not loaded', () => {
-    expect(detailWithContext(sizedModel({ loaded: true, contextLength: 32768 }), SERVER)).toBe(`On ${SERVER} · Context 32K of 40K`)
-    expect(detailWithContext(sizedModel({ loading: true, contextLength: 32768 }), SERVER)).toBe(`On ${SERVER} · Context 32K of 40K`)
-    expect(detailWithContext(sizedModel(), SERVER)).toBe(`On ${SERVER}`)
+  it('says a loaded model\'s context of its window in the detail', () => {
     given({ ...status(sizedModel({ loaded: true, contextLength: 32768 })), cacheRoot: null, server: SERVER } as unknown as Status)
-    expect(rows(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)[0])
+    expect(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })))
       .toContain('Context 32K of 40K')
   })
 })
