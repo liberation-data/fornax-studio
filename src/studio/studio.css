@@ -38,6 +38,9 @@ html, body { height: 100%; margin: 0; }
 .studio-tab[hidden] { display: none; }
 /* The Models window's tab row stays put, and each screen scrolls beneath it (#203). */
 .studio-models-tabs { display: flex; flex-direction: column; height: 100%; }
+/* The row starts where the title and the lists do (#203): the first label lines up with the pane's title, which sits
+   --desk-space-4 in, less the tab's own padding; the rule under the row still runs the window's width. */
+.studio-models-tabs > .desk-tabbar { padding-inline: calc(var(--desk-space-4) - var(--desk-space-3)); }
 .studio-models-tabs > .desk-tabpanel { flex: 1; min-height: 0; }
 .studio-models-tabs > .desk-tabpanel > .studio-tab { overflow: auto; }
 
