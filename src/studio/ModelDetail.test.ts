@@ -16,7 +16,7 @@ const model = (id: string, name: string, extra: Partial<Model> = {}) => ({
   id, name, kind: 'chat', engine: 'llama.cpp', available: true, sizeBytes: 1024, parts: [{ role: 'model', repo: `org/${id}`, file: 'f.gguf', present: true }],
   loaded: false, inUse: false, loading: false, stub: false, license: null, loadSeconds: null, ...extra,
 }) as Model
-const quiet: DetailActions = { load: () => {}, unload: () => {}, pin: () => {}, size: () => {} }
+const quiet: DetailActions = { load: () => {}, unload: () => {}, pin: () => {}, size: () => {}, ask: () => {} }
 
 type Props = Parameters<typeof ModelDetail>[0]
 const props = (models: Model[], extra: Partial<Props> = {}): Props => ({
@@ -174,7 +174,7 @@ describe('a model\'s detail', () => {
 })
 
 describe('a model\'s detail, pressed', () => {
-  const acts = () => ({ load: vi.fn(), unload: vi.fn(), pin: vi.fn(), size: vi.fn() })
+  const acts = () => ({ load: vi.fn(), unload: vi.fn(), pin: vi.fn(), size: vi.fn(), ask: vi.fn() })
   const sized = (extra: Partial<Model> = {}) =>
     model('chat:qwen3-0.6b', 'Qwen3 0.6B', { parts: [], takesContext: true, contextLength: 8192, maxContextLength: 40960, ...extra })
 
@@ -187,14 +187,20 @@ describe('a model\'s detail, pressed', () => {
     expect(act.pin).not.toHaveBeenCalled()
   })
 
-  it('pins a loaded one with the context it has, and unloads and unpins at once', () => {
+  it('pins a loaded one with the context it has, and unloads one not pinned at once', () => {
     const act = acts()
     expect(press([sized({ loaded: true })], { server: SERVER, can: THERE, act })).toEqual(['Unload', 'Pinned on'])
     expect(act.unload).toHaveBeenCalledWith('chat:qwen3-0.6b')
     expect(act.pin).toHaveBeenCalledWith('chat:qwen3-0.6b', true)
+    expect(act.ask).not.toHaveBeenCalled()
+  })
+
+  it('asks first before it unloads or unpins a pinned one (#97)', () => {
     const again = acts()
     expect(press([sized({ loaded: true, pinned: true })], { server: SERVER, can: THERE, act: again })).toEqual(['Unload', 'Pinned off'])
-    expect(again.pin).toHaveBeenCalledWith('chat:qwen3-0.6b', false)
+    expect(again.ask.mock.calls).toEqual([['chat:qwen3-0.6b', 'unload'], ['chat:qwen3-0.6b', 'unpin']])
+    expect(again.unload).not.toHaveBeenCalled()
+    expect(again.pin).not.toHaveBeenCalled()
     expect(again.size).not.toHaveBeenCalled()
   })
 
@@ -210,8 +216,7 @@ describe('a model\'s detail, pressed', () => {
     expect(act.size).not.toHaveBeenCalled()
     const loaded = acts()
     expect(press([{ ...served, loaded: true, pinned: true }], { server: SERVER, can: THERE, act: loaded })).toEqual(['Unload', 'Pinned off'])
-    expect(loaded.unload).toHaveBeenCalledWith(id)
-    expect(loaded.pin).toHaveBeenCalledWith(id, false)
+    expect(loaded.ask.mock.calls).toEqual([[id, 'unload'], [id, 'unpin']])
   })
 })
 

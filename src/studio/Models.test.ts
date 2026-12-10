@@ -694,7 +694,8 @@ describe('a context size, for a model that takes one (#103)', () => {
     expect(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })))
       .toMatch(/<button[^>]*>Load…<\/button>/)
     const opened = vi.fn(), load = vi.fn(async () => {}), unload = vi.fn(async () => {}), pin = vi.fn(async () => {})
-    const act = detailActions({ load, unload, pin }, opened)
+    const asked = vi.fn()
+    const act = detailActions({ load, unload, pin }, opened, asked)
     act.size('chat:qwen3-0.6b', 'load')
     expect(opened).toHaveBeenCalledWith({ id: 'chat:qwen3-0.6b', action: 'load' })
     act.size('chat:qwen3-0.6b', 'pin')
@@ -703,6 +704,8 @@ describe('a context size, for a model that takes one (#103)', () => {
     act.unload('b')
     act.pin('c', false)
     expect([load.mock.calls, unload.mock.calls, pin.mock.calls]).toEqual([[['a']], [['b']], [['c', false]]])
+    act.ask('d', 'unpin')
+    expect(asked).toHaveBeenCalledWith({ id: 'd', what: 'unpin' })
   })
 
   it('loads or pins with the size chosen', async () => {

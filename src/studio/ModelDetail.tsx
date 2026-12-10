@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { serverOnly } from './api'
 import type { Model } from './api'
 import type { ContextAction } from './ContextSheet'
+import type { PinnedAsk } from './PinnedConfirm'
 import { contextWords, offersContext } from './contextSizes'
 import { bytes, seconds } from './format'
 import { KIND_WORDS, groupKinds, groupName, groupPinned, groupSize } from './modelGroups'
@@ -22,6 +23,8 @@ export interface DetailActions {
   readonly pin: (id: string, pinned: boolean) => void
   /** Ask for the context size first, for a Load or Pin of a model that takes one. */
   readonly size: (id: string, action: ContextAction) => void
+  /** Ask the person first, before a pinned model is unloaded or unpinned (#97). */
+  readonly ask: (id: string, what: PinnedAsk) => void
 }
 
 /** The pin after a pinned model's name: a setting, not a state, so a mark and not a light. */
@@ -109,11 +112,12 @@ function KindRow({ m, several, server, can, busy, failure, underway, act }: {
   const download = m.download ? modelDetail(m, server) : null
   const sizes = offersContext(m)
   const loadButton = m.loaded
-    ? <Button size="small" disabled={m.inUse || busy} onClick={() => act.unload(m.id)}>Unload</Button>
+    ? <Button size="small" disabled={m.inUse || busy} onClick={() => (m.pinned ? act.ask(m.id, 'unload') : act.unload(m.id))}>Unload</Button>
     : <Button size="small" disabled={reason !== null || m.loading || busy}
       onClick={() => (sizes ? act.size(m.id, 'load') : act.load(m.id))}>{sizes ? 'Load…' : 'Load'}</Button>
   // a loaded model is pinned with the context it has; one not loaded asks which, as Load does
-  const pinOn = (on: boolean) => (!on ? act.pin(m.id, false) : !m.loaded && sizes ? act.size(m.id, 'pin') : act.pin(m.id, true))
+  // a pinned model is unpinned, or unloaded, only once the person has said so (#97)
+  const pinOn = (on: boolean) => (!on ? act.ask(m.id, 'unpin') : !m.loaded && sizes ? act.size(m.id, 'pin') : act.pin(m.id, true))
   const pinHeld = !m.pinned && (reason !== null || m.loading)
   return (
     <section className="studio-model-kind" aria-label={several ? KIND_WORDS[m.kind] : undefined}>

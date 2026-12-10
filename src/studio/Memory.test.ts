@@ -38,6 +38,11 @@ describe('the Memory window', () => {
     expect(button(draw(), 'Unload All')).toContain('disabled')
     expect(unloadable(status(...models, model('one')), new Set(['going'])).map(m => m.id)).toEqual(['one'])
   })
+  it('leaves a pinned model out of Unload All: it is unloaded from its own row, once asked (#97)', () => {
+    expect(unloadable(status(model('kept', { pinned: true }), model('one')), new Set()).map(m => m.id)).toEqual(['one'])
+    given({ status: status(model('kept', { pinned: true })), pending: new Set() })
+    expect(button(draw(), 'Unload All')).toContain('disabled')
+  })
 })
 
 describe('the Memory widget', () => {
