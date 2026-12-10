@@ -1,8 +1,9 @@
 'use client'
 
-import { Button, Led, Pane, PaneHeader, Section, SegmentedControl, Table, TextField, useCommand } from '@liberation-data/desk/react'
+import { Button, Led, Pane, PaneHeader, Section, SegmentedControl, Table, Tabs, TextField, useCommand } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
 import { ContextSheet } from './ContextSheet'
@@ -32,6 +33,10 @@ import { usePlacement } from './usePlacement'
 
 /** The command Ctrl+F (⌘F on a Mac) performs: in the Models window, to its search (App binds the key). */
 export const FIND_MODELS = 'studio.models.find'
+
+/** The Models window's two screens (#203): its models, and the model files on this computer's disk. */
+export type ModelsView = 'models' | 'files'
+const VIEWS = [{ value: 'models', label: 'Models' }, { value: 'files', label: 'Files' }] as const
 
 /** What Get models offers while it is off: nothing, one array so what is worked out from it isn't worked out again. */
 const NOTHING_OFFERED: readonly Searchable[] = []
@@ -72,6 +77,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   actions?: ModelActions
 } & ModelsProps) {
   const { status, problem, refresh, load, unload, pin, pending, failures, underway, largerContext, askLargerContext } = useStudio()
+  // Which of the window's two screens is shown; it lasts while the window is open.
+  const [view, setView] = useState<ModelsView>('models')
   // A Load or Pin of a model that takes a context size asks which first; any other loads or pins at once.
   // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
   const [sizing, setSizing] = useState<{ id: string; action: ContextAction; above?: number | null } | null>(null)
@@ -91,12 +98,19 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
     if (!largerContext || !status) return
     const next = largerContextStep(largerContext.id, status.models, failures)
     if (next === 'wait') return
-    if (next === 'open') setSizing({ id: largerContext.id, action: largerContext.pinned ? 'pin' : 'load', above: largerContext.above })
+    if (next === 'open') {
+      // on the Models tab, so the model it loads is in view
+      setView('models')
+      setSizing({ id: largerContext.id, action: largerContext.pinned ? 'pin' : 'load', above: largerContext.above })
+    }
     askLargerContext(null)
   }, [largerContext, status, failures, askLargerContext])
   // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
+  // The files on disk are this computer's cache alone: with a server its models are on its disk, and hosted there is no
+  // cache here, so the window is the models alone, without a tab row.
+  const filesHere = !server && !hosted
   // Read again when the polled status lists another place, so Get models follows a switch made while it is open.
   // Read again for another server, and on Refresh: the same server may start taking loads, or change its idle span.
   const [placementAsked, askPlacement] = useState(0)
@@ -154,6 +168,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
     onQuery(next)
   }
   useCommand(FIND_MODELS, () => {
+    // the search is on the Models tab, and a hidden field takes no focus: show it first
+    flushSync(() => setView('models'))
     input.current?.focus()
     input.current?.select()
   })
@@ -189,77 +205,91 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
     { key: 'size', header: 'Size', numeric: true, width: '5.5rem', render: g => sizeWords(groupSize(g)) },
   ], [pending, failures, server])
 
+  /** The models: the filter row, Get models, the list and the chosen one's detail. */
+  const modelsScreen = (
+    <div className="studio-models studio-models-fill">
+      {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
+      {!problem && status?.problem && <p className="studio-failure">Studio couldn&apos;t list the server&apos;s models: {status.problem}</p>}
+      <div className="studio-models-filter">
+        {shown.length > 1 && (
+          <div className="studio-models-kinds">
+            <SegmentedControl
+              label="Models by kind"
+              options={shown.map(s => ({ value: s.value, label: segmentLabel(s), accessibleLabel: segmentAccessibleLabel(s) }))}
+              value={segment}
+              onChange={onSegment}
+            />
+          </div>
+        )}
+        <div className="studio-models-search">
+          <TextField
+            ref={input}
+            label="Search models"
+            labelHidden
+            type="search"
+            placeholder="Name, engine, kind, repo or licence"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={e => type(e.target.value)}
+            onKeyDown={e => clearOnEscape(e, query, clear)}
+          />
+          {canAdd && <Button ref={addButton} size="small" onClick={() => askToAdd('')}>Add any model…</Button>}
+        </div>
+      </div>
+      <p className="studio-sr" role="status">{announced}</p>
+      {/* Only the lists scroll (fornax-studio#206): the kinds, the search and "Add any model…" stay above them, and the
+          chosen model's detail stays beside them, scrolling on its own when it is taller than the window. */}
+      <div className={group ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
+        <div className="studio-models-scroll" role="region" aria-label="Model lists" tabIndex={0}>
+          {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
+          {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
+          {mode && ('on' in mode
+            // keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next
+            ? <GetModels key={mode.on.server ?? ''} onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
+              failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
+              addAsk={addAsk} addButton={addButton} />
+            : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
+          <Section title={server ? `On ${server}` : 'In the cache'}>
+            <Table
+              label={server ? `Models on ${server}` : 'Models in the cache'}
+              rows={groups}
+              columns={columns}
+              rowId={g => g.key}
+              selection="single"
+              selected={group?.key ?? null}
+              onSelect={id => pick(id)}
+              empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
+            />
+          </Section>
+        </div>
+        {group && (
+          <div className="studio-models-aside">
+            <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <Pane
       label="Models"
       header={<PaneHeader title="Models" actions={<Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>} />}
       footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
-      <div className="studio-models studio-models-fill">
-        {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
-        {!problem && status?.problem && <p className="studio-failure">Studio couldn&apos;t list the server&apos;s models: {status.problem}</p>}
-        <div className="studio-models-filter">
-          {shown.length > 1 && (
-            <div className="studio-models-kinds">
-              <SegmentedControl
-                label="Models by kind"
-                options={shown.map(s => ({ value: s.value, label: segmentLabel(s), accessibleLabel: segmentAccessibleLabel(s) }))}
-                value={segment}
-                onChange={onSegment}
-              />
+      {filesHere
+        // Two screens in the one window, on a tab row of their own (#203, as Jasper decided): the models, and the files on
+        // disk. Both stay mounted, so switching keeps a search, a chosen model and a resumed download's progress.
+        ? (
+          <Tabs className="studio-models-tabs" label="Models window" value={view} onChange={setView} tabs={VIEWS}>
+            <div className="studio-tab" hidden={view !== 'models'}>{modelsScreen}</div>
+            <div className="studio-tab" hidden={view !== 'files'}>
+              <div className="studio-models"><FilesOnDisk asked={placementAsked} onChanged={refresh} /></div>
             </div>
-          )}
-          <div className="studio-models-search">
-            <TextField
-              ref={input}
-              label="Search models"
-              labelHidden
-              type="search"
-              placeholder="Name, engine, kind, repo or licence"
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              onChange={e => type(e.target.value)}
-              onKeyDown={e => clearOnEscape(e, query, clear)}
-            />
-            {canAdd && <Button ref={addButton} size="small" onClick={() => askToAdd('')}>Add any model…</Button>}
-          </div>
-        </div>
-        <p className="studio-sr" role="status">{announced}</p>
-        {/* Only the lists scroll (fornax-studio#206): the kinds, the search and "Add any model…" stay above them, and the
-            chosen model's detail stays beside them, scrolling on its own when it is taller than the window. */}
-        <div className={group ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
-          <div className="studio-models-scroll" role="region" aria-label="Model lists" tabIndex={0}>
-            {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
-            {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
-            {mode && ('on' in mode
-              // keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next
-              ? <GetModels key={mode.on.server ?? ''} onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-                failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
-                addAsk={addAsk} addButton={addButton} />
-              : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
-            <Section title={server ? `On ${server}` : 'In the cache'}>
-              <Table
-                label={server ? `Models on ${server}` : 'Models in the cache'}
-                rows={groups}
-                columns={columns}
-                rowId={g => g.key}
-                selection="single"
-                selected={group?.key ?? null}
-                onSelect={id => pick(id)}
-                empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
-              />
-            </Section>
-            {/* this computer's cache alone: with a server its models are on its disk, and hosted there is no cache here */}
-            {!server && !hosted && <FilesOnDisk asked={placementAsked} onChanged={refresh} />}
-          </div>
-          {group && (
-            <div className="studio-models-aside">
-              <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />
-            </div>
-          )}
-        </div>
-      </div>
+          </Tabs>
+        )
+        : modelsScreen}
       {sizing && sizingModel && (
         <ContextSheet
           model={sizingModel}
