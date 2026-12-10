@@ -7,6 +7,8 @@ import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
 import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
+import { PinnedConfirm } from './PinnedConfirm'
+import type { PinnedAsking } from './PinnedConfirm'
 import { GetModels } from './GetModels'
 import type { AddAsk } from './GetModels'
 import { isHosted } from './hosted'
@@ -73,6 +75,9 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
   const [sizing, setSizing] = useState<{ id: string; action: ContextAction; above?: number | null } | null>(null)
   const sizingModel = stillSizing(sizing?.id ?? null, status?.models ?? [])
+  // A pinned model's unload or unpin, asked first; it goes if the model is gone meanwhile.
+  const [asking, setAsking] = useState<PinnedAsking | null>(null)
+  const askingModel = asking ? status?.models.find(m => m.id === asking.id) ?? null : null
   useEffect(() => {
     if (sizing && !sizingModel) setSizing(null)
   }, [sizing, sizingModel])
@@ -155,7 +160,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const [picked, pick] = useState<string | null>(null)
   // the first is shown until one is chosen, so the detail is never empty beside a list that isn't
   const group = chosenGroup(groups, picked) ?? groups[0] ?? null
-  const act = useMemo(() => detailActions({ load, unload, pin }, setSizing), [load, unload, pin])
+  const act = useMemo(() => detailActions({ load, unload, pin }, setSizing, setAsking), [load, unload, pin])
 
   const columns = useMemo((): Column<ModelGroup>[] => [
     {
@@ -255,6 +260,10 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
           }}
         />
       )}
+      {asking && askingModel && (
+        <PinnedConfirm what={asking.what} name={askingModel.name} onKeep={() => setAsking(null)}
+          onGo={() => { setAsking(null); void (asking.what === 'unload' ? unload(asking.id) : pin(asking.id, false)) }} />
+      )}
     </Pane>
   )
 }
@@ -291,11 +300,13 @@ export function largerContextStep(id: string, models: readonly Model[], failures
 export const detailActions = (
   studio: { load: (id: string) => Promise<unknown>; unload: (id: string) => Promise<unknown>; pin: (id: string, pinned: boolean) => Promise<unknown> },
   size: (sizing: { id: string; action: ContextAction }) => void,
+  ask: (asking: PinnedAsking) => void,
 ): DetailActions => ({
   load: id => void studio.load(id),
   unload: id => void studio.unload(id),
   pin: (id, on) => void studio.pin(id, on),
   size: (id, action) => size({ id, action }),
+  ask: (id, what) => ask({ id, what }),
 })
 
 /** What the list says when it has no models: what is read, and where; with Get models on, to get one above. */

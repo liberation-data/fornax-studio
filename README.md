@@ -64,7 +64,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   this computer; one still downloading, or whose download failed, is listed but can't be picked. Load, Unload, Pin and
   Unpin act on the server, hosted too: a load is strict (the server unloads nothing to make room, and says what holds
   the memory when it doesn't fit), an unload waits for the replies running on the model and unpins it, and a pinned
-  model stays loaded until it is unpinned or unloaded. They show when the server takes them (its `/health` says how it
+  model stays loaded until it is unpinned or unloaded. Unloading or unpinning a pinned model asks first, with keeping it
+  as the default; Memory's **Unload All** leaves pinned models loaded. They show when the server takes them (its `/health` says how it
   loads); one still downloading, or whose download failed, can't be loaded or pinned, and the detail says why. Where the
   server's `/health` says how long it keeps an unpinned model loaded unused (`idle_minutes`), the detail says so under
   a model's actions ("Unpinned, a model unloads after 15 idle minutes; pin one to keep it loaded"), as does **Load…**; a server that

@@ -2,11 +2,12 @@
 
 import { Button, Pane, PaneHeader, Section, Table } from '@liberation-data/desk/react'
 import type { Column, Widget } from '@liberation-data/desk/react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Model } from './api'
 import { bytes } from './format'
 import { gpuText, heldPool, loadedModels, unloadable } from './pool'
 import { Meter, gpuMeters } from './meters'
+import { PinnedConfirm } from './PinnedConfirm'
 import { useStudio } from './state'
 
 /** The Memory window: what Fornax holds, the memory in use, and a way to let go of it. */
@@ -14,6 +15,9 @@ export function Memory() {
   const { status, problem, unload, pending, failures } = useStudio()
   const loaded = loadedModels(status)
   const free = unloadable(status, pending)
+  // A pinned model's Unload asks first (#97); the question goes if the model is no longer loaded.
+  const [asking, setAsking] = useState<string | null>(null)
+  const askingModel = asking ? loaded.find(m => m.id === asking) ?? null : null
 
   const columns = useMemo<Column<Model>[]>(() => [
     {
@@ -26,7 +30,11 @@ export function Memory() {
     { key: 'sizeBytes', header: 'Size', numeric: true, width: '6rem', render: m => bytes(m.sizeBytes) },
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6rem', align: 'end',
-      render: m => <Button size="small" disabled={m.inUse || pending.has(m.id)} onClick={() => void unload(m.id)}>Unload</Button>,
+      render: m => (
+        <Button size="small" disabled={m.inUse || pending.has(m.id)} onClick={() => (m.pinned ? setAsking(m.id) : void unload(m.id))}>
+          Unload
+        </Button>
+      ),
     },
   ], [unload, pending, failures])
 
@@ -55,6 +63,10 @@ export function Memory() {
           <Table label="Loaded models" rows={loaded} columns={columns} rowId={m => m.id} empty={status ? 'Nothing loaded.' : 'Reading what is loaded…'} />
         </Section>
       </div>
+      {askingModel && (
+        <PinnedConfirm what="unload" name={askingModel.name} onKeep={() => setAsking(null)}
+          onGo={() => { setAsking(null); void unload(askingModel.id) }} />
+      )}
     </Pane>
   )
 }

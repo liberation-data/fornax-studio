@@ -15,9 +15,12 @@ export const loadedModels = (status: Status | null): Model[] =>
 export const heldModels = (status: Status | null): Model[] =>
   status?.server ? status.models.filter(m => m.loaded) : loadedModels(status)
 
-/** What Unload All unloads: not what is in use (the backend wouldn't), nor what is being unloaded already. */
+/**
+ * What Unload All unloads: not what is in use (the backend wouldn't), nor what is being unloaded already, nor what is
+ * pinned, which is unloaded only from its own row once the person has said so (#97).
+ */
 export const unloadable = (status: Status | null, pending: ReadonlySet<string>): Model[] =>
-  loadedModels(status).filter(m => !m.inUse && !pending.has(m.id))
+  loadedModels(status).filter(m => !m.inUse && !m.pinned && !pending.has(m.id))
 
 export interface Pool {
   readonly state: 'down' | 'loaded' | 'idle'
