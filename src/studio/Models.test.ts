@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { Button } from '@liberation-data/desk/react'
 import { createElement, isValidElement } from 'react'
 import type { ReactElement, ReactNode } from 'react'
@@ -399,19 +401,44 @@ describe('Add any model…', () => {
   /** The search row's markup: the field and what sits beside it. */
   const searchRow = (html: string) => html.split('class="studio-models-search"')[1]?.split('</div></div>')[0] ?? ''
 
-  it('sits beside the search where models can be got, here or on a server, and not where they can\'t', () => {
-    expect(searchRow(lists({ on: localDownloads }))).toContain('Add any model…')
-    expect(searchRow(lists({ on: serverDownloads('https://fornax.example:8443') }))).toContain('Add any model…')
+  /** The window title's markup: the heading "Models", and what sits beside it before the pane's actions. */
+  const title = (html: string) => html.split('class="desk-pane-title-text studio-models-title"')[1]?.split('class="desk-pane-title-actions"')[0] ?? ''
+
+  it('is a (+) beside the window\'s title where models can be got, here or on a server, and not where they can\'t (#209)', () => {
+    for (const where of [{ on: localDownloads }, { on: serverDownloads('https://fornax.example:8443') }]) {
+      const html = lists(where)
+      expect(title(html)).toContain('aria-label="Add any model…"')
+      expect(title(html), 'its tooltip is its name').toContain('title="Add any model…"')
+      expect(searchRow(html), 'no longer beside the search').not.toContain('Add any model…')
+      expect(title(html).split('</h2>')[0], 'beside the heading, not in it: the heading is named "Models" alone').toBe('>Models')
+    }
     expect(lists({ off: 'Get models is off.' })).not.toContain('Add any model…')
     expect(lists(null)).not.toContain('Add any model…')
   })
 
-  it('is the search row\'s last control, right after the field, and no section title carries it (fornax-studio#162)', () => {
+  it('is drawn as a plus, the words being its name, and no section title carries it (fornax-studio#162)', () => {
     const html = lists({ on: localDownloads })
-    const row = searchRow(html)
-    expect(row.indexOf('<input')).toBeGreaterThanOrEqual(0)
-    expect(row.indexOf('Add any model…'), 'after the field it acts with').toBeGreaterThan(row.indexOf('<input'))
+    const t = title(html)
+    expect(t).toContain('<svg')
+    expect(t, 'no visible words beside the plus').not.toMatch(/<button[^>]*>[^<]*Add any model/)
     expect(html, 'not at the far end of a section\'s title').not.toContain('desk-section-actions')
+  })
+
+  it('says "Search" with a magnifier inside the field, keeping its example and its label (#209)', () => {
+    const row = searchRow(lists({ on: localDownloads }))
+    const lead = row.indexOf('class="studio-search-lead" aria-hidden="true"')
+    expect(lead, 'drawn before the field, hidden from assistive technology').toBeGreaterThanOrEqual(0)
+    expect(lead).toBeLessThan(row.indexOf('<input'))
+    expect(row.slice(lead, row.indexOf('<input'))).toMatch(/<svg[\s\S]*<\/svg>Search</)
+    expect(row).toContain('placeholder="Name, engine, kind, repo or licence"')
+    expect(row).toContain('>Search models</label>')
+  })
+
+  it('starts what is typed after "Search" at every text size, which is muted as the example is (#209)', () => {
+    // Its words are drawn at Desk's small text, which grows with the text size Appearance chooses: so must the room for them.
+    const css = readFileSync(path.join(import.meta.dirname, 'studio.css'), 'utf8')
+    expect(css).toMatch(/\.studio-models-search input \{ padding-inline-start: calc\([^;]*var\(--desk-text-scale/)
+    expect(css.match(/\.studio-search-lead \{[^}]*\}/)?.[0]).toContain('color: var(--desk-muted);')
   })
 
   it('opens the sheet with the search when the search is a reference or model page, so it is looked up at once', () => {

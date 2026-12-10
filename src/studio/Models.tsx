@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Led, Pane, PaneHeader, Section, SegmentedControl, Table, Tabs, TextField, useCommand } from '@liberation-data/desk/react'
+import { Button, Led, Pane, Section, SegmentedControl, Table, Tabs, TextField, useCommand } from '@liberation-data/desk/react'
 import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -30,6 +30,20 @@ import type { Searchable } from './modelSearch'
 import { parseModel } from './modelReference'
 import { useStudio } from './state'
 import { usePlacement } from './usePlacement'
+
+/** What the (+) beside the Models title does, its accessible name and its tooltip. */
+export const ADD_ANY = 'Add any model…'
+/** A plus, and a magnifier, as 24-unit paths drawn in the text's colour. */
+const PLUS = 'M12 5v14M5 12h14'
+const MAGNIFIER = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4.5-4.5'
+
+/** A small line glyph, decorative: what it is for is said by the control it is in. */
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg className="studio-glyph" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
+  )
+}
 
 /** The command Ctrl+F (⌘F on a Mac) performs: in the Models window, to its search (App binds the key). */
 export const FIND_MODELS = 'studio.models.find'
@@ -154,11 +168,15 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
   const input = useRef<HTMLInputElement>(null)
-  // "Add any model…", beside the search and where it matches nothing: each press opens Get models' sheet, with the
+  // "Add any model…", the (+) beside the title and where a search matches nothing: each press opens Get models' sheet, with the
   // search when it is a reference (so it is looked up at once), else empty.
   const addButton = useRef<HTMLButtonElement>(null)
   const [addAsk, setAddAsk] = useState<AddAsk | null>(null)
-  const askToAdd = (text: string) => setAddAsk(a => ({ text, n: (a?.n ?? 0) + 1 }))
+  // The (+) is pressed from the Files tab too: show the Models tab, where the model added and its download are listed.
+  const askToAdd = (text: string) => {
+    setView('models')
+    setAddAsk(a => ({ text, n: (a?.n ?? 0) + 1 }))
+  }
   const clear = () => {
     onQuery('')
     input.current?.focus()
@@ -222,6 +240,9 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
           </div>
         )}
         <div className="studio-models-search">
+          {/* "Search" and a magnifier inside the field, before what is typed (#209): drawn over it, so a click on them
+              reaches the field, and hidden from assistive technology, which has the field's own label */}
+          <span className="studio-search-lead" aria-hidden="true"><Glyph d={MAGNIFIER} />Search</span>
           <TextField
             ref={input}
             label="Search models"
@@ -234,11 +255,10 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             onChange={e => type(e.target.value)}
             onKeyDown={e => clearOnEscape(e, query, clear)}
           />
-          {canAdd && <Button ref={addButton} size="small" onClick={() => askToAdd('')}>Add any model…</Button>}
         </div>
       </div>
       <p className="studio-sr" role="status">{announced}</p>
-      {/* Only the lists scroll (fornax-studio#206): the kinds, the search and "Add any model…" stay above them, and the
+      {/* Only the lists scroll (fornax-studio#206): the kinds and the search stay above them, and the
           chosen model's detail stays beside them, scrolling on its own when it is taller than the window. */}
       <div className={group ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
         <div className="studio-models-scroll" role="region" aria-label="Model lists" tabIndex={0}>
@@ -275,7 +295,19 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   return (
     <Pane
       label="Models"
-      header={<PaneHeader title="Models" actions={<Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>} />}
+      header={
+        // PaneHeader's line, with "Add any model…" a (+) beside the title (fornax-studio#209), its words its name and its
+        // tooltip: beside the heading rather than in it, which PaneHeader's title is, so the heading is named "Models" alone.
+        // Desk's own class names, until PaneHeader has a slot beside its title (liberation-data/desk#234)
+        <div className="desk-pane-title">
+          <h2 className="desk-pane-title-text studio-models-title">Models</h2>
+          {canAdd && <Button ref={addButton} size="small" intent="quiet" className="studio-models-add" icon={<Glyph d={PLUS} />}
+            aria-label={ADD_ANY} title={ADD_ANY} onClick={() => askToAdd('')} />}
+          <div className="desk-pane-title-actions">
+            <Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>
+          </div>
+        </div>
+      }
       footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
       {filesHere

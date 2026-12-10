@@ -72,13 +72,20 @@ html, body { height: 100%; margin: 0; }
 /* The kinds never wrap: past the room they have, they scroll sideways. The padding keeps a segment's focus ring in view. */
 .studio-models-kinds { min-width: 0; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
 .studio-models-search { flex: 0 0 auto; margin-inline-start: auto; display: flex; align-items: center; gap: var(--desk-space-2); }
-.studio-models-search > :first-child { width: 18rem; }
+.studio-models-search { position: relative; }
+.studio-models-search .desk-field, .studio-models-search > :not(.studio-search-lead) { width: 22rem; }
+/* "Search" and its magnifier inside the field, before the text (#209); the field's own text starts after them, at every text size. */
+.studio-search-lead { position: absolute; inset-inline-start: var(--desk-space-2); top: 50%; transform: translateY(-50%); z-index: 1;
+  display: inline-flex; align-items: center; gap: 4px; pointer-events: none; color: var(--desk-muted); font-size: var(--desk-text-small); }
+.studio-models-search input { padding-inline-start: calc(5.25rem * var(--desk-text-scale, 1)); }
+.studio-models-title { flex: none; }
+.studio-glyph { flex: none; }
 /* A narrow window (a hosted workspace's can be): the search takes a row of its own, below the kinds. */
 @container studio-models (max-width: 60rem) {
   .studio-models-filter { flex-direction: column; align-items: stretch; }
   .studio-models-kinds { align-self: flex-start; max-width: calc(100% + 8px); }
   .studio-models-search { flex: none; margin-inline-start: 0; }
-  .studio-models-search > :first-child { flex: 1; width: auto; }
+  .studio-models-search .desk-field, .studio-models-search > :not(.studio-search-lead) { flex: 1; width: auto; }
   /* too narrow for the detail beside the lists: one column, which scrolls whole, the detail under the lists */
   .studio-models-body { display: flex; flex-direction: column; overflow: auto; }
   .studio-models-scroll, .studio-models-aside { overflow: visible; min-height: auto; }

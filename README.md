@@ -87,10 +87,10 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   stems and transcription models; Embedding; and Rerank), which the arrow keys, Home and End move between. A model added by reference is listed under
   the kind its lookup read from the start of its GGUF (an embedding model under Embedding), and under Chat when the lookup
   couldn't tell, as for one added before Studio kept its kind; never under Tools. Adding one under a segment of another kind
-  goes to All. The search on its right
+  goes to All. The search on its right, which says **Search** with a magnifier before what is typed
   (Tab or Ctrl+F, ⌘F on a Mac, reaches it, from the Files tab too) filters by name, engine, kind, repo and licence (every word must match; Esc
   clears it): starting one searches every kind, each segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
-  below the segments, which scroll sideways. Only the lists scroll (fornax-studio#206): the filter row and **Add any model…** stay
+  below the segments, which scroll sideways. Only the lists scroll (fornax-studio#206): the filter row stays
   above them and the detail beside them, scrolling on its own when it is taller than the window; in a narrow window the
   detail goes under the lists, and the two scroll together. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
@@ -109,8 +109,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   model it can't run) names the server. A model the server's own Hugging Face access can't read says so plainly and
   gives the command for the server's admin to install it (`fornax pull` of the name it was asked for), with a button to
   copy it. A server that doesn't download on request (`--no-download-route`) turns Get
-  models off, and the window says who manages the models. **Add any model…**, beside the search and where the search
-  matches nothing, gets a GGUF model the catalogue doesn't name: paste a Hugging Face reference (`org/name:Q4_K_M`,
+  models off, and the window says who manages the models. **Add any model…**, the (+) beside the window's title (fornax-studio#209; its name and tooltip say so) and
+  a button where the search matches nothing, gets a GGUF model the catalogue doesn't name (from the Files tab, it shows the Models tab): paste a Hugging Face reference (`org/name:Q4_K_M`,
   `org/name@<commit>:Q4_K_M`) or the model's huggingface.co page, and nothing else (with a server, also one of its
   embedding models' short names, as `bge-m3`, looked up as the reference it is pinned to); a search that is one is looked up
   at once. The sheet first says that the model's own licence applies, that a gated repo needs its terms accepted on

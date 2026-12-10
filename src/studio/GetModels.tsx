@@ -60,7 +60,7 @@ const NONE_FAILED = (): PullFailure | null => null
  * a repo the Hub refuses, its reason, the terms to accept and the token to give. `query` and `segment` are the Models window's
  * search and filter row: only the sets and added models both match are listed, and `onOffered` is told every one offered
  * (null until the catalogue is read), for the row's segments and counts; `onAdded` is told when "Add any model…" adds one.
- * The window's "Add any model…" (beside its search, and where it matches nothing) opens the sheet here through `addAsk`;
+ * The window's "Add any model…" (the (+) beside its title, and where a search matches nothing) opens the sheet here through `addAsk`;
  * `addButton` is that button, where focus goes when an added model's row is removed.
  * `downloads` is where the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
  */
