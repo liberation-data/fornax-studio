@@ -308,6 +308,12 @@ describe('theme.css', () => {
     expect(sheet('studio.css')).toMatch(/\n\.studio-hint-panel\.desk-on-wallpaper h2 \{ color: inherit; \}/)
   })
 
+  it('starts the Models window\'s tab row where the pane title does, in logical padding, the rule still the window\'s width (#203)', () => {
+    const row = /\.studio-models-tabs > \.desk-tabbar \{([^}]*)\}/.exec(sheet('studio.css'))?.[1] ?? ''
+    expect(row).toMatch(/padding-inline:\s*calc\(var\(--desk-space-4\) - var\(--desk-space-3\)\)/)
+    expect(row).not.toMatch(/margin|border/)
+  })
+
   it('says the same of the system\'s dark as of a chosen dark', () => {
     const css = sheet('theme.css')
     const of = (re: RegExp) => (re.exec(css)?.[1] ?? '').split(';').map(l => l.trim()).filter(Boolean)
