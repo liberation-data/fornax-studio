@@ -55,11 +55,11 @@ it('says nothing of a browser in the desktop app, and reads what is running inst
   expect(html).toContain('Reading what is running')
 })
 
-it('shows Settings\' Appearance: Desk\'s colour scheme, then Studio\'s Palette', () => {
+it('shows Settings\' Appearance: Desk\'s colour scheme, then Studio\'s Palette and, in Fornax\'s, its Background', () => {
   const html = renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(false), children: createElement(SettingsContent) }))
   const legends = [...html.matchAll(/<legend[^>]*>([^<]*)</g)].map(m => m[1])
-  expect(legends).toEqual(['Colour scheme', 'Palette'])
-  for (const value of ['system', 'light', 'dark', 'fornax', 'neutral']) expect(html).toContain(`value="${value}"`)
+  expect(legends).toEqual(['Colour scheme', 'Palette', 'Background'])
+  for (const value of ['system', 'light', 'dark', 'fornax', 'neutral', 'embers', 'clay']) expect(html).toContain(`value="${value}"`)
 })
 
 it('opens at start what ?open= names, Desk\'s panels as its dock opens them, and nothing it does not know', () => {

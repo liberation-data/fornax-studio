@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
 import { DeskProvider } from '@liberation-data/desk/react'
-import { App, HintPanel, dockFor, openFromQuery, renderHostedWindow, studioApp } from './App'
+import { App, HintPanel, dockFor, onPicture, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS } from './dockIcons'
 import { glyphSvg, withHostImages } from './hostDock'
 import { HOST_ACCENT_TOKENS, HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
@@ -219,8 +219,12 @@ describe('the host’s theme', () => {
     expect(onHostWallpaper(root())).toBe(false)
   })
 
-  it('keeps an empty desk\'s words together, off Desk\'s on-wallpaper panel where no page says a wallpaper shows', () => {
+  it('keeps an empty desk\'s words together, on Desk\'s on-wallpaper panel over Fornax\'s own picture wall, the default', () => {
     const html = renderToStaticMarkup(createElement(HintPanel, null, createElement('h2', null, 'Studio')))
-    expect(html).toBe('<div class="studio-hint-panel"><h2>Studio</h2></div>')
+    expect(html).toBe('<div class="studio-hint-panel desk-on-wallpaper"><h2>Studio</h2></div>')
+  })
+
+  it('puts the words on the panel over any picture: a host\'s wallpaper, or Fornax\'s wall, but not the neutral plain one', () => {
+    expect([onPicture(true, 'neutral'), onPicture(false, 'fornax'), onPicture(false, 'neutral')]).toEqual([true, true, false])
   })
 })

@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_PALETTE, PALETTES, SCHEME_KEY, THEME_KEY, THEME_SCRIPT, choosePalette, currentPalette, migrateMode, readPalette, showPalette, subscribePalette } from './theme'
+import { DEFAULT_PALETTE, DEFAULT_WALL, PALETTES, SCHEME_KEY, THEME_KEY, THEME_SCRIPT, WALLS, choosePalette, chooseWall, currentPalette, currentWall, migrateMode, readPalette, readWall, showPalette, showWall, subscribePalette } from './theme'
+import { offersWall } from './Colours'
 
 const root = () => {
   const attributes = new Map<string, string>()
@@ -70,6 +71,71 @@ describe('the palette', () => {
   })
 })
 
+describe('the wall (#153)', () => {
+  it('is what was kept, or embers for what can\'t be read', () => {
+    for (const wall of WALLS) expect(readWall(() => store(JSON.stringify({ palette: 'fornax', wall })))).toBe(wall)
+    for (const bad of [null, '{', '[]', '{"wall":1}', '{"wall":"<b>"}', '{"palette":"neutral"}']) expect(readWall(() => store(bad)), String(bad)).toBe(DEFAULT_WALL)
+    expect(readWall(() => { throw new Error('no storage') })).toBe(DEFAULT_WALL)
+  })
+
+  it('is on the page as data-wall, but for embers, the sheet\'s default', () => {
+    const r = root()
+    showWall('clay', r)
+    expect([...r.attributes]).toEqual([['data-wall', 'clay']])
+    showWall('embers', r)
+    expect(r.attributes.size).toBe(0)
+  })
+
+  it.each(WALLS)('is on the page before its first paint, beside the palette: %s', wall => {
+    const early = root()
+    vm.runInNewContext(THEME_SCRIPT, { localStorage: storage({ [THEME_KEY]: JSON.stringify({ palette: 'neutral', wall }) }), document: { documentElement: early } })
+    const later = root()
+    showPalette('neutral', later)
+    showWall(wall, later)
+    expect([...early.attributes]).toEqual([...later.attributes])
+  })
+
+  it('is on the page before its first paint as readWall reads it, whatever is kept', () => {
+    for (const bad of ['{"wall":["clay"]}', '{"wall":"<b>"}', '{"wall":"\\"><script>"}', '{"wall":null}']) {
+      const early = root()
+      vm.runInNewContext(THEME_SCRIPT, { localStorage: storage({ [THEME_KEY]: bad }), document: { documentElement: early } })
+      const later = root()
+      showWall(readWall(() => store(bad)), later)
+      expect([...early.attributes], bad).toEqual([...later.attributes])
+    }
+  })
+
+  it('applies at once when chosen, is kept beside the palette, and tells whatever shows it', () => {
+    const r = root()
+    const kept = storage({ [THEME_KEY]: JSON.stringify({ palette: 'fornax' }) })
+    vi.stubGlobal('document', { documentElement: r })
+    vi.stubGlobal('window', { localStorage: kept })
+    const told = vi.fn()
+    const stop = subscribePalette(told)
+    chooseWall('clay')
+    expect(r.attributes.get('data-wall')).toBe('clay')
+    expect([readWall(), currentWall(), told.mock.calls.length]).toEqual(['clay', 'clay', 1])
+    // a palette chosen afterwards keeps the wall, and the wall the palette
+    choosePalette('neutral')
+    expect(JSON.parse(kept.getItem(THEME_KEY) ?? '')).toEqual({ palette: 'neutral', wall: 'clay' })
+    chooseWall('embers')
+    expect(JSON.parse(kept.getItem(THEME_KEY) ?? '')).toEqual({ palette: 'neutral', wall: 'embers' })
+    expect(r.attributes.has('data-wall')).toBe(false)
+    stop()
+  })
+
+  it('starts the kept choices again when what was kept can\'t be read', () => {
+    const kept = storage({ [THEME_KEY]: '{' })
+    vi.stubGlobal('document', { documentElement: root() })
+    chooseWall('clay', () => kept)
+    expect(JSON.parse(kept.getItem(THEME_KEY) ?? '')).toEqual({ wall: 'clay' })
+  })
+
+  it('is offered only where it is drawn: Fornax\'s palette, with no host\'s wallpaper over it', () => {
+    expect([offersWall('fornax', false), offersWall('fornax', true), offersWall('neutral', false)]).toEqual([true, false, false])
+  })
+})
+
 describe('the scheme Studio kept before Desk\'s Appearance', () => {
   const cases = [
     { kept: { mode: 'dark', palette: 'neutral' }, desk: null, scheme: 'dark' },
@@ -120,10 +186,12 @@ const sheet = (file: string) => readFileSync(path.join(import.meta.dirname, file
 const SHEETS = sheet('../../node_modules/@liberation-data/desk/dist/desk.css') + sheet('theme.css')
 
 /** Every custom property a :root rule sets that holds for this theme, the later or more particular rule winning. */
-function tokens(mode: 'light' | 'dark', palette: string): Map<string, string> {
+function tokens(mode: 'light' | 'dark', palette: string, wall = 'embers', hostWallpaper = false): Map<string, string> {
   const set = new Map<string, { value: string; weight: number }>()
   for (const [, selector = '', body = ''] of SHEETS.matchAll(/(:root(?:\[[^\]]*\]|:not\([^)]*\))*)\s*\{([^}]*)\}/g)) {
+    if (selector.includes(':not([data-host-wallpaper])') && hostWallpaper) continue
     if (selector.includes('data-palette="neutral"') && palette !== 'neutral') continue
+    if (selector.includes('data-wall="clay"') && wall !== 'clay') continue
     const dark = selector.includes(':not([data-theme="light"])') || selector.includes('[data-theme="dark"]')
     if (dark && mode !== 'dark') continue
     const weight = (selector.match(/\[/g) ?? []).length
@@ -153,10 +221,18 @@ const contrast = (a: Rgb, b: Rgb) => {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-describe.each(['light', 'dark'].flatMap(mode => PALETTES.map(palette => [mode as 'light' | 'dark', palette] as const)))('%s, %s', (mode, palette) => {
-  const t = tokens(mode, palette)
+// Each palette, and Fornax's with each wall (the neutral palette has none of its own: clay chosen there changes nothing).
+const LOOKS = [...PALETTES.map(palette => [palette, DEFAULT_WALL] as const), ...WALLS.filter(w => w !== DEFAULT_WALL).map(wall => ['fornax', wall] as const)]
+describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [mode as 'light' | 'dark', palette, wall] as const)))('%s, %s, %s wall', (mode, palette, wall) => {
+  const t = tokens(mode, palette, wall)
   const c = (name: string, over?: Rgb) => color(t, `var(${name})`, over)
   const surfaces = ['--desk-surface', '--desk-titlebar', '--desk-page'] as const
+  // The wall's colours, top to bottom. On a picture (Fornax's palette), what sits on the wall sits on Desk's on-wallpaper
+  // panel (App.tsx, HintPanel): the surface at the panel's opacity over each; on the neutral palette's plain wall, the wall.
+  const picture = (t.get('--studio-wall-image') ?? 'none') !== 'none'
+  const opacity = Number.parseFloat(t.get('--desk-stage-panel-opacity') ?? '') / 100
+  const behind = ((t.get('--studio-wall') ?? '').match(/#[0-9a-f]{6}/gi) ?? [])
+    .map(at => (picture ? mix(c('--desk-surface'), opacity, color(t, at)) : color(t, at)))
 
   it.each(surfaces)('text and quiet text read on %s', name => {
     expect(contrast(c('--desk-ink'), c(name))).toBeGreaterThanOrEqual(7)
@@ -172,8 +248,8 @@ describe.each(['light', 'dark'].flatMap(mode => PALETTES.map(palette => [mode as
   it('a button in the accent reads, and links and the focus ring show', () => {
     expect(contrast(c('--desk-on-accent'), c('--desk-accent'))).toBeGreaterThanOrEqual(4.5)
     for (const name of surfaces) expect(contrast(c('--desk-accent'), c(name)), name).toBeGreaterThanOrEqual(3)
-    // Behind the windows, at the wall's top and bottom, where the dock and the welcome's buttons are.
-    for (const wall of (t.get('--studio-wall') ?? '').match(/#[0-9a-f]{6}/gi) ?? []) expect(contrast(c('--desk-accent'), color(t, wall)), wall).toBeGreaterThanOrEqual(3)
+    // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
+    for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
   it('failures, notices and badges read', () => {
     const surface = c('--desk-surface'), ember = c('--studio-ember')
@@ -187,12 +263,24 @@ describe.each(['light', 'dark'].flatMap(mode => PALETTES.map(palette => [mode as
     expect(contrast(mix(c('--desk-bad'), 0.8, c('--desk-ink')), c('--desk-page'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(c('--desk-ink'), mix(c('--desk-bad'), 0.12, c('--desk-surface')))).toBeGreaterThanOrEqual(7)
   })
-  it('text straight on the wall reads', () => {
-    const wall = (t.get('--studio-wall') ?? '').match(/#[0-9a-f]{6}/gi) ?? []
-    expect(wall.length).toBeGreaterThan(1)
-    for (const at of wall) expect(contrast(c('--studio-on-wall', color(t, at)), color(t, at))).toBeGreaterThanOrEqual(4.5)
+  it('text on the wall reads: straight on a plain wall, or on the panel over a picture', () => {
+    expect(behind.length).toBeGreaterThan(1)
+    expect(picture ? opacity : 1).toBeGreaterThan(0)
+    for (const at of behind) expect(contrast(c('--studio-on-wall', at), at), String(at)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('has a picture in Fornax\'s palette, its colours for the test above, and none in the neutral one', () => {
+    expect(picture).toBe(palette === 'fornax')
+    if (picture) expect(t.get('--studio-wall-image')).toContain(`/walls/${wall}.webp`)
+    if (picture) expect(existsSync(path.join(import.meta.dirname, `../../public/walls/${wall}.webp`)), wall).toBe(true)
   })
   it('has the system\'s own controls and scrollbars to match', () => expect(t.get('color-scheme')).toBe(mode))
+})
+
+it.each(['light', 'dark'] as const)('leaves Desk\'s panel as Desk has it on a host\'s wallpaper, %s: its opacity is for one', mode => {
+  const desk = (t: Map<string, string>) => t.get('--desk-stage-panel-opacity')
+  expect(desk(tokens(mode, 'fornax', 'embers', true))).toBe(mode === 'light' ? '38%' : '42%')
+  expect(desk(tokens(mode, 'fornax'))).not.toBe(desk(tokens(mode, 'fornax', 'embers', true)))
 })
 
 describe('theme.css', () => {
