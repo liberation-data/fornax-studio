@@ -13,6 +13,7 @@ const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
+const { external, keepOnPage } = require('./external-links.cjs');
 
 const PORT = process.env.PORT ?? '5190';
 const URL = `http://localhost:${PORT}`;
@@ -188,10 +189,8 @@ function createWindow() {
 
   menuBar.watch(win.webContents);
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  // Links open in the system's browser, web and mail only, and never navigate this window off Studio's page.
+  keepOnPage(win.webContents, URL, url => shell.openExternal(url));
 
   win.maximize();
   win.show();
@@ -354,7 +353,7 @@ const fromStudio = event => event.senderFrame?.url.startsWith(`${URL}/`);
 // The one menu bar: the app's commands, with the page's menus among them (app-menu.cjs).
 const menuBar = appMenu({
   Menu, ipcMain, fromStudio, platform: process.platform, name: DISPLAY_NAME, commands: cliItems,
-  showLog: () => shell.showItemInFolder(logPath), openLink: url => shell.openExternal(url),
+  showLog: () => shell.showItemInFolder(logPath), openLink: url => external(url) && shell.openExternal(url),
 });
 
 // The Logs window.

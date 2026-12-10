@@ -5,6 +5,7 @@ import type { Message as ThreadMessage } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AssistantMessage, ChatDone, LoadStatus, Model, ToolResult } from './api'
 import { rate, seconds, splitThinking } from './format'
+import { Markdown } from './Markdown'
 import { Figures, ModelPicker, StubNotice } from './parts'
 import { postStream } from './sse'
 import { useStudio } from './state'
@@ -14,7 +15,7 @@ import { CONTEXT_FULL, contextChoices, largerChoice, offersContext, tooLongWords
 type Mode = 'chat' | 'tools'
 
 /** One turn as the window keeps it: what was said, and for a reply, how it was made. */
-interface Turn {
+export interface Turn {
   id: string
   from: 'me' | 'fornax'
   text: string
@@ -48,8 +49,34 @@ export function chatFailure(data: Record<string, unknown>, model: Pick<Model, 'i
   return { failed: tooLongWords(model.name, context, larger), ...(larger ? { larger: { id: model.id, above: context, pinned: model.pinned === true } } : {}) }
 }
 
-function Reply({ turn, showThinking, onLarger }: { turn: Turn; showThinking: boolean; onLarger: (ask: LargerContext) => void }) {
-  const { thinking, answer, thinkingOpen } = splitThinking(turn.text)
+/**
+ * Under a finished reply: Show as text (the markdown as the model wrote it) or Show formatted, and Copy, which copies
+ * the markdown source whichever is shown (#69).
+ */
+export function ReplyTools({ asText, copied, onAsText, onCopy }: {
+  asText: boolean
+  copied: boolean
+  onAsText: (asText: boolean) => void
+  onCopy: () => void
+}) {
+  return (
+    <p className="studio-reply-tools">
+      <Button size="small" intent="quiet" onClick={() => onAsText(!asText)}>{asText ? 'Show formatted' : 'Show as text'}</Button>
+      <Button size="small" intent="quiet" onClick={onCopy}>{copied ? 'Copied' : 'Copy'}</Button>
+    </p>
+  )
+}
+
+/** Copies a reply's markdown source, and says whether it went (no clipboard, or one refused, says nothing copied). */
+export const copyReply = (answer: string, write: (text: string) => Promise<void>, copied: (done: boolean) => void): Promise<void> =>
+  write(answer).then(() => copied(true), () => copied(false))
+
+export function Reply({ turn, showThinking, onLarger }: { turn: Turn; showThinking: boolean; onLarger: (ask: LargerContext) => void }) {
+  const [asText, setAsText] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const { thinking, answer: written, thinkingOpen } = splitThinking(turn.text)
+  // a reply of only whitespace is none: nothing to draw, copy or show as text
+  const answer = written.trim() ? written : ''
   const reasoning = turn.reasoning ?? thinking
   return (
     <div className="studio-reply">
@@ -67,7 +94,11 @@ function Reply({ turn, showThinking, onLarger }: { turn: Turn; showThinking: boo
           <p>{reasoning}</p>
         </details>
       ) : null}
-      {answer ? <p className="studio-answer">{answer}</p> : turn.streaming && !thinkingOpen ? <p className="studio-answer desk-text-muted">…</p> : null}
+      {answer
+        ? asText ? <p className="studio-answer">{answer}</p> : <Markdown text={answer} streaming={turn.streaming === true} />
+        : turn.streaming && !thinkingOpen ? <p className="studio-answer desk-text-muted">…</p> : null}
+      {answer && !turn.streaming && <ReplyTools asText={asText} copied={copied} onAsText={setAsText}
+        onCopy={() => void copyReply(answer, text => navigator.clipboard.writeText(text), setCopied)} />}
       {turn.failed && <p className="studio-failure-inline">{turn.failed}</p>}
       {turn.larger && (
         <p><Button size="small" onClick={() => turn.larger && onLarger(turn.larger)}>Unload and choose a larger context…</Button></p>

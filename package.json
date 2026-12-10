@@ -48,7 +48,9 @@
     "@liberation-data/desk": "^0.62.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
@@ -169,6 +171,7 @@
       "app-theme.cjs",
       "about.cjs",
       "log.cjs",
+      "external-links.cjs",
       "package.json",
       "!node_modules/**/*"
     ],
