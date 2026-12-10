@@ -64,6 +64,12 @@ describe('offered', () => {
     expect(offered(sets).map(s => s.id), 'here, as before').toEqual(['c', 't', 'i'])
   })
 
+  it('with a server, lists an embedding set after speech, and offers none without one (fornax-studio#105)', () => {
+    const sets = [set({ id: 'e', kind: 'embedding' }), set({ id: 's', kind: 'speech' }), set({ id: 'c', kind: 'chat' })]
+    expect(offered(sets, new Set(), true).map(s => s.id)).toEqual(['c', 's', 'e'])
+    expect(offered(sets).map(s => s.id)).toEqual(['c'])
+  })
+
   it('leaves out what is on disk, unless it is downloading or was just got', () => {
     const sets = [set({ id: 'got', state: 'PRESENT' }), set({ id: 'part', state: 'PARTIAL' }), set({ id: 'busy', state: 'PRESENT', downloading: true }),
       set({ id: 'just', state: 'PRESENT' })]

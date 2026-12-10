@@ -335,7 +335,8 @@ export interface CatalogueSet {
   /** Fornax's name for the set ("flux2-klein"); the studio's id for it is among its aliases ("image:flux2-klein"). */
   id: string
   aliases: string[]
-  kind: 'chat' | 'vision' | 'speech' | 'transcription' | 'image' | 'song' | 'video'
+  /** An embedding set is offered only with a server: Studio runs none here (SERVER_ONLY). */
+  kind: 'chat' | 'vision' | 'speech' | 'transcription' | 'image' | 'song' | 'video' | 'embedding'
   title: string
   engine: string
   /** Where the weights' licence limits their use, in words; null when it doesn't. */
