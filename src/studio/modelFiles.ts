@@ -2,10 +2,10 @@ import type { CachedFile, ModelFilesListing, PartialFile } from './api'
 import { bytes } from './format'
 
 /**
- * The Models window's files view (#203): every model file in this computer's Hugging Face cache with its size and status,
- * as the backend lists them (fornax4j#749). A file is ready, unreadable (its GGUF header can't be read, so nothing loads
- * it), partial (a download stopped part way, to resume or delete) or downloading. Partial and unreadable files are listed
- * here only, never as models.
+ * The model files in this computer's Hugging Face cache (#203), with their size and status, as the backend lists them
+ * (fornax4j#749), for the Models window (#213): an installed model's files in its detail, and the files no model can use
+ * at the foot of Installed. A file is ready, unreadable (its GGUF header can't be read, so nothing loads it), partial (a
+ * download stopped part way, to resume or delete) or downloading. Partial and unreadable files are never listed as models.
  */
 export type FileStatus = 'ready' | 'unreadable' | 'partial' | 'downloading'
 
@@ -82,3 +82,34 @@ export function deleteAsk(row: FileRow): { title: string; message: string; confi
 /** What a finished delete says. */
 export const freedWords = (row: FileRow, freed: number): string =>
   freed > 0 ? `Deleted ${row.file}, freeing ${bytes(freed)}.` : `Deleted ${row.file}. Its data stays: another file uses it.`
+
+/**
+ * An installed model's files, for its detail (#213): every file and partial download in the repos its parts come from,
+ * as the listing has them. Matched by repo, so a repo's README or another quantisation is listed with the model.
+ */
+export function filesOf(parts: readonly { readonly repo: string }[], rows: readonly FileRow[]): FileRow[] {
+  const repos = new Set(parts.map(p => p.repo))
+  return rows.filter(r => repos.has(r.repo))
+}
+
+/**
+ * The files no model can use (#213), for the Installed tab's "Can't be used": an unreadable file, and a download that
+ * stopped part way which no catalogue set resumes (it resumes by reference, `repo:file`, or not at all). Until the
+ * catalogue is read (`setIds` null), only the unreadable files: a partial may yet be a set's.
+ */
+export function unusable(rows: readonly FileRow[], setIds: ReadonlySet<string> | null): FileRow[] {
+  return rows.filter(r => r.status === 'unreadable' || (r.status === 'partial' && setIds !== null && r.partial !== null && !setIds.has(r.partial.resume)))
+}
+
+/** Why a file in "Can't be used" is there: its unreadable header's reason, or a stopped download of a model the catalogue doesn't offer (one added by reference, say). */
+export function unusableWhy(row: FileRow): string {
+  if (row.status === 'unreadable') return row.reason ?? 'Its GGUF header can\'t be read, so no model loads from it.'
+  return 'A download that stopped part way, of a model Get models\' catalogue doesn\'t offer: Resume finishes it, Delete frees its space.'
+}
+
+/** The partial downloads a catalogue set resumes (#213), for its Discard in Get models: resumed by its id, or of one of its files. */
+export function partialsOf(set: { readonly id: string; readonly parts: readonly { readonly repo: string; readonly file: string }[] },
+  rows: readonly FileRow[]): FileRow[] {
+  return rows.filter(r => r.status === 'partial' && r.partial !== null
+    && (r.partial.resume === set.id || set.parts.some(p => p.repo === r.repo && p.file === r.file)))
+}

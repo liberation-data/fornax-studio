@@ -2,7 +2,7 @@ import { Alert, Button, Table } from '@liberation-data/desk/react'
 import { isValidElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelFilesListing, PullProgress, Removal } from './api'
-import { FilesOnDisk, progressWords } from './FilesOnDisk'
+import { filesNotice, filesTable, progressWords, useModelFiles } from './FilesOnDisk'
 import { localDownloads } from './modelDownloads'
 import type { ModelDownloads } from './modelDownloads'
 import { fileRows } from './modelFiles'
@@ -27,6 +27,17 @@ const LISTING: ModelFilesListing = {
 }
 
 describe('the files on disk, as they are used', () => {
+  it('reads nothing where the files aren\'t this computer\'s (with a server, or hosted)', () => {
+    let read = 0
+    const effects: (() => void)[] = []
+    hooks.current = { ...Object.fromEntries(['useState', 'useRef'].map(k => [k, (first: unknown) => (k === 'useState' ? [first, () => {}] : { current: first })])),
+      useEffect: (f: () => void) => { effects.push(f) }, useCallback: (f: unknown) => f, useMemo: (f: () => unknown) => f() } as never
+    useModelFiles({ here: false, onChanged: () => {}, load: () => { read++; return Promise.resolve(LISTING) } })
+    hooks.current = null
+    effects.forEach(f => f())
+    expect(read).toBe(0)
+  })
+
   let cells: unknown[]
   let tree: unknown
   let loads: number
@@ -69,11 +80,14 @@ describe('the files on disk, as they are used', () => {
         return cells[i]
       },
     } as never
-    tree = FilesOnDisk({
+    // drawn as the Installed tab draws them: what they say once, and a table of the rows, once they are listed
+    const files = useModelFiles({
       asked, onChanged: () => { changed++ }, downloads,
       load: () => { loads++; return answer() },
       remove: what => { removed.push(what); return refuse ? Promise.reject(refuse) : Promise.resolve<Removal>({ bytesFreed: 300 * MB, removed: 1 }) },
     })
+    const notice = filesNotice(files)
+    tree = files.read || notice ? [notice, files.read && filesTable(files, files.rows, { label: 'Model files', empty: 'None.' })] : null
     hooks.current = null
     effects.forEach(f => f())
   }
@@ -110,11 +124,11 @@ describe('the files on disk, as they are used', () => {
     expect(table().rows.map(r => r.file)).toEqual(['m-Q4_K_M.gguf', 'm-Q8_0.gguf'])
   })
 
-  it('draws nothing with a server, or from a backend older than the view', async () => {
+  it('lists nothing with a server, and draws nothing from a backend older than the view', async () => {
     listing = { ...LISTING, onServer: true }
     render()
     await settle()
-    expect(tree).toBeNull()
+    expect(table().rows).toEqual([])
     cells = []
     listing = null
     render()

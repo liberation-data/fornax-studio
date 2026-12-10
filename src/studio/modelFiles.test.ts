@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CachedFile, ModelFilesListing, PartialFile } from './api'
 import { bytes } from './format'
-import { deleteAsk, deleteTarget, fileRows, fileSizeWords, freedWords, rowActions, statusWords } from './modelFiles'
+import { deleteAsk, deleteTarget, fileRows, fileSizeWords, filesOf, freedWords, partialsOf, rowActions, statusWords, unusable, unusableWhy } from './modelFiles'
 
 const MB = 2 ** 20
 const file = (f: Partial<CachedFile> = {}): CachedFile => ({ repo: 'o/m', file: 'm-Q4_K_M.gguf', size: 300 * MB, state: 'ready', reason: null, ...f })
@@ -81,5 +81,44 @@ describe('the files view rows', () => {
     const [f] = fileRows(listing({ files: [file()] }))
     expect(freedWords(f!, 300 * MB)).toBe(`Deleted m-Q4_K_M.gguf, freeing ${bytes(300 * MB)}.`)
     expect(freedWords(f!, 0)).toBe('Deleted m-Q4_K_M.gguf. Its data stays: another file uses it.')
+  })
+})
+
+describe('the files as the Installed tab and Get models use them (#213)', () => {
+  const rows = fileRows(listing({
+    files: [file({ repo: 'o/m', file: 'm-Q4_K_M.gguf' }), file({ repo: 'o/m', file: 'README.md', size: 7 }), file({ repo: 'o/x', file: 'x.gguf' }),
+      file({ repo: 'o/bad', file: 'bad.gguf', state: 'unreadable', reason: 'its GGUF header can\'t be read: cut short' })],
+    partials: [partial({ repo: 'o/ref', file: 'r.gguf', etag: 'r', resume: 'o/ref:r.gguf' }), partial({ repo: 'o/set', file: 's.gguf', etag: 's', resume: 'a-set' }),
+      partial({ repo: 'o/now', file: 'n.gguf', etag: 'n', resume: 'o/now:n.gguf', downloading: true })],
+  }))
+  const names = (r: readonly { file: string }[]) => r.map(x => x.file)
+
+  it('gives a model the files of the repos its parts come from, its README too', () => {
+    expect(names(filesOf([{ repo: 'o/m' }], rows))).toEqual(['m-Q4_K_M.gguf', 'README.md'])
+    expect(filesOf([{ repo: 'o/none' }], rows)).toEqual([])
+  })
+
+  it('says an unreadable file, and a stopped download no catalogue set resumes, can\'t be used', () => {
+    expect(names(unusable(rows, new Set(['a-set'])))).toEqual(['bad.gguf', 'r.gguf'])
+  })
+
+  it('says only the unreadable files can\'t be used until the catalogue is read', () => {
+    expect(names(unusable(rows, null))).toEqual(['bad.gguf'])
+  })
+
+  it('leaves a download under way out, whatever resumes it', () => {
+    expect(names(unusable(rows, new Set()))).not.toContain('n.gguf')
+  })
+
+  it('says why: the header\'s reason, or a stopped download of a model the catalogue doesn\'t offer', () => {
+    const [bad, ref] = unusable(rows, new Set(['a-set']))
+    expect(unusableWhy(bad!)).toBe('its GGUF header can\'t be read: cut short')
+    expect(unusableWhy(ref!)).toBe('A download that stopped part way, of a model Get models\' catalogue doesn\'t offer: Resume finishes it, Delete frees its space.')
+  })
+
+  it('gives a catalogue set its stopped downloads, by its id or one of its files, for Discard', () => {
+    expect(names(partialsOf({ id: 'a-set', parts: [] }, rows))).toEqual(['s.gguf'])
+    expect(names(partialsOf({ id: 'other', parts: [{ repo: 'o/ref', file: 'r.gguf' }] }, rows))).toEqual(['r.gguf'])
+    expect(partialsOf({ id: 'other', parts: [{ repo: 'o/now', file: 'n.gguf' }] }, rows), 'not one downloading now').toEqual([])
   })
 })

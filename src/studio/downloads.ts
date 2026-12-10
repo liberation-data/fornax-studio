@@ -115,15 +115,6 @@ export function setFailure(set: Pick<CatalogueSet, 'failure' | 'downloading' | '
 }
 
 /**
- * A set's State cell: Failed (red) when {@link setFailure} says it failed and nothing is coming; Downloading… while this
- * page has asked for it and no progress has come yet; else {@link setState}.
- */
-export function setStateShown(set: CatalogueSet, progress: PullProgress | null, own: PullFailure | undefined, pulling: boolean) {
-  if (!progress && setFailure(set, own, pulling)) return { color: 'red' as const, words: 'Failed' }
-  return setState(pulling && set.state !== 'PRESENT' ? { ...set, downloading: true } : set, progress)
-}
-
-/**
  * Why an added reference's download failed, or null, as {@link setFailure} says it for a set: none once it is
  * downloaded or while this page pulls it (but this pull's own); else this page's own pull's failure, else the server's.
  */
@@ -149,3 +140,62 @@ export function addedFailuresOf(added: readonly AddedModel[], on: {
     return f ? [[m.ref, f]] : []
   }))
 }
+
+/**
+ * Where a set in Get models stands (#213): downloading now; failed, with nothing coming; stopped part way (a file part
+ * downloaded, to resume); some of its files on disk and none part way; or the rest (not downloaded, or all there).
+ */
+export type SetStage = 'downloading' | 'failed' | 'partial' | 'some' | 'rest'
+
+/** The order Get models lists the stages in: what is in flight or incomplete first, then the rest as before. */
+const STAGE_ORDER: readonly SetStage[] = ['downloading', 'partial', 'some', 'failed', 'rest']
+
+/** A set's stage, for its row's state ({@link setStateOf}): Failed when {@link setFailure} says so and no progress is coming. */
+export function setStage(set: CatalogueSet, progress: PullProgress | null, own: PullFailure | undefined, pulling: boolean): SetStage {
+  if (!progress && setFailure(set, own, pulling)) return 'failed'
+  if (set.downloading || progress || (pulling && set.state !== 'PRESENT')) return 'downloading'
+  if (set.state === 'PRESENT') return 'rest'
+  const present = set.parts.filter(p => p.state === 'PRESENT').length
+  if (set.parts.some(p => p.state === 'PARTIAL') || (set.state === 'PARTIAL' && present === 0)) return 'partial'
+  return present > 0 ? 'some' : 'rest'
+}
+
+/** The sets in Get models' order, by stage, each stage keeping the order it was given (by kind). */
+export const orderSets = <S>(sets: readonly S[], stage: (s: S) => SetStage): S[] =>
+  sets.map((s, i) => ({ s, i, at: STAGE_ORDER.indexOf(stage(s)) })).sort((a, b) => a.at - b.at || a.i - b.i).map(x => x.s)
+
+/** A set's whole size, when every part's is known; else null. */
+const setSize = (set: CatalogueSet): number | null =>
+  set.parts.every(p => p.size >= 0) ? set.parts.reduce((n, p) => n + p.size, 0) : null
+
+/**
+ * A row's state in Get models: its light, its words and whether the light pulses (downloading alone). The words always
+ * carry the state, so a still light (reduced motion) says as much: "Downloading 42%", "Partial, 1.2 GB of 4.5 GB",
+ * "1 of 2 files", "Failed".
+ */
+export function setStateOf(set: CatalogueSet, stage: SetStage, progress: PullProgress | null): { color: 'green' | 'amber' | 'red' | 'off'; words: string; pulse: boolean } {
+  switch (stage) {
+    case 'downloading': return { ...setState({ ...set, downloading: true }, progress), pulse: true }
+    case 'failed': return { color: 'red', words: 'Failed', pulse: false }
+    case 'partial': {
+      const size = setSize(set)
+      return { color: 'amber', words: size ? `Partial, ${bytes(set.bytesOnDisk)} of ${bytes(size)}` : `Partial, ${bytes(set.bytesOnDisk)} so far`, pulse: false }
+    }
+    case 'some': {
+      const present = set.parts.filter(p => p.state === 'PRESENT').length
+      return { color: 'amber', words: `${present} of ${set.parts.length} files`, pulse: false }
+    }
+    case 'rest': return { ...setState(set, null), pulse: false }
+  }
+}
+
+/** What a set's row and detail offer to do: Cancel while it downloads, Retry once failed, Resume part way, Get otherwise; nothing once all there. */
+export function setAction(set: CatalogueSet, stage: SetStage): 'Cancel' | 'Retry' | 'Resume' | 'Get' | null {
+  if (stage === 'downloading') return 'Cancel'
+  if (set.state === 'PRESENT') return null
+  if (stage === 'failed') return 'Retry'
+  return stage === 'partial' ? 'Resume' : 'Get'
+}
+
+/** The class a downloading set's light takes, which pulses it gently (still under prefers-reduced-motion). */
+export const PULSE = 'studio-led-pulse'

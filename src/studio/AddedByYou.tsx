@@ -5,7 +5,7 @@ import type { Column } from '@liberation-data/desk/react'
 import { useMemo } from 'react'
 import type { AddedModel } from './addedModels'
 import type { PullFailure, PullProgress } from './api'
-import { progressWords } from './downloads'
+import { PULSE, progressWords } from './downloads'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
 
 /**
@@ -49,7 +49,8 @@ export function AddedByYou({ models, progress, failures, downloaded, pulling = N
       key: 'state', header: 'State', width: '9.5rem',
       render: m => {
         const s = addedState(m, progress[m.ref], failures[m.ref], downloaded(m), pulling.has(m.ref))
-        return <span className="studio-state"><Led color={s.color} />{s.words}</span>
+        // amber is downloading alone here, and pulses as a catalogue set's light does (#213)
+        return <span className="studio-state"><Led color={s.color} className={s.color === 'amber' ? PULSE : undefined} />{s.words}</span>
       },
     },
     {
