@@ -482,21 +482,24 @@ describe('Load, Unload and Pin', () => {
     expect(html).toContain('<h3 class="studio-model-detail-title">s<span class="studio-badge">stub</span></h3>')
   })
 
-  it('lists a server\'s embedding model as one, its kind beside its name, and offers to load and pin it', () => {
-    const embedder = model('embedding:qwen3-embedding-0.6b', 'qwen3-embedding-0.6b', { kind: 'embedding', parts: [], defaults: {} })
-    given({ ...status(embedder), cacheRoot: null, server: SERVER } as unknown as Status)
+  it.each([
+    ['embedding', 'qwen3-embedding-0.6b', 'Embedding'],
+    ['rerank', 'qwen3-reranker-0.6b', 'Rerank'],
+  ] as const)('lists a server\'s %s model as one, its kind beside its name, and offers to load and pin it', (kind, name, word) => {
+    const served = model(`${kind}:${name}`, name, { kind, parts: [], defaults: {} })
+    given({ ...status(served), cacheRoot: null, server: SERVER } as unknown as Status)
     const html = drawn(THERE, true)
     const [row] = rows(html, `Models on ${SERVER}`)
-    expect(row).toContain('qwen3-embedding-0.6b')
-    expect(row).toContain('Embedding')
+    expect(row).toContain(name)
+    expect(row).toContain(word)
     expect(buttons(html)).toEqual(['Load', 'Pinned off'])
   })
 
-  it('finds a server\'s embedding model by its kind', () => {
-    given({ ...status(model('chat:a', 'a'), model('embedding:e', 'e', { kind: 'embedding' })), cacheRoot: null, server: SERVER } as unknown as Status)
-    const shown = rows(renderToStaticMarkup(createElement(ModelLists, { query: 'embedding', onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)
+  it.each([['embedding', 'Embedding'], ['rerank', 'Rerank']] as const)('finds a server\'s %s model by its kind', (kind, word) => {
+    given({ ...status(model('chat:a', 'a'), model(`${kind}:e`, 'e', { kind })), cacheRoot: null, server: SERVER } as unknown as Status)
+    const shown = rows(renderToStaticMarkup(createElement(ModelLists, { query: kind, onQuery: () => {}, actions: THERE, getModels: null })), `Models on ${SERVER}`)
     expect(shown).toHaveLength(1)
-    expect(shown[0]).toContain('Embedding')
+    expect(shown[0]).toContain(word)
   })
 
   it('lights a model still downloading amber and one whose download failed red, saying so in the light\'s words', () => {

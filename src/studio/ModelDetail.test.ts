@@ -198,13 +198,20 @@ describe('a model\'s detail, pressed', () => {
     expect(again.size).not.toHaveBeenCalled()
   })
 
-  it('loads and pins at once one that takes no size, by its id', () => {
+  it.each([
+    ['embedding:qwen3-embedding-0.6b', 'embedding'],
+    ['rerank:qwen3-reranker-0.6b', 'rerank'],
+  ] as const)('loads and pins at once one that takes no size, by its id: %s', (id, kind) => {
     const act = acts()
-    const embedder = model('embedding:qwen3-embedding-0.6b', 'qwen3-embedding-0.6b', { kind: 'embedding', parts: [], defaults: {} })
-    expect(press([embedder], { server: SERVER, can: THERE, act })).toEqual(['Load', 'Pinned on'])
-    expect(act.load).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b')
-    expect(act.pin).toHaveBeenCalledWith('embedding:qwen3-embedding-0.6b', true)
+    const served = model(id, id.slice(id.indexOf(':') + 1), { kind, parts: [], defaults: {} })
+    expect(press([served], { server: SERVER, can: THERE, act })).toEqual(['Load', 'Pinned on'])
+    expect(act.load).toHaveBeenCalledWith(id)
+    expect(act.pin).toHaveBeenCalledWith(id, true)
     expect(act.size).not.toHaveBeenCalled()
+    const loaded = acts()
+    expect(press([{ ...served, loaded: true, pinned: true }], { server: SERVER, can: THERE, act: loaded })).toEqual(['Unload', 'Pinned off'])
+    expect(loaded.unload).toHaveBeenCalledWith(id)
+    expect(loaded.pin).toHaveBeenCalledWith(id, false)
   })
 })
 
