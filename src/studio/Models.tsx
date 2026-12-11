@@ -1,50 +1,60 @@
 'use client'
 
-import { Button, Led, Pane, PaneHeader, Section, SegmentedControl, Table, Tabs, TextField, useCommand } from '@liberation-data/desk/react'
-import type { Column } from '@liberation-data/desk/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { Button, Pane, SegmentedControl, Tabs, TextField, useCommand } from '@liberation-data/desk/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
 import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
 import { PinnedConfirm, stillAsking } from './PinnedConfirm'
 import type { PinnedAsking } from './PinnedConfirm'
-import { FilesOnDisk } from './FilesOnDisk'
+import { filesNotice, useModelFiles } from './FilesOnDisk'
 import { GetModels } from './GetModels'
 import type { AddAsk } from './GetModels'
 import { isHosted } from './hosted'
+import { Installed } from './Installed'
 import { idleSpan, modelActions } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
-import { chosenGroup, groupKinds, groupName, groupPinned, groupSize, groupState, groupsShown } from './modelGroups'
-import type { ModelGroup } from './modelGroups'
-import { ModelDetail, PinMark } from './ModelDetail'
+import { groupsShown } from './modelGroups'
 import type { DetailActions } from './ModelDetail'
-import { listedAt, listedFailure, listedOn, readyOnServer, sizeWords } from './modelList'
+import { listedAt, listedFailure, listedOn, readyOnServer } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
 import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import type { Segment } from './modelKinds'
 import { cachedSearchable, clearOnEscape, matching, noneMatch, resultWords, searchWords, settling } from './modelSearch'
 import type { Searchable } from './modelSearch'
 import { parseModel } from './modelReference'
+import { defaultView, installedOf, modelsTabs } from './modelsTabs'
+import type { ModelsView } from './modelsTabs'
 import { useStudio } from './state'
 import { usePlacement } from './usePlacement'
 
+/** What the (+) beside the Models title does, its accessible name and its tooltip. */
+export const ADD_ANY = 'Add any model…'
+/** A plus, and a magnifier, as 24-unit paths drawn in the text's colour. */
+const PLUS = 'M12 5v14M5 12h14'
+const MAGNIFIER = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4.5-4.5'
+
+/** A small line glyph, decorative: what it is for is said by the control it is in. */
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg className="studio-glyph" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
+  )
+}
+
 /** The command Ctrl+F (⌘F on a Mac) performs: in the Models window, to its search (App binds the key). */
 export const FIND_MODELS = 'studio.models.find'
-
-/** The Models window's two screens (#203): its models, and the model files on this computer's disk. */
-export type ModelsView = 'models' | 'files'
-const VIEWS = [{ value: 'models', label: 'Models' }, { value: 'files', label: 'Files' }] as const
 
 /** What Get models offers while it is off: nothing, one array so what is worked out from it isn't worked out again. */
 const NOTHING_OFFERED: readonly Searchable[] = []
 
 /**
- * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get. Memory is a window of its own.
- * One filter row narrows both lists: a segment per kind there is a model of, and Tools when one calls tools (modelKinds), and a search across every kind
- * that counts its matches in each; it lasts while the window is open and is not kept.
+ * The models Fornax can run from the Hugging Face cache, which are loaded, and the ones to get, on two tabs (#213): Installed
+ * and Get models. Memory is a window of its own.
+ * One filter row above both tabs narrows both lists: a segment per kind there is a model of, and Tools when one calls tools (modelKinds), and a search across every kind
+ * that counts its matches in each, and on the tab not chosen; it lasts while the window is open and is not kept.
  *
  * With a server, the list is the server's and its models are loaded, unloaded and pinned there, when the server takes those
  * requests (modelActions), hosted too: a host's Studio is where the person gets models for the host's server and loads
@@ -76,9 +86,9 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   /** The actions as given (a test's), else as the backend's placement says. */
   actions?: ModelActions
 } & ModelsProps) {
-  const { status, problem, refresh, load, unload, pin, pending, failures, underway, largerContext, askLargerContext } = useStudio()
-  // Which of the window's two screens is shown; it lasts while the window is open.
-  const [view, setView] = useState<ModelsView>('models')
+  const { status, problem, refresh, load, unload, pin, failures, largerContext, askLargerContext } = useStudio()
+  // The tab chosen (#213): none until the person chooses or the status is first read, then it lasts while the window is open.
+  const [chosenView, setView] = useState<ModelsView | null>(null)
   // A Load or Pin of a model that takes a context size asks which first; any other loads or pins at once.
   // Held by id: the sheet is drawn with the model as the list has it now, and goes when it is loaded, loading or gone.
   const [sizing, setSizing] = useState<{ id: string; action: ContextAction; above?: number | null } | null>(null)
@@ -99,8 +109,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
     const next = largerContextStep(largerContext.id, status.models, failures)
     if (next === 'wait') return
     if (next === 'open') {
-      // on the Models tab, so the model it loads is in view
-      setView('models')
+      // on the Installed tab, so the model it loads is in view
+      setView('installed')
       setSizing({ id: largerContext.id, action: largerContext.pinned ? 'pin' : 'load', above: largerContext.above })
     }
     askLargerContext(null)
@@ -109,8 +119,10 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
   // The files on disk are this computer's cache alone: with a server its models are on its disk, and hosted there is no
-  // cache here, so the window is the models alone, without a tab row.
+  // cache here, so no model's detail lists its files, and nothing is said to be of no use.
   const filesHere = !server && !hosted
+  // What Installed lists, counts and searches; null until the status is read. The rest of the status is Get models' to offer.
+  const installed = useMemo(() => status && installedOf(status.models, server !== null), [status, server])
   // Read again when the polled status lists another place, so Get models follows a switch made while it is open.
   // Read again for another server, and on Refresh: the same server may start taking loads, or change its idle span.
   const [placementAsked, askPlacement] = useState(0)
@@ -124,6 +136,14 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const actions = givenActions ?? placedActions
   // How long a load lasts on the server, unpinned: said where Pin is offered, as that is what keeps one loaded.
   const idle = actions.pin ? idleSpan(placement) : null
+  // One read of the files on disk, for an installed model's files, those of no use, and a catalogue set's Discard; read
+  // again on Refresh, and when Get models gets a model, whose partial download is then its files.
+  const [filesAsked, askFiles] = useState(0)
+  const files = useModelFiles({ here: filesHere, asked: placementAsked + filesAsked, onChanged: refresh })
+  const got = useCallback(() => { refresh(); askFiles(n => n + 1) }, [refresh])
+  // What Get models says of itself: the sets it offers (for which partial downloads are of no use), and its downloads.
+  const [setIds, setSetIds] = useState<ReadonlySet<string> | null>(null)
+  const [downloading, setDownloading] = useState(0)
   // With Get models off, or not known yet, there is nothing to get, so none of the matches can be.
   const [gettable, setOffered] = useState<readonly Searchable[] | null>(null)
   const getting = mode != null && 'on' in mode
@@ -132,14 +152,14 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // The search spans every kind: the counts and what is said are of every match, and the segment narrows what is listed.
   const offeredMatches = useMemo(() => offered && matching(offered, query, s => s), [offered, query])
   const offeredCount = offeredMatches?.length ?? null
-  const cachedMatches = useMemo(() => matching(status?.models ?? [], query, cachedSearchable), [status, query])
-  const cachedCount = status ? cachedMatches.length : null
+  const cachedMatches = useMemo(() => matching(installed ?? [], query, cachedSearchable), [installed, query])
+  const cachedCount = installed ? cachedMatches.length : null
   const shown = useMemo(() => segmentsShown(
-    [...(status?.models ?? []), ...(offered ?? [])],
+    [...(installed ?? []), ...(offered ?? [])],
     searching ? [...cachedMatches, ...(offeredMatches ?? [])] : null,
-  ), [status, offered, searching, cachedMatches, offeredMatches])
+  ), [installed, offered, searching, cachedMatches, offeredMatches])
   const segment = segmentIn(chosen, shown)
-  const cachedOfKind = status?.models.filter(m => inSegment(segment, m)).length ?? 0
+  const cachedOfKind = installed?.filter(m => inSegment(segment, m)).length ?? 0
   const cached = useMemo(() => cachedMatches.filter(m => inSegment(segment, m)), [cachedMatches, segment])
   // A model added by reference is in the cache when Chat's model for its first file is (the backend's chat:repo/path);
   // with a server, when the server lists the reference, ready (<kind>:<reference>, chat: where the kind isn't known).
@@ -154,11 +174,15 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const announced = useSettled(resultWords(query, offeredCount, cachedCount))
   // Clearing by the button removes the button, so focus goes back to the field rather than to nowhere.
   const input = useRef<HTMLInputElement>(null)
-  // "Add any model…", beside the search and where it matches nothing: each press opens Get models' sheet, with the
+  // "Add any model…", the (+) beside the title and where a search matches nothing: each press opens Get models' sheet, with the
   // search when it is a reference (so it is looked up at once), else empty.
   const addButton = useRef<HTMLButtonElement>(null)
   const [addAsk, setAddAsk] = useState<AddAsk | null>(null)
-  const askToAdd = (text: string) => setAddAsk(a => ({ text, n: (a?.n ?? 0) + 1 }))
+  // The (+) is pressed from the Installed tab too: show Get models, where the model added and its download are listed.
+  const askToAdd = (text: string) => {
+    setView('get')
+    setAddAsk(a => ({ text, n: (a?.n ?? 0) + 1 }))
+  }
   const clear = () => {
     onQuery('')
     input.current?.focus()
@@ -168,44 +192,28 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
     onQuery(next)
   }
   useCommand(FIND_MODELS, () => {
-    // the search is on the Models tab, and a hidden field takes no focus: show it first
-    flushSync(() => setView('models'))
+    // the search is above both tabs, so it is in view whichever is chosen
     input.current?.focus()
     input.current?.select()
   })
 
   // One row a model, whatever kinds it does: grouped from every model listed, so a set with one kind in the segment or
-  // the search shows whole; the detail beside the list is the chosen one's.
-  const groups = useMemo(() => groupsShown(status?.models ?? [], cached), [status, cached])
-  const [picked, pick] = useState<string | null>(null)
-  // the first is shown until one is chosen, so the detail is never empty beside a list that isn't
-  const group = chosenGroup(groups, picked) ?? groups[0] ?? null
+  // the search shows whole.
+  const groups = useMemo(() => groupsShown(installed ?? [], cached), [installed, cached])
   const act = useMemo(() => detailActions({ load, unload, pin }, setSizing, setAsking), [load, unload, pin])
+  // The tab row is there where models can be got; Installed is chosen at first, and Get models when nothing is installed.
+  // Chosen once both the status and Get models are known: hosted, Get models is off until the placement is read.
+  const tabbed = getting
+  const view = tabbed ? chosenView ?? defaultView(installed, getting) : 'installed'
+  useEffect(() => {
+    if (chosenView === null && installed && getting) setView(defaultView(installed, getting))
+  }, [chosenView, installed, getting])
+  const tabs = modelsTabs({
+    server: server !== null, view, searching, installedMatches: groups.length, downloading,
+    getMatches: offeredMatches && offeredMatches.filter(s => inSegment(segment, s)).length,
+  })
 
-  const columns = useMemo((): Column<ModelGroup>[] => [
-    {
-      key: 'state', header: <span className="studio-sr">State</span>, width: '2rem',
-      render: g => {
-        const s = groupState(g, id => pending.has(id), server, id => failures.has(id))
-        return <span className="studio-state" title={s.words}><Led color={s.color} label={s.words} /></span>
-      },
-    },
-    {
-      key: 'name', header: 'Model',
-      render: g => {
-        const failed = g.models.some(m => failures.has(m.id))
-        return (
-          <span className={failed ? 'studio-failure' : undefined}>
-            {groupName(g)}{groupPinned(g) && <PinMark />}{g.models.some(m => m.stub) && <span className="studio-badge">stub</span>}
-          </span>
-        )
-      },
-    },
-    { key: 'kind', header: 'Kind', width: '9rem', render: g => <span className="desk-text-muted">{groupKinds(g)}</span> },
-    { key: 'size', header: 'Size', numeric: true, width: '5.5rem', render: g => sizeWords(groupSize(g)) },
-  ], [pending, failures, server])
-
-  /** The models: the filter row, Get models, the list and the chosen one's detail. */
+  /** The window's content: the filter row, then each tab's lists and its chosen one's detail. */
   const modelsScreen = (
     <div className="studio-models studio-models-fill">
       {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
@@ -222,6 +230,9 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
           </div>
         )}
         <div className="studio-models-search">
+          {/* "Search" and a magnifier inside the field, before what is typed (#209): drawn over it, so a click on them
+              reaches the field, and hidden from assistive technology, which has the field's own label */}
+          <span className="studio-search-lead" aria-hidden="true"><Glyph d={MAGNIFIER} />Search</span>
           <TextField
             ref={input}
             label="Search models"
@@ -234,61 +245,56 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
             onChange={e => type(e.target.value)}
             onKeyDown={e => clearOnEscape(e, query, clear)}
           />
-          {canAdd && <Button ref={addButton} size="small" onClick={() => askToAdd('')}>Add any model…</Button>}
         </div>
       </div>
       <p className="studio-sr" role="status">{announced}</p>
-      {/* Only the lists scroll (fornax-studio#206): the kinds, the search and "Add any model…" stay above them, and the
-          chosen model's detail stays beside them, scrolling on its own when it is taller than the window. */}
-      <div className={group ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
-        <div className="studio-models-scroll" role="region" aria-label="Model lists" tabIndex={0}>
-          {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
-          {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
-          {mode && ('on' in mode
-            // keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next
-            ? <GetModels key={mode.on.server ?? ''} onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-              failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
-              addAsk={addAsk} addButton={addButton} />
-            : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
-          <Section title={server ? `On ${server}` : 'In the cache'}>
-            <Table
-              label={server ? `Models on ${server}` : 'Models in the cache'}
-              rows={groups}
-              columns={columns}
-              rowId={g => g.key}
-              selection="single"
-              selected={group?.key ?? null}
-              onSelect={id => pick(id)}
-              empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
-            />
-          </Section>
-        </div>
-        {group && (
-          <div className="studio-models-aside">
-            <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />
-          </div>
-        )}
+      {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
+      {filesNotice(files)}
+      {/* Only the lists scroll (fornax-studio#206): the kinds and the search stay above them, and the chosen model's
+          detail stays beside them, scrolling on its own when it is taller than the window. Both tabs stay mounted
+          (#213), so switching keeps each one's chosen row and a download's progress. */}
+      <div className="studio-tab" hidden={view !== 'installed'}>
+        <Installed groups={groups} server={server} actions={actions} idle={idle} act={act} files={filesHere ? files : null} setIds={setIds}
+          empty={emptyIn(installed?.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
+          lead={<>
+            {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
+            {mode && 'off' in mode && mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>}
+          </>} />
       </div>
+      {mode && 'on' in mode && (
+        <div className="studio-tab" hidden={view !== 'get'}>
+          {/* keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next */}
+          <GetModels key={mode.on.server ?? ''} onGot={got} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
+            failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
+            addAsk={addAsk} addButton={addButton} files={filesHere ? files : null} onDownloading={setDownloading} onSetIds={setSetIds}
+            active={view === 'get'} />
+        </div>
+      )}
     </div>
   )
 
   return (
     <Pane
       label="Models"
-      header={<PaneHeader title="Models" actions={<Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>} />}
+      header={
+        // PaneHeader's line, with "Add any model…" a (+) beside the title (fornax-studio#209), its words its name and its
+        // tooltip: beside the heading rather than in it, which PaneHeader's title is, so the heading is named "Models" alone.
+        // Desk's own class names, until PaneHeader has a slot beside its title (liberation-data/desk#234)
+        <div className="desk-pane-title">
+          <h2 className="desk-pane-title-text studio-models-title">Models</h2>
+          {canAdd && <Button ref={addButton} size="small" intent="quiet" className="studio-models-add" icon={<Glyph d={PLUS} />}
+            aria-label={ADD_ANY} title={ADD_ANY} onClick={() => askToAdd('')} />}
+          <div className="desk-pane-title-actions">
+            <Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>
+          </div>
+        </div>
+      }
       footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
-      {filesHere
-        // Two screens in the one window, on a tab row of their own (#203, as Jasper decided): the models, and the files on
-        // disk. Both stay mounted, so switching keeps a search, a chosen model and a resumed download's progress.
-        ? (
-          <Tabs className="studio-models-tabs" label="Models window" value={view} onChange={setView} tabs={VIEWS}>
-            <div className="studio-tab" hidden={view !== 'models'}>{modelsScreen}</div>
-            <div className="studio-tab" hidden={view !== 'files'}>
-              <div className="studio-models"><FilesOnDisk asked={placementAsked} onChanged={refresh} /></div>
-            </div>
-          </Tabs>
-        )
+      {tabbed
+        // Installed and Get models, on a tab row of their own (#213, as Jasper decided), the filter row above both; where
+        // models can't be got, the window is the installed models alone, without the row.
+        ? <Tabs className="studio-models-tabs" label="Models window" value={view} onChange={setView} tabs={tabs}>{modelsScreen}</Tabs>
         : modelsScreen}
       {sizing && sizingModel && (
         <ContextSheet
@@ -353,13 +359,13 @@ export const detailActions = (
   ask: (id, what) => ask({ id, what }),
 })
 
-/** What the list says when it has no models: what is read, and where; with Get models on, to get one above. */
+/** What the list says when it has no models: what is read, and where; with Get models on, to get one there. */
 export function listEmpty(status: Pick<Status, 'server' | 'cacheRoot'> | null, getting: boolean): string {
   if (!status) return 'Reading the cache…'
   const none = status.server || status.cacheRoot == null
     ? `${status.server ?? 'The server'} serves no model Studio runs yet.`
     : 'Nothing in the cache that Fornax can run yet.'
-  return getting ? `${none} Get one above.` : none
+  return getting ? `${none} Get one from Get models.` : none
 }
 
 /**

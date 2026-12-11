@@ -133,8 +133,8 @@ describe('what the sheet shows', () => {
 })
 
 describe('the reference field (fornax-studio#156)', () => {
-  it('offers a server\'s embedding short names only with a server', () => {
-    expect(body({ step: 'idle' }, false, serverDownloads(SERVER))).toContain('an embedding model&#x27;s short name, such as bge-m3')
+  it('offers a server\'s embedding and reranker short names only with a server (#215)', () => {
+    expect(body({ step: 'idle' }, false, serverDownloads(SERVER))).toContain('an embedding model&#x27;s or reranker&#x27;s short name, such as bge-m3')
     expect(body({ step: 'idle' })).not.toContain('short name')
   })
 })

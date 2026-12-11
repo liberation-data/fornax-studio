@@ -42,15 +42,24 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 ## Windows
 
 - **Models**: what in the Hugging Face cache Fornax can run (every GGUF chat model, and the image, song, video, vision
-  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. It is a list and a detail beside it
-  (fornax-studio#187): each model once, with every kind it does ("Chat, Vision"), a light for its state (off, amber while
-  loading or downloading, green when loaded, red when its files are missing or it failed; the words in its tooltip and the detail), a pin after a
+  and transcription presets whose files are all there), and which are loaded in Fornax's `ModelPool`. Load and unload from here. The window has two tabs (fornax-studio#213):
+  **Installed** (**On server** with a server), chosen when it opens, and **Get models**, chosen instead when nothing is
+  installed. Where models can't be got (hosted with no server, or a server that doesn't download on request) the window
+  is the installed models alone, without the row. Each tab keeps its own chosen row, and the detail beside the list is
+  the chosen tab's. Installed lists only what is there, and what is loaded or loading whatever its files, so it can be unloaded: a preset with some or none of its files is Get models' to get. Installed is a list and a detail beside it (fornax-studio#187): each model once, with every kind it does ("Chat, Vision"), a light for its state (off, amber while
+  loading or, on a server, downloading, green when loaded, red when its load or its download on the server failed; the words in its tooltip and the detail), a pin after a
   pinned one's name, its kind and size. The detail is the chosen model's (the first until one is chosen): its engine,
   files or server, licence, size and memory, and for each kind its state, context, Load or Unload and Pinned switch.
   Under the facts (fornax-studio#191): the summary of its Hugging Face card, fetched once and kept so it reads offline;
   how often it has been used here, when last, and its typical speed (tokens a second, time to the first token), kept
   as a small rolling summary in Studio's home; and your notes on it, saved as you leave the field. Each is the
-  model's, whichever of its kinds is used.
+  model's, whichever of its kinds is used. Without a server, and not hosted, the detail ends with the model's **Files**:
+  every file in the cache in the repos its files come from (a README too), with its size and **Delete**, which asks
+  first, with keeping the file as the default; a file a download or a loaded model holds is refused, in the backend's
+  words. At the foot of Installed, **Can't be used** lists the files no model can use, each with why: an unreadable
+  file (its GGUF header can't be read, so nothing loads it), and a download that stopped part way of a model
+  Get models' catalogue doesn't offer (one added by reference, or of a kind no window here runs), which **Resume**
+  finishes and **Delete** removes. A stopped download of a set the catalogue offers is Get models' to resume or discard. A backend older than the files view lists no files.
   With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
@@ -81,19 +90,26 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   says it). A
   loaded or loading model's detail says its context of its window ("Context 32K of 40K"). A loaded model is pinned with the
   context it has; to load one with another, unload it first. Hosted with no Fornax4j server (the launch line's `fornax` is
-  `null`), the detail has no Load either, and says the host's server is off and that it is turned on in the host. A filter row at the top
+  `null`), the detail has no Load either, and says the host's server is off and that it is turned on in the host. A filter row above both tabs
   narrows both lists: **All**, then a segment for each kind there is a model of (Chat; Tools, for the models of any kind
   that call tools, as the catalogue's and the server's capabilities say; Vision; Image; Video; Audio, for song, speech,
   stems and transcription models; Embedding; and Rerank), which the arrow keys, Home and End move between. A model added by reference is listed under
   the kind its lookup read from the start of its GGUF (an embedding model under Embedding), and under Chat when the lookup
   couldn't tell, as for one added before Studio kept its kind; never under Tools. Adding one under a segment of another kind
-  goes to All. The search on its right
-  (Tab or Ctrl+F, ⌘F on a Mac, reaches it, from the Files tab too) filters by name, engine, kind, repo and licence (every word must match; Esc
-  clears it): starting one searches every kind, each segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
-  below the segments, which scroll sideways. Only the lists scroll (fornax-studio#206): the filter row and **Add any model…** stay
+  goes to All. The search on its right, which says **Search** with a magnifier before what is typed
+  (Tab or Ctrl+F, ⌘F on a Mac, reaches it, from either tab) filters by name, engine, kind, repo and licence (every word must match; Esc
+  clears it): starting one searches every kind, each segment shows how many it matches, choosing one narrows the results, and the tab not chosen shows how many of its models match. In a narrow window the search takes its own row
+  below the segments, which scroll sideways. Only the lists scroll (fornax-studio#206): the filter row stays
   above them and the detail beside them, scrolling on its own when it is taller than the window; in a narrow window the
   detail goes under the lists, and the two scroll together. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
-  disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
+  disk, what is under way or incomplete first: downloading (its amber light pulses gently, and holds still under reduced
+  motion, the words saying "Downloading 42%"; Cancel), stopped part way ("Partial, 1.20 GB of 4.50 GB"; Resume), some of
+  its files there ("1 of 2 files"; Get) and failed (red, with the reason; Retry), then the rest. While downloads are
+  under way the tab shows how many. Each row can be chosen: the detail beside the list gives its kind, engine, licence
+  (and for a gated repo, a link to its terms), what it does, its files with their sizes where known, what the download
+  takes against the free disk (asked as the row is shown, as the sheet asks), its Hugging Face card and your notes, and
+  the row's own action; a partial download of it in this computer's cache can be discarded there, which asks first.
+  Before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub
   refuses, the sheet says which token was sent, links the terms and asks for a token. The app keeps that one in the
@@ -103,16 +119,16 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   and the sheet offers to replace it, or to forget it when it is the one the app keeps. With a Fornax4j
   server (`FORNAX_SERVER`, or the host's when Studio is hosted), Get models downloads to the server's disk through its
   download route, never to this computer. It offers every set the server downloads, of every kind it runs (chat, vision,
-  image, song, transcription, and speech and embedding "for its other apps"), where here it offers only the kinds Studio
+  image, song, transcription, and speech, embedding and rerank "for its other apps", such as Qwen3-Reranker 0.6B), where here it offers only the kinds Studio
   has a window for. The list says what the server has, the progress and Cancel are the server's,
   the server checks its own free disk and uses its own Hugging Face token, and a refusal (no room, a name it hasn't, a
   model it can't run) names the server. A model the server's own Hugging Face access can't read says so plainly and
   gives the command for the server's admin to install it (`fornax pull` of the name it was asked for), with a button to
   copy it. A server that doesn't download on request (`--no-download-route`) turns Get
-  models off, and the window says who manages the models. **Add any model…**, beside the search and where the search
-  matches nothing, gets a GGUF model the catalogue doesn't name: paste a Hugging Face reference (`org/name:Q4_K_M`,
+  models off, and the window says who manages the models. **Add any model…**, the (+) beside the window's title (fornax-studio#209; its name and tooltip say so) and
+  a button where the search matches nothing, gets a GGUF model the catalogue doesn't name (it shows the Get models tab): paste a Hugging Face reference (`org/name:Q4_K_M`,
   `org/name@<commit>:Q4_K_M`) or the model's huggingface.co page, and nothing else (with a server, also one of its
-  embedding models' short names, as `bge-m3`, looked up as the reference it is pinned to); a search that is one is looked up
+  embedding models' or rerankers' short names, as `bge-m3` or `qwen3-reranker-0.6b`, looked up as the reference it is pinned to); a search that is one is looked up
   at once. The sheet first says that the model's own licence applies, that a gated repo needs its terms accepted on
   Hugging Face and a token (and whose: this computer's, and with a server its own as well), and which files come (the quantisation
   after the colon, or the repo's only GGUF model, with all of a split model's parts). Before anything downloads, the sheet shows the files and their size, the licence as the
@@ -121,12 +137,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   doesn't run, or too little disk is refused in words; with a server, the admin's `fornax pull` for a repo its access
   can't read is pinned to the revision shown. The model then downloads like a catalogue one (to the server,
   with one) and shows in the list as any GGUF chat model does. **Added by you** lists what you added, with each
-  licence and card; Remove forgets one there and leaves its files. The window has two tabs on a row of their own, **Models** (all of the above) and
-  **Files** (with no server, and not hosted; otherwise the window is the models alone, without the row). **Files** lists every file in this computer's Hugging Face cache with its size and status: ready, [unreadable] (its
-  GGUF header can't be read, so no model loads from it), [partial] (a download that stopped part way) or [downloading].
-  Partial and unreadable files are listed there only, never as models. **Resume** carries on a stopped download, and
-  **Delete** asks first, with keeping the file as the default; a file a download or a loaded model holds is refused, in
-  the backend's words. A backend older than the files view leaves the Files tab empty.
+  licence and card; Remove forgets one there and leaves its files.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   A conversation longer than the model's context says so, with its size; where the model takes a larger one,
   **Unload and choose a larger context…** unloads it and opens the Models window's picker on the next size up (to pin it again, where it was pinned).
