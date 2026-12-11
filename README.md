@@ -90,7 +90,9 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   goes to All. The search on its right
   (Tab or Ctrl+F, ⌘F on a Mac, reaches it, from the Files tab too) filters by name, engine, kind, repo and licence (every word must match; Esc
   clears it): starting one searches every kind, each segment shows how many it matches, and choosing one narrows the results. In a narrow window the search takes its own row
-  below the segments, which scroll sideways. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
+  below the segments, which scroll sideways. Only the lists scroll (fornax-studio#206): the filter row and **Add any model…** stay
+  above them and the detail beside them, scrolling on its own when it is taller than the window; in a narrow window the
+  detail goes under the lists, and the two scroll together. The row lasts while the window is open. **Get models** lists the models Fornax knows by name that aren't all on
   disk: before each download a sheet gives its licence and its size against the free disk, and the download shows its
   rate and time left, carries on when the window closes, and resumes where it stopped. A gated repo (Gemma, LTX) needs
   its terms accepted on Hugging Face and a read token. `HF_TOKEN` or your `hf auth login` is used as it is; if the Hub

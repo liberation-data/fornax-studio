@@ -60,7 +60,17 @@ html, body { height: 100%; margin: 0; }
 
 /* Models */
 .studio-models { display: flex; flex-direction: column; gap: var(--desk-space-4); padding: var(--desk-space-3) var(--desk-space-4); container: studio-models / inline-size; }
-/* The filter row over both lists: the kinds on the left, the search on the right, flush with the lists' right edge. */
+/* Models fills the pane, so its lists scroll and not the pane; Memory, which shares the layout, scrolls whole */
+.studio-models-fill { height: 100%; min-height: 0; box-sizing: border-box; }
+/* Below the filter row: the lists, which alone scroll, and the chosen model's detail beside them, which scrolls on its own
+   when it is taller than the window (fornax-studio#206; the split is #187's). */
+.studio-models-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: var(--desk-space-4); }
+.studio-models-body-alone { grid-template-columns: minmax(0, 1fr); }
+.studio-models-scroll, .studio-models-aside { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.studio-models-scroll { display: flex; flex-direction: column; gap: var(--desk-space-4); }
+/* inset, as the pane body's and the log's: outside, the narrow window's scrolling body would clip it */
+.studio-models-scroll:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: -2px; }
+/* The filter row over the lists: the kinds on the left, the search on the right, flush with the right edge below it. */
 .studio-models-filter { display: flex; align-items: center; gap: var(--desk-space-3); }
 /* The kinds never wrap: past the room they have, they scroll sideways. The padding keeps a segment's focus ring in view. */
 .studio-models-kinds { min-width: 0; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
@@ -72,6 +82,9 @@ html, body { height: 100%; margin: 0; }
   .studio-models-kinds { align-self: flex-start; max-width: calc(100% + 8px); }
   .studio-models-search { flex: none; margin-inline-start: 0; }
   .studio-models-search > :first-child { flex: 1; width: auto; }
+  /* too narrow for the detail beside the lists: one column, which scrolls whole, the detail under the lists */
+  .studio-models-body { display: flex; flex-direction: column; overflow: auto; }
+  .studio-models-scroll, .studio-models-aside { overflow: visible; min-height: auto; }
 }
 /* A list with nothing in it says so on one line under its title, not in a tall centred box (fornax-studio#162). */
 .studio-models .desk-table-empty { padding: var(--desk-space-1) 0; text-align: start; }
@@ -91,11 +104,9 @@ html, body { height: 100%; margin: 0; }
 .desk-toolbar > .studio-picker { flex: 0 1 auto; min-width: 0; }
 .studio-picker-state { color: var(--desk-muted); }
 .studio-model-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-/* The list and the chosen model's detail beside it (fornax-studio#187); the detail stays in view as the list scrolls. */
-.studio-models-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: var(--desk-space-4); align-items: start; }
 .studio-file-actions { display: inline-flex; gap: var(--desk-space-2); justify-content: flex-end; width: 100%; }
 .studio-model-detail {
-  position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4);
+  display: flex; flex-direction: column; gap: var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4);
   border: 1px solid var(--desk-rule); border-radius: 8px; background: var(--desk-surface); min-width: 0; overflow-wrap: anywhere;
 }
 .studio-model-detail-title { margin: 0; font-size: var(--desk-text-title, 1.05rem); display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--desk-space-1); }

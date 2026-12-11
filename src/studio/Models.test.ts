@@ -645,6 +645,29 @@ describe('the Models and Files tabs (#203)', () => {
   })
 })
 
+describe('only the lists scroll (#206)', () => {
+  it('keeps the kinds, the search and "Add any model…" above the scrolling lists, and the detail beside them', () => {
+    given(status(model('chat:a', 'Alpha')))
+    const html = renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: localDownloads } }))
+    const scroll = html.indexOf('class="studio-models-scroll"')
+    const aside = html.indexOf('class="studio-models-aside"')
+    expect(scroll).toBeGreaterThan(-1)
+    expect(html.slice(0, scroll)).toContain('Search models')
+    expect(html.slice(0, scroll)).toContain('Add any model…')
+    expect(html.slice(scroll, aside)).toContain('Models in the cache')
+    expect(html.slice(scroll, aside), 'Get models scrolls with the lists').toContain('>Get models<')
+    expect(html.slice(aside)).toContain('Alpha')
+    expect(html).toContain('role="region" aria-label="Model lists" tabindex="0"')
+  })
+
+  it('gives the lists the whole width when there is no detail to show', () => {
+    given(status())
+    const html = draw('')
+    expect(html).toContain('studio-models-body studio-models-body-alone')
+    expect(html).not.toContain('studio-models-aside')
+  })
+})
+
 describe('with a server, the server\'s models', () => {
   const SERVER = 'https://fornax.example:8443'
   const onServer = (...models: Model[]) => ({ ...status(...models), cacheRoot: null, server: SERVER }) as unknown as Status

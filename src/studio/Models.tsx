@@ -207,7 +207,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
 
   /** The models: the filter row, Get models, the list and the chosen one's detail. */
   const modelsScreen = (
-    <div className="studio-models">
+    <div className="studio-models studio-models-fill">
       {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
       {!problem && status?.problem && <p className="studio-failure">Studio couldn&apos;t list the server&apos;s models: {status.problem}</p>}
       <div className="studio-models-filter">
@@ -238,29 +238,37 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
         </div>
       </div>
       <p className="studio-sr" role="status">{announced}</p>
-      {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
-      {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
-      {mode && ('on' in mode
-        // keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next
-        ? <GetModels key={mode.on.server ?? ''} onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
-          failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
-          addAsk={addAsk} addButton={addButton} />
-        : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
-      <Section title={server ? `On ${server}` : 'In the cache'}>
-        <div className="studio-models-split">
-          <Table
-            label={server ? `Models on ${server}` : 'Models in the cache'}
-            rows={groups}
-            columns={columns}
-            rowId={g => g.key}
-            selection="single"
-            selected={group?.key ?? null}
-            onSelect={id => pick(id)}
-            empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
-          />
-          {group && <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />}
+      {/* Only the lists scroll (fornax-studio#206): the kinds, the search and "Add any model…" stay above them, and the
+          chosen model's detail stays beside them, scrolling on its own when it is taller than the window. */}
+      <div className={group ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
+        <div className="studio-models-scroll" role="region" aria-label="Model lists" tabIndex={0}>
+          {nothing && <NoMatches query={query} onClear={clear} onAdd={canAdd ? () => askToAdd(referenceIn(query)) : undefined} />}
+          {actions.note && <p className="studio-get-off desk-text-small desk-text-muted">{actions.note}</p>}
+          {mode && ('on' in mode
+            // keyed by where it downloads to: its own pulls' failures and progress are of that place, not the next
+            ? <GetModels key={mode.on.server ?? ''} onGot={refresh} query={query} segment={segment} onOffered={setOffered} downloads={mode.on} inCache={inCache} onServer={onServer}
+              failedOnServer={failedOnServer} onAdded={kind => { if (!inSegment(segment, { kind: kind ?? UNKNOWN_KIND })) onSegment(ALL) }}
+              addAsk={addAsk} addButton={addButton} />
+            : mode.off && <p className="studio-get-off desk-text-small desk-text-muted">{mode.off}</p>)}
+          <Section title={server ? `On ${server}` : 'In the cache'}>
+            <Table
+              label={server ? `Models on ${server}` : 'Models in the cache'}
+              rows={groups}
+              columns={columns}
+              rowId={g => g.key}
+              selection="single"
+              selected={group?.key ?? null}
+              onSelect={id => pick(id)}
+              empty={emptyIn(status?.models.length ?? 0, cachedOfKind, listEmpty(status, getting), segment)}
+            />
+          </Section>
         </div>
-      </Section>
+        {group && (
+          <div className="studio-models-aside">
+            <ModelDetail group={group} server={server} can={actions} pending={pending} failures={failures} underway={underway} idle={idle} act={act} />
+          </div>
+        )}
+      </div>
     </div>
   )
 
