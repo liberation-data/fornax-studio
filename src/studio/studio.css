@@ -36,6 +36,13 @@ html, body { height: 100%; margin: 0; }
 .studio-window > .desk-tabs > .desk-tabpanel { flex: 1; min-height: 0; }
 .studio-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .studio-tab[hidden] { display: none; }
+/* The Models window's tab row stays put, and each screen scrolls beneath it (#203). */
+.studio-models-tabs { display: flex; flex-direction: column; height: 100%; }
+/* The row starts where the title and the lists do (#203): the first label lines up with the pane's title, which sits
+   --desk-space-4 in, less the tab's own padding; the rule under the row still runs the window's width. */
+.studio-models-tabs > .desk-tabbar { padding-inline: calc(var(--desk-space-4) - var(--desk-space-3)); }
+.studio-models-tabs > .desk-tabpanel { flex: 1; min-height: 0; }
+.studio-models-tabs > .desk-tabpanel > .studio-tab { overflow: auto; }
 
 .studio-failure {
   margin: 0; padding: var(--desk-space-2) var(--desk-space-4); border-bottom: 1px solid var(--desk-rule);
@@ -86,6 +93,7 @@ html, body { height: 100%; margin: 0; }
 .studio-model-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 /* The list and the chosen model's detail beside it (fornax-studio#187); the detail stays in view as the list scrolls. */
 .studio-models-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: var(--desk-space-4); align-items: start; }
+.studio-file-actions { display: inline-flex; gap: var(--desk-space-2); justify-content: flex-end; width: 100%; }
 .studio-model-detail {
   position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4);
   border: 1px solid var(--desk-rule); border-radius: 8px; background: var(--desk-surface); min-width: 0; overflow-wrap: anywhere;

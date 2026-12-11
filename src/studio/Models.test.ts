@@ -41,6 +41,15 @@ vi.mock('./AddModel', async original => {
     return createElement(real.AddModel, props)
   } }
 })
+/** How many times the window drew "Files on disk" (it draws nothing in a static render until it has read). */
+const { filesDrawn } = vi.hoisted(() => ({ filesDrawn: { current: 0 } }))
+vi.mock('./FilesOnDisk', async original => {
+  const real = await original<typeof import('./FilesOnDisk')>()
+  return { ...real, FilesOnDisk: () => {
+    filesDrawn.current++
+    return null
+  } }
+})
 vi.mock('./GetModels', async original => {
   const real = await original<typeof import('./GetModels')>()
   return { ...real, GetModels: (props: Parameters<typeof real.GetModels>[0]) => {
@@ -593,6 +602,46 @@ describe('Get models, where models run', () => {
   it('is nothing while it isn\'t known', () => {
     expect(drawn(null, true)).not.toContain('Get models')
     expect(drawn(null, true)).not.toContain('studio-get-off')
+  })
+})
+
+describe('the Models and Files tabs (#203)', () => {
+  const drawn = (hosted = false) => {
+    filesDrawn.current = 0
+    return renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, getModels: null }))
+  }
+  /** The tabs' names, in order, and which is chosen. */
+  const tabs = (html: string) => [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)</g)]
+    .map(m => `${m[2]}${m[1] === 'true' ? ' (chosen)' : ''}`)
+
+  it('puts the models and the files on disk on a tab row of their own, the models first and chosen', () => {
+    const html = drawn()
+    expect(tabs(html)).toEqual(['Models (chosen)', 'Files'])
+    expect(html).toContain('role="tablist" aria-label="Models window"')
+    expect(html, 'the row stays put while a screen scrolls beneath it').toContain('class="desk-tabs studio-models-tabs"')
+    expect(filesDrawn.current, 'the files are drawn, kept mounted').toBeGreaterThan(0)
+    // the files' screen is hidden until its tab is chosen; the models' isn't
+    const panels = html.split('class="studio-tab"').slice(1)
+    expect(panels[0]).toMatch(/^>/)
+    expect(panels[0]).toContain('Models in the cache')
+    expect(panels[1]).toMatch(/^ hidden="">/)
+  })
+
+  it('keeps the kinds a filter on the Models tab, not tabs of their own', () => {
+    given(status(model('chat:a', 'a'), model('image:b', 'b', { kind: 'image' })))
+    const html = drawn()
+    expect(tabs(html)).toEqual(['Models (chosen)', 'Files'])
+    expect(html).toContain('Models by kind')
+  })
+
+  it('draws the models alone, without the row, where the files aren\'t this computer\'s: with a server, or hosted', () => {
+    expect(tabs(drawn(true)), 'hosted').toEqual([])
+    expect(filesDrawn.current).toBe(0)
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: 'https://fornax.example:8443' } as unknown as Status)
+    expect(tabs(drawn()), 'with a server').toEqual([])
+    expect(filesDrawn.current).toBe(0)
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: null } as unknown as Status)
+    expect(tabs(drawn()), 'with a server that can\'t be used').toEqual([])
   })
 })
 
