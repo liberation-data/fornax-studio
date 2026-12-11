@@ -64,6 +64,7 @@ describe('a short name, with a server (fornax-studio#156)', () => {
   it('goes through as it is for the backend to resolve, only where short names are taken', () => {
     expect(parseModel(' bge-m3 ', true)).toEqual({ ref: 'bge-m3' })
     expect(parseModel('qwen3-embedding-0.6b', true)).toEqual({ ref: 'qwen3-embedding-0.6b' })
+    expect(parseModel('qwen3-reranker-0.6b', true), 'a reranker by its short name (#215)').toEqual({ ref: 'qwen3-reranker-0.6b' })
     expect(parseModel('bge-m3')).toEqual({ problem: expect.stringContaining('Hugging Face reference') })
   })
   it('still reads a reference strictly, and asks for a short name too where one is taken', () => {

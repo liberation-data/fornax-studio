@@ -70,6 +70,12 @@ describe('offered', () => {
     expect(offered(sets).map(s => s.id)).toEqual(['c'])
   })
 
+  it('with a server, lists a reranker after the embedding sets and before video, and offers none without one (#215)', () => {
+    const sets = [set({ id: 'v', kind: 'video' }), set({ id: 'r', kind: 'rerank' }), set({ id: 'e', kind: 'embedding' }), set({ id: 'c', kind: 'chat' })]
+    expect(offered(sets, new Set(), true).map(s => s.id)).toEqual(['c', 'e', 'r', 'v'])
+    expect(offered(sets).map(s => s.id), 'Studio runs no reranker on this computer').toEqual(['c', 'v'])
+  })
+
   it('leaves out what is on disk, unless it is downloading or was just got', () => {
     const sets = [set({ id: 'got', state: 'PRESENT' }), set({ id: 'part', state: 'PARTIAL' }), set({ id: 'busy', state: 'PRESENT', downloading: true }),
       set({ id: 'just', state: 'PRESENT' })]
