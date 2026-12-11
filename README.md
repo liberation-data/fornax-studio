@@ -354,7 +354,7 @@ its private half in this repository's `KILN_DEPLOY_KEY` secret.
 ```sh
 npm test                                   # the page's helpers, the proxy, how the app starts the backend, hosted Studio, the fornax command's launcher, the packaging scripts and the hosting marker, file names
 ./gradlew :fornax-studio-server:test         # in the Fornax checkout: every route, over HTTP, with the engines stubbed
-FORNAX_STUDIO_E2E_JAR=<jar> FORNAX_LIBRARY_PATH=<native> npx vitest run server-keys.e2e.test.mjs   # the keys file against a real backend (FORNAX_STUDIO_ENGINE=server); npm test skips it without these
+FORNAX_STUDIO_E2E_JAR=<jar> FORNAX_LIBRARY_PATH=<native> npx vitest run server-keys.e2e.test.mjs   # the keys file and the Hugging Face token against a real backend (FORNAX_STUDIO_ENGINE=server); npm test skips it without these
 ```
 
 `checks.yml` runs `npm run typecheck` and `npm test` on every pull request and on main. Among them, `file-names.test.mjs`
