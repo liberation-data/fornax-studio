@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const { answers, waitForServer, backendCommand, keptFromKiln } = require('./server-start.cjs');
 const { tokenStore, sendToken } = require('./hub-token.cjs');
+const { ensureAppKey } = require('./server-keys.cjs');
 const fornaxCommand = require('./fornax-command.cjs');
 const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
@@ -98,6 +99,23 @@ const NOWHERE = 'http://127.0.0.1:1';
 const backendUrl = () => (['failed', 'stopped'].includes(backend.state) ? NOWHERE : BACKEND);
 
 /*
+ * With FORNAX_STUDIO_ENGINE=server the backend runs its models on a Fornax4j Server inside it (fornax4j#728), which
+ * other apps on this computer may use with the key kept here (server-keys.cjs). The server reads its keys file only at
+ * start, so it is written first. Studio starts whatever happens to the key: only other apps need it.
+ */
+function appKey() {
+  try {
+    const store = tokenStore({ dir: app.getPath('userData'), safeStorage, name: 'server-key.bin' });
+    tokens.add(store.read());
+    const { says } = ensureAppKey({ home: home(), store });
+    tokens.add(store.read());
+    log('[Electron]', says);
+  } catch (error) {
+    logError('[Electron] No key for other apps:', error.message);
+  }
+}
+
+/*
  * Fornax's backend: a JVM that loads the models onto the GPU. It is told this app's pid and exits with it, so a model
  * never stays loaded after the app has gone, even if the app is killed rather than quit.
  */
@@ -111,6 +129,7 @@ async function startBackend() {
     }
     throw new Error(`Another server already answers at ${BACKEND}. Stop it, or set FORNAX_STUDIO_PORT to a free port.`);
   }
+  if (process.env.FORNAX_STUDIO_ENGINE === 'server') appKey();
   const roots = appRoots();
   const { command, args, env } = backendCommand({ roots, port: BACKEND_PORT, parentPid: process.pid, secret: SECRET });
   log('[Electron] Starting the Fornax backend:', command, args.join(' '));

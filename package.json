@@ -166,6 +166,7 @@
       "desk-server.cjs",
       "hosted-server.cjs",
       "hub-token.cjs",
+      "server-keys.cjs",
       "fornax-command.cjs",
       "app-menu.cjs",
       "app-theme.cjs",

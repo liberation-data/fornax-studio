@@ -320,6 +320,7 @@ Settings, from the environment:
 | `FORNAX_STUDIO_JAR`, `FORNAX_LIBRARY_PATH`, `FORNAX_STUDIO_JAVA` | to run another backend jar, libraries or Java (`FORNAX_STUDIO_JAVA` before `server/jre`; hosted, the launch's `java` sets it) |
 | `PORT`, `FORNAX_STUDIO_PORT` | the page's and the backend's ports (5190, 5191) |
 | `FORNAX_STUDIO_SECRET` | set by the app each launch; when set, the backend answers only requests that carry it, and the studio's server adds it |
+| `FORNAX_STUDIO_ENGINE` | `server` runs every model on a Fornax4j Server inside the backend, on loopback (fornax4j#728; off by default, and never hosted). Not with `FORNAX_SERVER`. Other apps on this computer reach it with a key the app makes, kept encrypted by the OS keychain beside the Hub token, whose hash it writes to `<home>/server/keys` (0600) before the backend starts; revoking it (`studio-apps`) makes the app make a new one at the next start. With no keychain, or where the server would refuse the file (a folder on its path that group or others may write), it writes none and says why in the log; Studio still runs, unless such a file is already there, which the server refuses, and the backend with it |
 
 `npm run package:linux` packs the app with electron-builder, with the backend jar, the native libraries and, after
 `npm run server:jre`, a Java runtime as resources (in `server/`). `server:jre` jlinks one from the JDK at `JAVA_HOME`
@@ -353,6 +354,7 @@ its private half in this repository's `KILN_DEPLOY_KEY` secret.
 ```sh
 npm test                                   # the page's helpers, the proxy, how the app starts the backend, hosted Studio, the fornax command's launcher, the packaging scripts and the hosting marker, file names
 ./gradlew :fornax-studio-server:test         # in the Fornax checkout: every route, over HTTP, with the engines stubbed
+FORNAX_STUDIO_E2E_JAR=<jar> FORNAX_LIBRARY_PATH=<native> npx vitest run server-keys.e2e.test.mjs   # the keys file against a real backend (FORNAX_STUDIO_ENGINE=server); npm test skips it without these
 ```
 
 `checks.yml` runs `npm run typecheck` and `npm test` on every pull request and on main. Among them, `file-names.test.mjs`

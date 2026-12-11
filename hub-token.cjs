@@ -6,11 +6,12 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * Where the token is kept, and how. `safeStorage` is Electron's; a test passes a fake. Saving refuses when the system
+ * Where the token is kept, and how: `name` is its file (the Hub token's by default; server-keys.cjs keeps its key in
+ * another). `safeStorage` is Electron's; a test passes a fake. Saving refuses when the system
  * has no keychain to encrypt with (Linux without a Secret Service, where Electron would fall back to a fixed key).
  */
-function tokenStore({ dir, safeStorage }) {
-  const file = path.join(dir, 'hf-token.bin');
+function tokenStore({ dir, safeStorage, name = 'hf-token.bin' }) {
+  const file = path.join(dir, name);
   const usable = () => safeStorage.isEncryptionAvailable()
     && !(typeof safeStorage.getSelectedStorageBackend === 'function' && safeStorage.getSelectedStorageBackend() === 'basic_text');
   return {

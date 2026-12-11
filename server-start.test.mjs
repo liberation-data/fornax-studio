@@ -28,6 +28,13 @@ describe('backendCommand', () => {
     expect(backendCommand({ env: {}, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar') }).env.FORNAX_STUDIO_SECRET).toBeUndefined()
   })
 
+  it('passes FORNAX_STUDIO_ENGINE on, and sets no FORNAX_SERVER of its own (fornax4j#728)', () => {
+    const c = backendCommand({ env: { FORNAX_STUDIO_ENGINE: 'server' }, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar') })
+    expect(c.env.FORNAX_STUDIO_ENGINE).toBe('server')
+    expect(c.env).not.toHaveProperty('FORNAX_SERVER')
+    expect(backendCommand({ env: {}, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar') }).env).not.toHaveProperty('FORNAX_STUDIO_ENGINE')
+  })
+
   it('keeps a GGML_VK_MAX_NODES_PER_SUBMIT of the environment\'s own', () => {
     const c = backendCommand({ env: { GGML_VK_MAX_NODES_PER_SUBMIT: '100' }, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar') })
     expect(c.env.GGML_VK_MAX_NODES_PER_SUBMIT).toBe('100')
