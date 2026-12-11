@@ -112,6 +112,14 @@ describe('the backend’s environment', () => {
     expect(own).not.toHaveProperty('FORNAX_STUDIO_JAVA')
     expect(own).not.toHaveProperty('JAVA_HOME')
   })
+
+  it('never runs its models in a server of its own, whatever the host’s environment says (fornax4j#728)', () => {
+    for (const fornax of [undefined, null]) {
+      const env = backendEnv(parseLaunch(JSON.stringify(launch(fornax === null ? { fornax } : {}))), { PATH: '/bin', FORNAX_STUDIO_ENGINE: 'server' })
+      expect(env).not.toHaveProperty('FORNAX_STUDIO_ENGINE')
+      expect(env.FORNAX_LOCAL).toBe('off')
+    }
+  })
 })
 
 describe('the lease', () => {

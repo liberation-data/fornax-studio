@@ -39,6 +39,19 @@ describe('tokenStore', () => {
     expect(fs.existsSync(path.join(dir, 'hf-token.bin'))).toBe(false)
   })
 
+  it('keeps another secret (the server key) in a file of its own, beside the Hub token and apart from it', () => {
+    const dir = tmp()
+    const hub = tokenStore({ dir, safeStorage: fakeSafeStorage() })
+    const key = tokenStore({ dir, safeStorage: fakeSafeStorage(), name: 'server-key.bin' })
+    hub.save('hf_x')
+    key.save('fxk_y')
+    expect(hub.read()).toBe('hf_x')
+    expect(key.read()).toBe('fxk_y')
+    hub.save('')
+    expect(key.read()).toBe('fxk_y')
+    expect(fs.existsSync(path.join(dir, 'hf-token.bin'))).toBe(false)
+  })
+
   it('refuses to keep a token without a keychain to encrypt it with', () => {
     for (const s of [fakeSafeStorage('basic_text'), fakeSafeStorage('gnome_libsecret', false)]) {
       const dir = tmp()
