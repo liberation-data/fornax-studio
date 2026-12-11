@@ -1,3 +1,4 @@
+import type { Placement } from './api'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -35,6 +36,13 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   // Memory is the model budget, Studio's own; hosted, models run on the host's server, so there is none to set.
   expect(app.settings?.sections?.map(s => s.id)).toEqual(['memory'])
   expect(studioApp(true, true).settings?.sections).toBeUndefined()
+})
+
+it('adds Other apps to Settings only while the backend runs its own server, and never hosted', () => {
+  const placement = (inProcess?: boolean): Placement => ({ placement: 'server', server: 'http://127.0.0.1:54154', provided: false, valid: true, problem: null, local: 'on', features: {}, ...(inProcess == null ? {} : { inProcess }) })
+  expect(studioApp(true, false, placement(true)).settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
+  expect(studioApp(true, false, placement()).settings?.sections?.map(s => s.id)).toEqual(['memory'])
+  expect(studioApp(true, true, placement(true)).settings?.sections).toBeUndefined()
 })
 
 const about = () => renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(), children: createElement(StudioProvider, null, createElement(AboutContent)) }))

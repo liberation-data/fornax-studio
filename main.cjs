@@ -1,14 +1,14 @@
 // main.cjs: the desktop app. It starts Fornax's backend (fornax-studio-server, a JVM holding the models), then runs the
 // studio's standalone Next.js server in Electron's own Node and opens a window on it. The page talks only to the Next.js
 // server, which passes /api/* on to the backend, so the browser app works the same from npm start.
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeTheme, safeStorage, shell, utilityProcess } = require('electron');
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { answers, waitForServer, backendCommand, keptFromKiln } = require('./server-start.cjs');
 const { tokenStore, sendToken } = require('./hub-token.cjs');
-const { ensureAppKey } = require('./server-keys.cjs');
+const { ensureAppKey, serverKeyIpc } = require('./server-keys.cjs');
 const fornaxCommand = require('./fornax-command.cjs');
 const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
@@ -98,6 +98,9 @@ function setBackend(state, reason = null) {
 const NOWHERE = 'http://127.0.0.1:1';
 const backendUrl = () => (['failed', 'stopped'].includes(backend.state) ? NOWHERE : BACKEND);
 
+// What became of the key, for Settings: whether the server takes it, and the line the log has. Null before a start in
+// server mode.
+let appKeyKept = null;
 /*
  * With FORNAX_STUDIO_ENGINE=server the backend runs its models on a Fornax4j Server inside it (fornax4j#728), which
  * other apps on this computer may use with the key kept here (server-keys.cjs). The server reads its keys file only at
@@ -107,11 +110,13 @@ function appKey() {
   try {
     const store = tokenStore({ dir: app.getPath('userData'), safeStorage, name: 'server-key.bin' });
     tokens.add(store.read());
-    const { says } = ensureAppKey({ home: home(), store });
+    const { usable, says } = ensureAppKey({ home: home(), store });
     tokens.add(store.read());
     log('[Electron]', says);
+    appKeyKept = { usable, says, store };
   } catch (error) {
     logError('[Electron] No key for other apps:', error.message);
+    appKeyKept = { usable: false, says: `No key for other apps: ${error.message}`, store: null };
   }
 }
 
@@ -403,6 +408,9 @@ ipcMain.handle('studio:hub-token-save', async (event, token) => {
   await sendToken(backendUrl(), set ? hubTokens.read() : null, SECRET);
   return { set, usable: hubTokens.usable() };
 });
+
+// The key other apps use, for Settings: the page learns whether there is one and can copy it, never read it.
+serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });
 
 app.whenReady().then(async () => {
   log('[Electron] App ready');

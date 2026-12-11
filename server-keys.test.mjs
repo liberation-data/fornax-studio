@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { newKey, keyLine, localDate, unsafeKeysPath, ensureAppKey } = require('./server-keys.cjs')
+const { newKey, keyLine, localDate, unsafeKeysPath, ensureAppKey, serverKeyIpc } = require('./server-keys.cjs')
 const { tokenStore } = require('./hub-token.cjs')
 
 const posix = process.platform !== 'win32'
@@ -37,7 +37,7 @@ describe('the key for other apps', () => {
   it.skipIf(!posix)('makes the home and server folders 0700, the file 0600, and keeps the key only encrypted', () => {
     const { home, store } = setup()
     const r = ensureAppKey({ home, store, now: NOW })
-    expect(r.written).toBe(true)
+    expect(r).toMatchObject({ written: true, usable: true })
     const file = path.join(home, 'server', 'keys')
     for (const d of [home, path.join(home, 'server')]) expect(fs.statSync(d).mode & 0o777).toBe(0o700)
     expect(fs.statSync(file).mode & 0o777).toBe(0o600)
@@ -55,7 +55,7 @@ describe('the key for other apps', () => {
     const before = fs.readFileSync(file, 'utf8')
     const key = store.read()
     const r = ensureAppKey({ home, store, now: new Date(2027, 0, 1) })
-    expect(r.written).toBe(false)
+    expect(r).toMatchObject({ written: false, usable: true })
     expect(store.read()).toBe(key)
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
   })
@@ -114,7 +114,7 @@ describe('the key for other apps', () => {
   it('writes nothing, and says so, when there is no keychain', () => {
     const { home, store } = setup(false)
     const r = ensureAppKey({ home, store })
-    expect(r).toEqual({ written: false, says: expect.stringContaining('no keychain') })
+    expect(r).toEqual({ written: false, usable: false, says: expect.stringContaining('no keychain') })
     expect(fs.existsSync(home)).toBe(false)
   })
 
@@ -123,7 +123,7 @@ describe('the key for other apps', () => {
     fs.mkdirSync(home)
     fs.chmodSync(home, 0o775)
     const r = ensureAppKey({ home, store })
-    expect(r.written).toBe(false)
+    expect(r).toMatchObject({ written: false, usable: false })
     expect(r.says).toContain(`chmod go-w '${home}'`)
     expect(fs.statSync(home).mode & 0o777).toBe(0o775)
     expect(fs.existsSync(path.join(home, 'server', 'keys'))).toBe(false)
@@ -175,5 +175,44 @@ describe('unsafeKeysPath, as the server checks it', () => {
   })
   it('checks nothing on Windows', () => {
     expect(unsafeKeysPath('C:\\h\\keys', { uid: 1, platform: 'win32' })).toBeNull()
+  })
+})
+
+describe('the key\'s IPC, for Settings', () => {
+  const KEY = 'fxk_secret'
+  const setup = kept => {
+    const handlers = {}
+    const copied = []
+    serverKeyIpc({
+      ipcMain: { handle: (name, fn) => { handlers[name] = fn } }, fromStudio: e => e.ours,
+      clipboard: { writeText: t => copied.push(t) }, kept: () => kept,
+    })
+    return { copied, ask: (name, ours = true) => handlers[name]({ ours }) }
+  }
+  const store = { read: () => KEY }
+
+  it('tells the studio\'s page whether the server takes the key, and copies it in the main process, never handing it over', () => {
+    const { copied, ask } = setup({ usable: true, says: 'Other apps use the key', store })
+    expect(ask('studio:server-key')).toEqual({ usable: true, says: 'Other apps use the key' })
+    expect(ask('studio:server-key-copy')).toBe(true)
+    expect(copied).toEqual([KEY])
+  })
+
+  it('answers no other page', () => {
+    const { copied, ask } = setup({ usable: true, says: 'x', store })
+    expect(ask('studio:server-key', false)).toBeNull()
+    expect(ask('studio:server-key-copy', false)).toBe(false)
+    expect(copied).toEqual([])
+  })
+
+  it('has nothing before a start in server mode, and copies nothing the server doesn\'t take', () => {
+    const before = setup(null)
+    expect(before.ask('studio:server-key')).toBeNull()
+    expect(before.ask('studio:server-key-copy')).toBe(false)
+    const refused = setup({ usable: false, says: 'No key for other apps: no keychain', store })
+    expect(refused.ask('studio:server-key')).toEqual({ usable: false, says: 'No key for other apps: no keychain' })
+    expect(refused.ask('studio:server-key-copy')).toBe(false)
+    expect(setup({ usable: false, says: 'x', store: null }).ask('studio:server-key-copy')).toBe(false)
+    expect([...before.copied, ...refused.copied]).toEqual([])
   })
 })

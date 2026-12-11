@@ -34,4 +34,7 @@ contextBridge.exposeInMainWorld('studioNative', {
   // The Hugging Face token for gated models: the page can set or clear it, and learn whether one is kept, never read it.
   hubToken: () => ipcRenderer.invoke('studio:hub-token'),
   saveHubToken: token => ipcRenderer.invoke('studio:hub-token-save', token),
+  // The key other apps use with the server in the backend: whether there is one, and a copy to the clipboard; never the key.
+  serverKey: () => ipcRenderer.invoke('studio:server-key'),
+  copyServerKey: () => ipcRenderer.invoke('studio:server-key-copy'),
 });

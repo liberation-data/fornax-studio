@@ -197,7 +197,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   ones, and in Fornax's, behind the windows, embers (the default) or clay ([docs/walls.md](docs/walls.md)); each applies at
   once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the
   models loaded here may hold together; empty is Automatic, the machine's as Fornax works it out, with its reason. It applies when Studio next starts, and `FORNAX_STUDIO_BUDGET_GB`
-  wins over it. Load and Pin point here when a size is over it. Not shown in hosted Studio, where models run on the host's server.
+  wins over it. Load and Pin point here when a size is over it. **Other apps**, while the backend runs its models on a Fornax4j Server
+  of its own (`FORNAX_STUDIO_ENGINE=server`): the address other apps on this computer use, normally `http://127.0.0.1:54154`
+  (when another program has that port, the server takes a free one, and this says so), with Copy, and in the desktop app a
+  Copy for the key they send as a bearer token, which goes straight to the clipboard and is never shown. Neither is shown in
+  hosted Studio, where models run on the host's server.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
   engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
@@ -320,7 +324,7 @@ Settings, from the environment:
 | `FORNAX_STUDIO_JAR`, `FORNAX_LIBRARY_PATH`, `FORNAX_STUDIO_JAVA` | to run another backend jar, libraries or Java (`FORNAX_STUDIO_JAVA` before `server/jre`; hosted, the launch's `java` sets it) |
 | `PORT`, `FORNAX_STUDIO_PORT` | the page's and the backend's ports (5190, 5191) |
 | `FORNAX_STUDIO_SECRET` | set by the app each launch; when set, the backend answers only requests that carry it, and the studio's server adds it |
-| `FORNAX_STUDIO_ENGINE` | `server` runs every model on a Fornax4j Server inside the backend, on loopback (fornax4j#728; off by default, and never hosted). Not with `FORNAX_SERVER`. Other apps on this computer reach it with a key the app makes, kept encrypted by the OS keychain beside the Hub token, whose hash it writes to `<home>/server/keys` (0600) before the backend starts; revoking it (`studio-apps`) makes the app make a new one at the next start. With no keychain, or where the server would refuse the file (a folder on its path that group or others may write), it writes none and says why in the log; Studio still runs, unless such a file is already there, which the server refuses, and the backend with it |
+| `FORNAX_STUDIO_ENGINE` | `server` runs every model on a Fornax4j Server inside the backend, on loopback (fornax4j#728; off by default, and never hosted). Not with `FORNAX_SERVER`. Other apps on this computer reach it with a key the app makes, kept encrypted by the OS keychain beside the Hub token, whose hash it writes to `<home>/server/keys` (0600) before the backend starts; revoking it (`studio-apps`) makes the app make a new one at the next start. Settings → Other apps gives the address and copies the key. With no keychain, or where the server would refuse the file (a folder on its path that group or others may write), it writes none and says why in the log; Studio still runs, unless such a file is already there, which the server refuses, and the backend with it |
 
 `npm run package:linux` packs the app with electron-builder, with the backend jar, the native libraries and, after
 `npm run server:jre`, a Java runtime as resources (in `server/`). `server:jre` jlinks one from the JDK at `JAVA_HOME`
