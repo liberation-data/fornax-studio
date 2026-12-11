@@ -15,6 +15,7 @@ import type { ModelActions } from './modelActions'
 import { localDownloads, serverDownloads } from './modelDownloads'
 import { UNKNOWN_KIND, segmentsShown } from './modelKinds'
 import { matching } from './modelSearch'
+import { defaultView, installedOf, modelsTabs } from './modelsTabs'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -43,13 +44,14 @@ vi.mock('./AddModel', async original => {
     return createElement(real.AddModel, props)
   } }
 })
-/** How many times the window drew "Files on disk" (it draws nothing in a static render until it has read). */
-const { filesDrawn } = vi.hoisted(() => ({ filesDrawn: { current: 0 } }))
+/** The files on disk as the window reads them (a static render reads nothing), and whether it was told to read them. */
+const { filesRead } = vi.hoisted(() => ({ filesRead: { listing: null as import('./api').ModelFilesListing | null, here: null as boolean | null } }))
 vi.mock('./FilesOnDisk', async original => {
   const real = await original<typeof import('./FilesOnDisk')>()
-  return { ...real, FilesOnDisk: () => {
-    filesDrawn.current++
-    return null
+  const { fileRows } = await import('./modelFiles')
+  return { ...real, useModelFiles: ({ here }: { here?: boolean }) => {
+    filesRead.here = here ?? true
+    return { read: filesRead.listing !== null, rows: fileRows(filesRead.listing), problem: null, said: null, resuming: {}, resume: () => {}, ask: () => {}, confirm: null }
   } }
 })
 vi.mock('./GetModels', async original => {
@@ -551,9 +553,9 @@ describe('Load, Unload and Pin', () => {
     expect(buttons(html)).toEqual([`Load disabled (Still downloading to ${SERVER}: load it once it is there)`, 'Pinned off disabled'])
   })
 
-  it('holds back Load for one of this computer\'s models missing files', () => {
+  it('offers no Load for one of this computer\'s models missing files: Installed doesn\'t list it (#213)', () => {
     given(status(model('gone', 'gone', { available: false })))
-    expect(buttons(drawn(HERE))).toEqual(['Load disabled (Some of its files aren’t here)'])
+    expect(buttons(drawn(HERE))).toEqual([])
   })
 
   it('marks a model whose load failed on its row, and says why in the backend\'s words in the detail', () => {
@@ -600,7 +602,7 @@ describe('Load, Unload and Pin', () => {
     const html = renderToStaticMarkup(createElement(ModelLists, { query: 'whisper', onQuery: () => {}, hosted: true }))
     expect(html).toContain('No models match')
     expect(html).toContain('Nothing in the cache that Fornax can run yet.')
-    expect(html).not.toContain('Get one above')
+    expect(html).not.toContain('Get one from Get models')
   })
 })
 
@@ -622,8 +624,8 @@ describe('Get models, where models run', () => {
 
   it('points an empty cache at Get models only where it is drawn', () => {
     given(status())
-    expect(drawn({ on: serverDownloads('https://fornax.example') }, true)).toContain('Get one above')
-    expect(drawn({ off: 'https://fornax.example manages its own models' })).not.toContain('Get one above')
+    expect(drawn({ on: serverDownloads('https://fornax.example') }, true)).toContain('Get one from Get models')
+    expect(drawn({ off: 'https://fornax.example manages its own models' })).not.toContain('Get one from Get models')
   })
 
   it('is nothing while it isn\'t known', () => {
@@ -632,43 +634,170 @@ describe('Get models, where models run', () => {
   })
 })
 
-describe('the Models and Files tabs (#203)', () => {
-  const drawn = (hosted = false) => {
-    filesDrawn.current = 0
-    return renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, hosted, getModels: null }))
-  }
+describe('the Installed and Get models tabs (#213)', () => {
+  const drawn = (getModels: Parameters<typeof ModelLists>[0]['getModels'] = { on: localDownloads }, hosted = false, query = '') =>
+    renderToStaticMarkup(createElement(ModelLists, { query, onQuery: () => {}, hosted, getModels }))
   /** The tabs' names, in order, and which is chosen. */
   const tabs = (html: string) => [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)</g)]
     .map(m => `${m[2]}${m[1] === 'true' ? ' (chosen)' : ''}`)
+  /** Each tab's body, in order, and whether it is hidden. */
+  const bodies = (html: string) => html.split('class="studio-tab"').slice(1)
+  afterEach(() => { filesRead.listing = null })
 
-  it('puts the models and the files on disk on a tab row of their own, the models first and chosen', () => {
+  it('puts Installed first and chosen, then Get models, on a tab row of their own', () => {
     const html = drawn()
-    expect(tabs(html)).toEqual(['Models (chosen)', 'Files'])
+    expect(tabs(html)).toEqual(['Installed (chosen)', 'Get models'])
     expect(html).toContain('role="tablist" aria-label="Models window"')
-    expect(html, 'the row stays put while a screen scrolls beneath it').toContain('class="desk-tabs studio-models-tabs"')
-    expect(filesDrawn.current, 'the files are drawn, kept mounted').toBeGreaterThan(0)
-    // the files' screen is hidden until its tab is chosen; the models' isn't
-    const panels = html.split('class="studio-tab"').slice(1)
-    expect(panels[0]).toMatch(/^>/)
-    expect(panels[0]).toContain('Models in the cache')
-    expect(panels[1]).toMatch(/^ hidden="">/)
+    expect(html, 'the row stays put while a tab scrolls beneath it').toContain('class="desk-tabs studio-models-tabs"')
+    const [installed, get] = bodies(html)
+    expect(installed).toMatch(/^>/)
+    expect(installed).toContain('Models in the cache')
+    expect(get, 'Get models is kept mounted, hidden').toMatch(/^ hidden="">/)
+    expect(get).toContain('>Catalogue<')
   })
 
-  it('keeps the kinds a filter on the Models tab, not tabs of their own', () => {
+  it('opens on Get models when nothing is installed, and on Installed until the status is read', () => {
+    given(status())
+    expect(tabs(drawn())).toEqual(['Installed', 'Get models (chosen)'])
+    given(null)
+    expect(tabs(drawn())).toEqual(['Installed (chosen)', 'Get models'])
+  })
+
+  it('lists, counts and opens by only what is installed: a preset with none or some of its files is Get models\' to offer', () => {
+    const none = model('image:flux', 'Flux', { kind: 'image', available: false, sizeBytes: 0,
+      parts: [{ role: 'model', repo: 'o/flux', file: 'f.gguf', present: false }] })
+    const some = model('vision:qv', 'Qwen VL', { kind: 'vision', available: false,
+      parts: [{ role: 'model', repo: 'o/qv', file: 'm.gguf', present: true }, { role: 'mmproj', repo: 'o/qv', file: 'p.gguf', present: false }] })
+    given(status(model('chat:a', 'Alpha'), none, some))
+    const html = drawn()
+    expect(rows(bodies(html)[0] ?? '', 'Models in the cache').map(r => r.includes('Alpha'))).toEqual([true])
+    expect(bodies(html)[0]).not.toContain('Missing files')
+    expect(rows(bodies(drawn(undefined, false, 'qwen'))[0] ?? '', 'Models in the cache'), 'a search finds none of them on Installed').toEqual([])
+    given(status(none, some))
+    expect(tabs(drawn()), 'nothing installed').toEqual(['Installed', 'Get models (chosen)'])
+    expect(bodies(drawn())[0]).toContain('Nothing in the cache that Fornax can run yet.')
+  })
+
+  it('keeps a server\'s download, under way or failed, on its first tab, but not a model it lists with files missing', () => {
+    const SERVER = 'https://fornax.example:8443'
+    given({ ...status(model('chat:a', 'Alpha'), model('chat:d', 'Down', { available: false, download: { state: 'downloading', progress: null } }),
+      model('chat:m', 'Missing', { available: false })), cacheRoot: null, server: SERVER } as unknown as Status)
+    const listed = rows(drawn({ on: serverDownloads(SERVER) }, true), `Models on ${SERVER}`)
+    expect(listed.map(r => /Alpha|Down|Missing/.exec(r)?.[0])).toEqual(['Alpha', 'Down'])
+  })
+
+  it('reads "On server" for the first tab with a server', () => {
+    given({ ...status(model('a', 'a')), cacheRoot: null, server: 'https://fornax.example:8443' } as unknown as Status)
+    expect(tabs(drawn({ on: serverDownloads('https://fornax.example:8443') }, true))).toEqual(['On server (chosen)', 'Get models'])
+  })
+
+  it('shares one filter row, the kinds and the search, above both tabs\' bodies', () => {
     given(status(model('chat:a', 'a'), model('image:b', 'b', { kind: 'image' })))
     const html = drawn()
-    expect(tabs(html)).toEqual(['Models (chosen)', 'Files'])
-    expect(html).toContain('Models by kind')
+    const first = html.indexOf('class="studio-tab"')
+    expect(html.slice(0, first)).toContain('Models by kind')
+    expect(html.slice(0, first)).toContain('Search models')
+    expect(html.match(/Search models/g), 'one search').toHaveLength(1)
   })
 
-  it('draws the models alone, without the row, where the files aren\'t this computer\'s: with a server, or hosted', () => {
-    expect(tabs(drawn(true)), 'hosted').toEqual([])
-    expect(filesDrawn.current).toBe(0)
+  it('has no tab row where models can\'t be got: hosted with none, off, or not known yet', () => {
+    expect(tabs(drawn(null, true)), 'hosted, nothing known').toEqual([])
+    expect(tabs(drawn({ off: 'https://fornax.example manages its own models' }, true)), 'off').toEqual([])
+    expect(drawn(null, true)).toContain('Models in the cache')
+  })
+
+  it('reads the files on disk only where they are this computer\'s', () => {
+    drawn()
+    expect(filesRead.here).toBe(true)
+    drawn({ on: serverDownloads('https://fornax.example') }, true)
+    expect(filesRead.here, 'hosted').toBe(false)
     given({ ...status(model('a', 'a')), cacheRoot: null, server: 'https://fornax.example:8443' } as unknown as Status)
-    expect(tabs(drawn()), 'with a server').toEqual([])
-    expect(filesDrawn.current).toBe(0)
-    given({ ...status(model('a', 'a')), cacheRoot: null, server: null } as unknown as Status)
-    expect(tabs(drawn()), 'with a server that can\'t be used').toEqual([])
+    drawn()
+    expect(filesRead.here, 'with a server').toBe(false)
+  })
+
+  it('lists an installed model\'s files in its detail, by repo, each with its size and Delete', () => {
+    given(status(model('chat:qwen', 'Qwen3 4B', { parts: [{ role: 'model', repo: 'o/qwen', file: 'q.gguf', present: true }] })))
+    filesRead.listing = { onServer: false, files: [
+      { repo: 'o/qwen', file: 'q.gguf', size: 3 * 2 ** 30, state: 'ready', reason: null },
+      { repo: 'o/qwen', file: 'README.md', size: 7, state: 'ready', reason: null },
+      { repo: 'o/other', file: 'x.gguf', size: 9, state: 'ready', reason: null },
+    ], partials: [] }
+    const html = drawn()
+    const aside = html.slice(html.indexOf('class="studio-models-aside"'))
+    expect(aside).toContain('<section class="studio-model-kind" aria-label="Files"><h4 class="studio-model-kind-title">Files</h4>')
+    expect(rows(aside, 'Files of Qwen3 4B').map(r => r.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()))
+      .toEqual(['q.gguf 3.00 GB Delete', 'README.md 7 B Delete'])
+  })
+
+  it('has no Files in the detail until the files are read', () => {
+    expect(drawn()).not.toContain('aria-label="Files"')
+  })
+
+  it('says at the foot of Installed which files no model can use, and why, with Delete; a partial waits for the catalogue (modelFiles.test)', () => {
+    filesRead.listing = { onServer: false, files: [{ repo: 'o/broken', file: 'b.gguf', size: 10, state: 'unreadable', reason: 'its GGUF header can\'t be read' }],
+      partials: [{ repo: 'o/p', file: 'p.gguf', etag: 'e', bytesSoFar: 5, size: 10, downloading: false, resume: 'o/p:p.gguf' }] }
+    const html = drawn()
+    const installed = bodies(html)[0] ?? ''
+    expect(installed).toContain('Can&#x27;t be used')
+    const listed = rows(installed, 'Files no model can use').map(r => r.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+    expect(listed).toEqual(['b.gguf o/broken its GGUF header can&#x27;t be read 10 B Delete'])
+  })
+})
+
+describe('the tabs\' badges', () => {
+  const badges = (t: ReturnType<typeof modelsTabs>) => t.map(x => `${x.label}${x.badge == null ? '' : `: ${renderToStaticMarkup(createElement('span', null, x.badge))}`}`)
+  const base = { server: false, view: 'installed' as const, searching: false, installedMatches: 3, getMatches: 5, downloading: 0 }
+
+  it('say nothing with no search and nothing downloading', () => {
+    expect(badges(modelsTabs(base))).toEqual(['Installed', 'Get models'])
+  })
+
+  it('count a search\'s matches on the tab not chosen, said as matches', () => {
+    expect(badges(modelsTabs({ ...base, searching: true }))).toEqual(['Installed', 'Get models: <span>5<span class="studio-sr"> matches</span></span>'])
+    expect(badges(modelsTabs({ ...base, searching: true, view: 'get', installedMatches: 1 })))
+      .toEqual(['Installed: <span>1<span class="studio-sr"> match</span></span>', 'Get models'])
+    expect(badges(modelsTabs({ ...base, searching: true, getMatches: null })), 'until the catalogue is read').toEqual(['Installed', 'Get models'])
+  })
+
+  it('count the downloads under way on Get models, with a pulsing amber light', () => {
+    const [, get] = badges(modelsTabs({ ...base, downloading: 2 }))
+    expect(get).toBe('Get models: <span><span class="desk-led studio-led-pulse" data-color="amber" aria-hidden="true"></span>2<span class="studio-sr"> downloading</span></span>')
+    expect(badges(modelsTabs({ ...base, downloading: 2, view: 'get' }))[1], 'on the chosen tab too').toContain('downloading')
+  })
+
+  it('name the first tab "On server" with a server', () => {
+    expect(modelsTabs({ ...base, server: true })[0]?.label).toBe('On server')
+  })
+
+  it('open on Get models only when the status is read with nothing in it, and Get models is on', () => {
+    expect(defaultView([], true)).toBe('get')
+    expect(defaultView([], false)).toBe('installed')
+    expect(defaultView(null, true)).toBe('installed')
+    expect(defaultView([{}], true)).toBe('installed')
+  })
+
+  it('count as installed this computer\'s models with every file there, and a server\'s it has or is getting', () => {
+    const ready = { available: true, loaded: false, loading: false }
+    const missing = { available: false, loaded: false, loading: false }
+    const getting = { available: false, loaded: false, loading: false, download: { state: 'downloading' } }
+    expect(installedOf([ready, missing, getting], false)).toEqual([ready])
+    expect(installedOf([ready, missing, getting], true)).toEqual([ready, getting])
+  })
+
+  it('keep a model loaded or loading whose files went, so it can still be unloaded', () => {
+    const loaded = { available: false, loaded: true, loading: false }
+    const loading = { available: false, loaded: false, loading: true }
+    expect(installedOf([loaded, loading], false)).toEqual([loaded, loading])
+    expect(installedOf([loaded, loading], true)).toEqual([loaded, loading])
+  })
+})
+
+describe('a downloading light', () => {
+  it('pulses gently, and holds still under reduced motion', () => {
+    const css = readFileSync(path.join(import.meta.dirname, 'studio.css'), 'utf8')
+    expect(css).toMatch(/\.studio-led-pulse \{ animation: studio-led-pulse [^}]*infinite; \}/)
+    expect(css).toContain('@media (prefers-reduced-motion: reduce) { .studio-led-pulse { animation: none; } }')
   })
 })
 
@@ -682,11 +811,10 @@ describe('only the lists scroll (#206)', () => {
     expect(html.slice(0, scroll)).toContain('Search models')
     expect(html.slice(0, scroll)).toContain('Add any model…')
     expect(html.slice(scroll, aside)).toContain('Models in the cache')
-    expect(html.slice(scroll, aside), 'Get models scrolls with the lists').toContain('>Get models<')
     expect(html.slice(aside)).toContain('Alpha')
-    expect(html).toContain('role="region" aria-label="Model lists" tabindex="0"')
+    expect(html).toContain('role="region" aria-label="Installed models" tabindex="0"')
+    expect(html, 'Get models scrolls in a region of its own').toContain('role="region" aria-label="Models to get" tabindex="0"')
   })
-
   it('gives the lists the whole width when there is no detail to show', () => {
     given(status())
     const html = draw('')

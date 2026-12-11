@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CatalogueSet, PullProgress } from './api'
-import { byteRate, catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, setFailure, setState, setStateShown, timeLeft, TOKEN_REFUSED, withoutRefusals } from './downloads'
+import type { CatalogueSet, PullFailure, PullProgress } from './api'
+import { byteRate, catalogueEmpty, latest, offered, orderSets, progressWords, refusal, refusalTerms, setAction, setFailure, setStage, setState, setStateOf, timeLeft, TOKEN_REFUSED, withoutRefusals } from './downloads'
 
 const progress = (p: Partial<PullProgress>): PullProgress => ({
   id: 'flux2-klein', role: 'diffusion_model', file: 'flux.safetensors', index: 0, count: 3, phase: 'DOWNLOADING',
@@ -68,6 +68,12 @@ describe('offered', () => {
     const sets = [set({ id: 'e', kind: 'embedding' }), set({ id: 's', kind: 'speech' }), set({ id: 'c', kind: 'chat' })]
     expect(offered(sets, new Set(), true).map(s => s.id)).toEqual(['c', 's', 'e'])
     expect(offered(sets).map(s => s.id)).toEqual(['c'])
+  })
+
+  it('with a server, lists a reranker after the embedding sets and before video, and offers none without one (#215)', () => {
+    const sets = [set({ id: 'v', kind: 'video' }), set({ id: 'r', kind: 'rerank' }), set({ id: 'e', kind: 'embedding' }), set({ id: 'c', kind: 'chat' })]
+    expect(offered(sets, new Set(), true).map(s => s.id)).toEqual(['c', 'e', 'r', 'v'])
+    expect(offered(sets).map(s => s.id), 'Studio runs no reranker on this computer').toEqual(['c', 'v'])
   })
 
   it('leaves out what is on disk, unless it is downloading or was just got', () => {
@@ -178,15 +184,60 @@ describe('setFailure', () => {
   })
 })
 
-describe('setStateShown', () => {
+describe('a set\'s state, failed or under way', () => {
   const listed = { id: 'qwen3-4b', reason: 'DISK_SPACE', message: 'no room on the server' }
+  const shown = (s: CatalogueSet, p: PullProgress | null, own: PullFailure | undefined, pulling: boolean) => setStateOf(s, setStage(s, p, own, pulling), p)
   it('says Failed for a failure the server lists, as for this page\'s own', () => {
-    expect(setStateShown(set({ failure: listed }), null, undefined, false)).toEqual({ color: 'red', words: 'Failed' })
-    expect(setStateShown(set({}), null, listed, false)).toEqual({ color: 'red', words: 'Failed' })
+    expect(shown(set({ failure: listed }), null, undefined, false)).toEqual({ color: 'red', words: 'Failed', pulse: false })
+    expect(shown(set({}), null, listed, false)).toEqual({ color: 'red', words: 'Failed', pulse: false })
   })
   it('says how it is going instead while this page pulls it, or progress comes', () => {
-    expect(setStateShown(set({ failure: listed }), null, undefined, true)).toEqual({ color: 'amber', words: 'Downloading…' })
-    expect(setStateShown(set({ failure: listed }), progress({ fraction: 0.5 }), undefined, true).words).toBe('Downloading 50%')
-    expect(setStateShown(set({}), null, undefined, false)).toEqual({ color: 'off', words: 'Not downloaded' })
+    expect(shown(set({ failure: listed }), null, undefined, true)).toEqual({ color: 'amber', words: 'Downloading…', pulse: true })
+    expect(shown(set({ failure: listed }), progress({ fraction: 0.5 }), undefined, true).words).toBe('Downloading 50%')
+    expect(shown(set({}), null, undefined, false)).toEqual({ color: 'off', words: 'Not downloaded', pulse: false })
+  })
+})
+
+describe('Get models\' order and states (#213)', () => {
+  const GB = 2 ** 30
+  const part = (state: CatalogueSet['state'], size = -1, bytesOnDisk = 0) => ({ role: 'model', repo: 'o/r', file: `${state}.gguf`, state, size, bytesOnDisk })
+  const downloading = set({ id: 'down', downloading: true })
+  const partial = set({ id: 'partial', state: 'PARTIAL', bytesOnDisk: 1.2 * GB, parts: [part('PARTIAL', 4 * GB, 1.2 * GB), part('MISSING', 0.5 * GB)] })
+  const some = set({ id: 'some', state: 'PARTIAL', bytesOnDisk: GB, parts: [part('PRESENT', GB, GB), part('MISSING')] })
+  const failed = set({ id: 'failed', failure: { id: 'failed', reason: 'NOT_FOUND', message: 'gone' } })
+  const rest = set({ id: 'rest' })
+  const present = set({ id: 'present', state: 'PRESENT' })
+  const stage = (s: CatalogueSet) => setStage(s, null, undefined, false)
+
+  it('says where each set stands', () => {
+    expect([downloading, partial, some, failed, rest, present].map(stage)).toEqual(['downloading', 'partial', 'some', 'failed', 'rest', 'rest'])
+    expect(setStage(rest, null, undefined, true), 'asked for here, before any progress').toBe('downloading')
+    expect(setStage(rest, progress({ fraction: 0.4 }), undefined, false)).toBe('downloading')
+    expect(setStage(rest, null, { id: 'rest', reason: 'IO', message: 'x' }, false), 'its own pull failed').toBe('failed')
+    expect(setStage(set({ state: 'PARTIAL', bytesOnDisk: 5 }), null, undefined, false), 'part way, its parts not said').toBe('partial')
+  })
+
+  it('lists what is in flight or incomplete first: downloading, part way, partly there, failed, then the rest in the order given', () => {
+    const rest2 = set({ id: 'rest2' })
+    expect(orderSets([rest, failed, some, present, partial, rest2, downloading], stage).map(s => s.id))
+      .toEqual(['down', 'partial', 'some', 'failed', 'rest', 'present', 'rest2'])
+  })
+
+  it('pulses the light only while a set downloads, its words saying the state either way', () => {
+    expect(setStateOf(downloading, 'downloading', progress({ fraction: 0.42 }))).toEqual({ color: 'amber', words: 'Downloading 42%', pulse: true })
+    expect(setStateOf(partial, 'partial', null)).toEqual({ color: 'amber', words: 'Partial, 1.20 GB of 4.50 GB', pulse: false })
+    expect(setStateOf(some, 'some', null)).toEqual({ color: 'amber', words: '1 of 2 files', pulse: false })
+    expect(setStateOf(failed, 'failed', null)).toEqual({ color: 'red', words: 'Failed', pulse: false })
+    expect(setStateOf(rest, 'rest', null)).toEqual({ color: 'off', words: 'Not downloaded', pulse: false })
+    expect(setStateOf(present, 'rest', null)).toEqual({ color: 'green', words: 'Downloaded', pulse: false })
+  })
+
+  it('says what has arrived of a partial set when its whole size isn\'t known', () => {
+    const unknown = set({ state: 'PARTIAL', bytesOnDisk: GB, parts: [part('PARTIAL', -1, GB)] })
+    expect(setStateOf(unknown, 'partial', null).words).toBe('Partial, 1.00 GB so far')
+  })
+
+  it('offers Cancel, Resume, Get or Retry as the set stands, and nothing once it is all there', () => {
+    expect([downloading, partial, some, failed, rest, present].map(s => setAction(s, stage(s)))).toEqual(['Cancel', 'Resume', 'Get', 'Retry', 'Get', null])
   })
 })

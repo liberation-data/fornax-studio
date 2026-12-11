@@ -1,48 +1,29 @@
 'use client'
 
-import { Button, Led, Section, Sheet, Table } from '@liberation-data/desk/react'
-import type { Column } from '@liberation-data/desk/react'
+import { Section, Table } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { AddModel, pinned } from './AddModel'
 import { AddedByYou } from './AddedByYou'
 import { addModel, addedKind, loadAdded, removeAdded } from './addedModels'
 import type { AddedModel } from './addedModels'
-import { serverOnly } from './api'
-import type { CatalogueSet, ModelLookup, PullFailure, PullPlan, PullProgress } from './api'
-import { catalogueEmpty, latest, offered, progressWords, refusal, refusalTerms, addedFailuresOf, setFailure, setStateShown, withoutRefusals } from './downloads'
-import { bytes, partsWords } from './format'
-import { HubToken } from './HubToken'
-import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
+import type { CatalogueSet, ModelLookup, PullFailure, PullProgress } from './api'
+import { BeforeDownload } from './BeforeDownload'
+import type { Asking } from './BeforeDownload'
+import { catalogueColumns } from './catalogueColumns'
+import { catalogueEmpty, latest, offered, orderSets, addedFailuresOf, setAction, setFailure, setStage, setStateOf, withoutRefusals } from './downloads'
+import type { SetStage } from './downloads'
+import type { ModelFiles } from './FilesOnDisk'
 import { localDownloads } from './modelDownloads'
 import type { ModelDownloads } from './modelDownloads'
+import { partialsOf } from './modelFiles'
+import type { FileRow } from './modelFiles'
 import { catalogueSearchable, matching } from './modelSearch'
 import type { Searchable } from './modelSearch'
 import { ALL, UNKNOWN_KIND, emptyIn, inSegment } from './modelKinds'
 import type { Segment } from './modelKinds'
-import { licenseName } from './parts'
-
-const KIND: Record<CatalogueSet['kind'], string> = {
-  chat: 'Chat', vision: 'Vision', speech: 'Speech', transcription: 'Transcription', image: 'Image', song: 'Song', video: 'Video',
-  embedding: 'Embedding',
-}
-
-/**
- * A set's kind in its row. One Studio has no window for (speech or embedding, offered only with a server) is for the server's other
- * apps (fornax-studio#147), as the server's listed models of that kind say (#141).
- */
-export function SetKind({ kind }: { kind: CatalogueSet['kind'] }) {
-  return serverOnly(kind)
-    ? <div className="studio-model-name"><span>{KIND[kind]}</span><span className="desk-text-caption desk-text-muted">For its other apps</span></div>
-    : <>{KIND[kind]}</>
-}
-
-/** What the sheet before a download knows: the plan once the Hub has answered, or why it couldn't. */
-interface Asking {
-  set: CatalogueSet
-  plan: PullPlan | null
-  failure: PullFailure | null
-}
+import { SetDetail } from './SetDetail'
+import type { PlanRead } from './SetDetail'
 
 /** What "Add any model…" is asked to open with: `text` to look up ('' for none); `n` counts the asks, so each opens it. */
 export interface AddAsk {
@@ -63,10 +44,21 @@ const NONE_FAILED = (): PullFailure | null => null
  * The window's "Add any model…" (the (+) beside its title, and where a search matches nothing) opens the sheet here through `addAsk`;
  * `addButton` is that button, where focus goes when an added model's row is removed.
  * `downloads` is where the files go: this computer's cache, or a Fornax4j server's disk (modelDownloads).
+ *
+ * It is the Models window's Get models tab (#213): what is downloading, stopped part way, partly there or failed first,
+ * then the rest; each row can be chosen, and the chosen one's detail (SetDetail) is beside the list, with the row's own
+ * action; the shown set's size is asked of the Hub (as its sheet asks) while `active`. `files` is this computer's cache's files, for a partial download's Discard; `onDownloading` is told how many
+ * downloads this window follows, for the tab's badge; `onSetIds` the ids of the sets it offers (null until read), so a
+ * partial download no set resumes is said to be of no use.
  */
 export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloads = localDownloads, inCache = () => false, onServer = () => false,
-  failedOnServer = NONE_FAILED, onAdded = () => {}, addAsk = null, addButton }: {
+  failedOnServer = NONE_FAILED, onAdded = () => {}, addAsk = null, addButton, files = null, onDownloading, onSetIds, active = true }: {
   onGot: () => void
+  files?: ModelFiles | null
+  /** Whether the list is in view: only then is the shown set's download asked about, for its detail. */
+  active?: boolean
+  onDownloading?: (count: number) => void
+  onSetIds?: (ids: ReadonlySet<string> | null) => void
   /** Told when "Add any model…" adds a model, with its lookup's kind, after its row is listed and its download started. */
   onAdded?: (kind: string | null) => void
   /** The latest ask to open "Add any model…"'s sheet, or null for none yet. */
@@ -111,6 +103,10 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
   // ended as under way, and the effect below would start it again. Likewise a plan asked before the token changed.
   const catalogue = useMemo(latest, [])
   const plans = useMemo(latest, [])
+  /** The row chosen, by id: the first is shown until one is. */
+  const [picked, pick] = useState<string | null>(null)
+  /** What each set's download takes, as asked when it was chosen or its sheet opened, for its detail. */
+  const [planned, setPlanned] = useState<Readonly<Record<string, PlanRead>>>({})
 
   const refresh = useCallback(() => {
     catalogue(downloads.catalogue(), c => {
@@ -174,72 +170,50 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     for (const a of watching.current.values()) a.abort()
   }, [])
 
+  /** Takes what a set's download takes for its detail, as its sheet or its choosing asked. */
+  const keepPlan = useCallback((id: string, read: PlanRead) => setPlanned(m => ({ ...m, [id]: read })), [])
   const ask = useCallback((set: CatalogueSet) => {
     setAsking({ set, plan: null, failure: null })
     plans(downloads.plan(set.id),
-      plan => setAsking(a => (a?.set.id === set.id ? { ...a, plan } : a)),
+      plan => {
+        setAsking(a => (a?.set.id === set.id ? { ...a, plan } : a))
+        keepPlan(set.id, { plan })
+      },
       (e: unknown) => {
         const { failure, message } = e as Error & { failure?: PullFailure }
         setAsking(a => (a?.set.id === set.id ? { ...a, failure: failure ?? { id: set.id, reason: 'IO', message } } : a))
       },
     )
-  }, [plans, downloads])
+  }, [plans, downloads, keepPlan])
+  /** Asks what a set's download takes once it is chosen, for its detail: once a set, and not for one all there. */
+  const plansAsked = useRef(new Set<string>())
+  const askPlan = useCallback((set: CatalogueSet) => {
+    if (set.state === 'PRESENT' || plansAsked.current.has(set.id)) return
+    plansAsked.current.add(set.id)
+    // each answer is kept by its set's id, so one answering after another was asked is still that set's
+    downloads.plan(set.id).then(plan => keepPlan(set.id, { plan }),
+      (e: unknown) => keepPlan(set.id, { problem: e instanceof Error ? e.message : String(e) }))
+  }, [downloads, keepPlan])
 
-  const columns = useMemo<Column<CatalogueSet>[]>(() => [
-    {
-      key: 'state', header: 'State', width: '9.5rem',
-      render: s => {
-        const st = setStateShown(s, progress[s.id] ?? null, failures[s.id], pulling.has(s.id))
-        return <span className="studio-state"><Led color={st.color} />{st.words}</span>
-      },
-    },
-    {
-      key: 'title', header: 'Model', width: '50%',
-      render: s => {
-        const p = progress[s.id]
-        const failure = setFailure(s, failures[s.id], pulling.has(s.id))
-        return (
-          <div className="studio-model-name">
-            <span>
-              {s.title}
-              {s.license && <span className="studio-badge" title={s.license}>{licenseName(s.license)}</span>}
-              {s.gated && <span className="studio-badge" title="Hugging Face gives it only to those who have accepted its terms">gated</span>}
-            </span>
-            {p ? (
-              <>
-                <div className="studio-meter-track" role="progressbar" aria-label={`Downloading ${s.title}`}
-                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.fraction >= 0 ? Math.round(p.fraction * 100) : undefined}>
-                  <div className="studio-meter-fill" style={{ width: `${Math.max(0, p.fraction) * 100}%` }} />
-                </div>
-                <span className="desk-text-caption desk-text-muted">{progressWords(p)}</span>
-              </>
-            ) : failure?.reason === SERVER_ACCESS ? (
-              <ServerCantDownload model={s.title} reference={s.id} />
-            ) : failure ? (
-              <SetFailureWords failure={failure} />
-            ) : (
-              <span className="desk-text-caption desk-text-muted">
-                {partsWords(s.parts)}
-                {s.state === 'PARTIAL' && ` · ${bytes(s.bytesOnDisk)} so far`}
-              </span>
-            )}
-          </div>
-        )
-      },
-    },
-    { key: 'kind', header: 'Kind', width: '6rem', render: s => <SetKind kind={s.kind} /> },
-    {
-      key: 'action', header: <span className="studio-sr">Action</span>, width: '6.5rem', align: 'end',
-      render: s => s.downloading || progress[s.id]
-        ? <Button size="small" onClick={() => void downloads.cancel(s.id).finally(refresh)}>Cancel</Button>
-        : s.state === 'PRESENT' ? null
-        : <Button size="small" onClick={() => ask(s)}>{s.state === 'PARTIAL' ? 'Resume' : 'Get'}</Button>,
-    },
-  ], [progress, failures, pulling, ask, refresh, downloads])
+  const stageOf = useCallback((s: CatalogueSet): SetStage => setStage(s, progress[s.id] ?? null, failures[s.id], pulling.has(s.id)),
+    [progress, failures, pulling])
+  const act = useCallback((s: CatalogueSet, action: NonNullable<ReturnType<typeof setAction>>) => {
+    if (action === 'Cancel') void downloads.cancel(s.id).finally(refresh)
+    else ask(s)
+  }, [downloads, refresh, ask])
+  const columns = useMemo(() => catalogueColumns({ stageOf, progress, failures, pulling, act }), [stageOf, progress, failures, pulling, act])
 
   const all = useMemo(() => offered(sets ?? [], got, downloads.server != null), [sets, got, downloads.server])
   const ofKind = useMemo(() => all.filter(s => inSegment(segment, s)), [all, segment])
-  const rows = useMemo(() => matching(ofKind, query, catalogueSearchable), [ofKind, query])
+  const rows = useMemo(() => orderSets(matching(ofKind, query, catalogueSearchable), stageOf), [ofKind, query, stageOf])
+  const chosen = rows.find(s => s.id === picked) ?? rows[0] ?? null
+  const setIds = useMemo(() => offeredIds(sets && all, problem), [sets, all, problem])
+  useEffect(() => onSetIds?.(setIds), [onSetIds, setIds])
+  useEffect(() => onDownloading?.(pulling.size), [onDownloading, pulling])
+  // the set shown beside the list, chosen or first, has its download's size asked for while the list is in view
+  useEffect(() => {
+    if (active && chosen) askPlan(chosen)
+  }, [active, chosen, askPlan])
 
   const add = useCallback((lookup: ModelLookup) => {
     const ref = pinned(lookup)
@@ -270,16 +244,8 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
     if (addAsk) setAdding(addAsk.text)
   }
 
-  return (
+  const sheets = (
     <>
-    <Section title="Get models">
-      <Table
-        label="Models Fornax4j knows by name"
-        rows={rows}
-        columns={columns}
-        rowId={s => s.id}
-        empty={emptyIn(all.length, ofKind.length, catalogueEmpty(sets, problem), segment)}
-      />
       {asking && (
         <BeforeDownload
           asking={asking}
@@ -300,37 +266,73 @@ export function GetModels({ onGot, query = '', segment = ALL, onOffered, downloa
       {adding != null && <AddModel downloads={downloads} initial={adding} onCancel={() => setAdding(null)} onAdd={add}
         // every refusal so far was of the token before this one (fornax-studio#94)
         onTokenChanged={() => setFailures(withoutRefusals)} />}
-    </Section>
-    {mineShown.length > 0 && (
-      <AddedByYou
-        models={mineShown}
-        progress={progress}
-        failures={addedFailures}
-        downloaded={downloaded}
-        pulling={pulling}
-        onGet={m => setAdding(m.ref)}
-        onCancel={m => void downloads.cancel(m.ref).finally(refresh)}
-        onRemove={m => {
-          setAdded(removeAdded(m.ref, m.server))
-          // Remove takes its row (and with the last, the list) away, so focus goes to "Add any model…" rather than to nowhere.
-          addButton?.current?.focus()
-        }}
-      />
-    )}
     </>
+  )
+
+  // As the Installed tab: only the lists scroll, and the chosen set's detail is beside them (#213).
+  return (
+    <div className={chosen ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
+      <div className="studio-models-scroll" role="region" aria-label="Models to get" tabIndex={0}>
+        <Section title="Catalogue">
+          <Table
+            label="Models Fornax4j knows by name"
+            rows={rows}
+            columns={columns}
+            rowId={s => s.id}
+            selection="single"
+            selected={chosen?.id ?? null}
+            onSelect={id => pick(id)}
+            empty={emptyIn(all.length, ofKind.length, catalogueEmpty(sets, problem), segment)}
+          />
+          {sheets}
+        </Section>
+        {mineShown.length > 0 && (
+          <AddedByYou
+            models={mineShown}
+            progress={progress}
+            failures={addedFailures}
+            downloaded={downloaded}
+            pulling={pulling}
+            onGet={m => setAdding(m.ref)}
+            onCancel={m => void downloads.cancel(m.ref).finally(refresh)}
+            onRemove={m => {
+              setAdded(removeAdded(m.ref, m.server))
+              // Remove takes its row (and with the last, the list) away, so focus goes to "Add any model…" rather than to nowhere.
+              addButton?.current?.focus()
+            }}
+          />
+        )}
+      </div>
+      {chosen && (
+        <div className="studio-models-aside">
+          <SetDetail set={chosen} shown={setStateOf(chosen, stageOf(chosen), progress[chosen.id] ?? null)} progress={progress[chosen.id] ?? null}
+            failure={setFailure(chosen, failures[chosen.id], pulling.has(chosen.id))} plan={planned[chosen.id]} downloads={downloads}
+            action={actionOf(chosen, stageOf(chosen), act)} partials={discardsOf(chosen, stageOf(chosen), files)} onDiscard={r => files?.ask(r)} />
+        </div>
+      )}
+    </div>
   )
 }
 
-/** A set's failure in its row: its words, and the terms to accept when a gated repo was refused (none for a refused token). */
-export function SetFailureWords({ failure }: { failure: PullFailure }) {
-  const terms = refusalTerms(failure, null)
-  return (
-    <span className="desk-text-caption studio-failure">
-      {failure.message}
-      {terms && <> <a href={terms} target="_blank" rel="noreferrer">Accept the terms</a></>}
-    </span>
-  )
+/** The detail's action for a set, as its row's: its words, and what pressing it does. */
+const actionOf = (s: CatalogueSet, stage: SetStage, act: (s: CatalogueSet, a: NonNullable<ReturnType<typeof setAction>>) => void) => {
+  const action = setAction(s, stage)
+  return action && { label: action, run: () => act(s, action) }
 }
+
+/**
+ * The partial downloads of a set its detail offers to discard: none while it downloads, as the listing, read before the
+ * download, still says partial and the backend refuses to delete a file a download holds; none with a server.
+ */
+export const discardsOf = (set: CatalogueSet, stage: SetStage, files: ModelFiles | null): FileRow[] =>
+  files && stage !== 'downloading' ? partialsOf(set, files.rows) : []
+
+/**
+ * The ids of the sets offered, for what Installed says can't be used; null until the catalogue is read, and while it
+ * can't be: a failed first read leaves the list empty, and every partial download would then be said to be of no use.
+ */
+export const offeredIds = (sets: readonly CatalogueSet[] | null, problem: string | null): ReadonlySet<string> | null =>
+  sets && problem === null ? new Set(sets.map(s => s.id)) : null
 
 /** The repo a reference names (`org/name`), without its revision or tag. */
 const repoOf = (ref: string): string => ref.split(/[@:]/)[0] ?? ref
@@ -349,41 +351,3 @@ export const addedSearchable = (m: AddedModel): Searchable =>
 export const offeredSearchable = (sets: readonly CatalogueSet[], added: readonly AddedModel[], downloaded: (m: AddedModel) => boolean): Searchable[] =>
   [...sets.map(catalogueSearchable), ...added.filter(m => !downloaded(m)).map(addedSearchable)]
 
-/** What a download is before it starts: licence, size against free disk, and when the Hub has refused it, why, its terms and the token. */
-function BeforeDownload({ asking, downloads, lastDownload, onCancel, onGet, onTokenChanged }: {
-  asking: Asking
-  downloads: ModelDownloads
-  lastDownload: PullFailure | undefined
-  onCancel: () => void
-  onGet: () => void
-  onTokenChanged: () => void
-}) {
-  const { set, plan, failure } = asking
-  const tooBig = plan != null && downloads.tooBig(plan)
-  // A server's Hub refusal is of its own token, which nothing here can change.
-  const refused = downloads.hubToken ? refusal(failure, lastDownload) : null
-  return (
-    <Sheet
-      open
-      onDismiss={onCancel}
-      title={`Get ${set.title}`}
-      description={plan ? downloads.sizeWords(plan) : failure ? null : downloads.server ? `Asking ${downloads.server}…` : 'Asking Hugging Face for its size…'}
-      actions={<>
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button intent="default" disabled={!plan || tooBig} onClick={onGet}>Download</Button>
-      </>}
-    >
-      <div className="studio-get-sheet">
-        {set.license && (
-          <p><strong>Licence:</strong> {set.license}. Check that it allows what you mean to do before you download it.</p>
-        )}
-        {tooBig && <p className="studio-failure">There isn&apos;t room: free some disk, or point HF_HUB_CACHE at a bigger one.</p>}
-        {failure && !refused && <p className="studio-failure">{failure.message}</p>}
-        {!downloads.hubToken && set.gated && (
-          <p>Its repo is gated: the server downloads it with its own Hugging Face token, which must be able to read it.</p>
-        )}
-        {downloads.hubToken && (refused || set.gated) && <HubToken message={refused?.message ?? null} termsUrl={refusalTerms(refused, set.termsUrl)} onChanged={onTokenChanged} />}
-      </div>
-    </Sheet>
-  )
-}

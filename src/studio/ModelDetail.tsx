@@ -43,7 +43,7 @@ export function PinMark(): ReactElement {
  * then each kind's state and its Load or Unload and pin, with room for what they say. The list says only a light, so
  * here the light has its words.
  */
-export function ModelDetail({ group, server, can, pending, failures, underway = NONE, idle, act }: {
+export function ModelDetail({ group, server, can, pending, failures, underway = NONE, idle, act, children }: {
   group: ModelGroup
   server: string | null
   /** What the placement lets the window do with a model. */
@@ -55,6 +55,8 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
   /** How long a load lasts on the server unpinned, where Pin is offered. */
   idle: string | null
   act: DetailActions
+  /** What follows the kinds: the model's files on disk, in the Installed tab (#213). */
+  children?: ReactNode
 }) {
   const first = group.models[0]
   const resident = group.models.reduce((n, m) => n + (m.residentBytes ?? 0), 0)
@@ -78,6 +80,7 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
           failure={failures.get(m.id)} underway={underway.has(m.id)} act={act} />
       ))}
       {idle !== null && can.pin && <p className="desk-text-caption desk-text-muted">{idleLine(idle)}</p>}
+      {children}
     </div>
   )
 }
