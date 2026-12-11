@@ -37,11 +37,11 @@ export function setState(s: CatalogueSet, progress: PullProgress | null): { colo
   return { color: 'off', words: 'Not downloaded' }
 }
 
-/** The kinds the studio has a window for, in the order the list shows them; the others, speech and embedding, are for apps. */
+/** The kinds the studio has a window for, in the order the list shows them; the others (speech, embedding, rerank) are for apps. */
 export const STUDIO_KINDS: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'transcription', 'image', 'song', 'video']
 
-/** Every kind a set can be, in the order the list shows them: Studio's own, then speech and embedding, which only apps use. */
-const SET_ORDER: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'transcription', 'image', 'song', 'speech', 'embedding', 'video']
+/** Every kind a set can be, in the order the list shows them: Studio's own, then speech, embedding and rerank, which only apps use. */
+const SET_ORDER: readonly CatalogueSet['kind'][] = ['chat', 'vision', 'transcription', 'image', 'song', 'speech', 'embedding', 'rerank', 'video']
 
 /**
  * The sets the studio offers to get, in its kinds' order: those not all on disk, and those downloading. `keep` names sets

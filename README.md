@@ -119,7 +119,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   and the sheet offers to replace it, or to forget it when it is the one the app keeps. With a Fornax4j
   server (`FORNAX_SERVER`, or the host's when Studio is hosted), Get models downloads to the server's disk through its
   download route, never to this computer. It offers every set the server downloads, of every kind it runs (chat, vision,
-  image, song, transcription, and speech and embedding "for its other apps"), where here it offers only the kinds Studio
+  image, song, transcription, and speech, embedding and rerank "for its other apps", such as Qwen3-Reranker 0.6B), where here it offers only the kinds Studio
   has a window for. The list says what the server has, the progress and Cancel are the server's,
   the server checks its own free disk and uses its own Hugging Face token, and a refusal (no room, a name it hasn't, a
   model it can't run) names the server. A model the server's own Hugging Face access can't read says so plainly and
@@ -128,7 +128,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   models off, and the window says who manages the models. **Add any model…**, the (+) beside the window's title (fornax-studio#209; its name and tooltip say so) and
   a button where the search matches nothing, gets a GGUF model the catalogue doesn't name (it shows the Get models tab): paste a Hugging Face reference (`org/name:Q4_K_M`,
   `org/name@<commit>:Q4_K_M`) or the model's huggingface.co page, and nothing else (with a server, also one of its
-  embedding models' short names, as `bge-m3`, looked up as the reference it is pinned to); a search that is one is looked up
+  embedding models' or rerankers' short names, as `bge-m3` or `qwen3-reranker-0.6b`, looked up as the reference it is pinned to); a search that is one is looked up
   at once. The sheet first says that the model's own licence applies, that a gated repo needs its terms accepted on
   Hugging Face and a token (and whose: this computer's, and with a server its own as well), and which files come (the quantisation
   after the colon, or the repo's only GGUF model, with all of a split model's parts). Before anything downloads, the sheet shows the files and their size, the licence as the

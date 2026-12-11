@@ -123,7 +123,7 @@ export function AddModel({ downloads, initial = '', onCancel, onAdd, onTokenChan
       title="Add any model"
       description={downloads.server == null
         ? 'Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax4j\'s catalogue has it.'
-        : `Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax4j's catalogue has it, or one of ${downloads.server}'s embedding models by its short name.`}
+        : `Any GGUF model on Hugging Face, by its name or its page there, whether or not Fornax4j's catalogue has it, or one of ${downloads.server}'s embedding models or rerankers by its short name.`}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={!ready} onClick={() => at.step === 'read' && onAdd(at.lookup)}>Download</Button>
@@ -185,7 +185,7 @@ export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAc
           spellCheck={false}
           value={text}
           onChange={e => onText(e.target.value)}
-          help={`org/name:Q4_K_M, org/name@commit:Q4_K_M, ${downloads.server == null ? 'or ' : ''}https://huggingface.co/org/name${downloads.server == null ? '' : ', or an embedding model\'s short name, such as bge-m3'}`}
+          help={`org/name:Q4_K_M, org/name@commit:Q4_K_M, ${downloads.server == null ? 'or ' : ''}https://huggingface.co/org/name${downloads.server == null ? '' : ', or an embedding model\'s or reranker\'s short name, such as bge-m3'}`}
           error={problem ?? undefined}
         />
         <Button type="submit" disabled={!text.trim() || at.step === 'asking'}>Look up</Button>

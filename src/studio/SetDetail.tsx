@@ -14,11 +14,11 @@ import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
 
 const KIND: Record<CatalogueSet['kind'], string> = {
   chat: 'Chat', vision: 'Vision', speech: 'Speech', transcription: 'Transcription', image: 'Image', song: 'Song', video: 'Video',
-  embedding: 'Embedding',
+  embedding: 'Embedding', rerank: 'Rerank',
 }
 
 /**
- * A set's kind in its row. One Studio has no window for (speech or embedding, offered only with a server) is for the server's other
+ * A set's kind in its row. One Studio has no window for (speech, embedding or rerank, offered only with a server) is for the server's other
  * apps (fornax-studio#147), as the server's listed models of that kind say (#141).
  */
 export function SetKind({ kind }: { kind: CatalogueSet['kind'] }) {
