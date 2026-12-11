@@ -417,6 +417,13 @@ export interface Placement {
    * older server or backend.
    */
   idleMinutes?: number | null
+  /** True when the server is one inside this backend (FORNAX_STUDIO_ENGINE=server, fornax4j#728); absent otherwise. */
+  inProcess?: boolean
+  /**
+   * With a server inside this backend, the port it wanted (54154) when another program had it, so it took a free one,
+   * which `server` names (fornax4j#810); absent otherwise.
+   */
+  portTaken?: number
 }
 
 export const loadPlacement = (): Promise<Placement> =>

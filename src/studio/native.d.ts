@@ -15,6 +15,13 @@ interface StudioNative {
   hubToken(): Promise<{ set: boolean; usable: boolean } | null>
   /** Keeps the token in the keychain and gives it to the backend; null or blank clears it. */
   saveHubToken(token: string | null): Promise<{ set: boolean; usable: boolean } | null>
+  /**
+   * With the server in the backend, whether other apps have a key the server takes, and the launcher's line about it;
+   * null before such a start. Never the key.
+   */
+  serverKey?(): Promise<{ usable: boolean; says: string } | null>
+  /** Puts that key on the clipboard: whether it did. */
+  copyServerKey?(): Promise<boolean>
 }
 
 interface Window {

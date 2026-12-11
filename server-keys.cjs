@@ -90,11 +90,12 @@ function unsafeKeysPath(file, { uid = process.getuid?.(), fsImpl = fs, platform 
  * Makes sure <home>/server/keys lets the app's key in, before the backend starts (the server reads the file at start).
  * `store` keeps the key encrypted (hub-token.cjs's tokenStore). A home or server folder made here is 0700 from the start;
  * one already there is the user's choice and is never changed. Other lines in the file (keys added with `fornax server
- * keys add`) stay as they are. Resolves to what happened, in one line for the log, never naming the key.
+ * keys add`) stay as they are. Resolves to what happened, in one line for the log, never naming the key, and whether the server takes the key kept
+ * (`usable`).
  */
 function ensureAppKey({ home, store, now = new Date(), randomBytes = crypto.randomBytes, uid, fsImpl = fs, platform } = {}) {
   if (!store.usable()) {
-    return { written: false, says: 'No key for other apps: this system has no keychain to keep one in, so the server takes only Studio\'s own requests.' };
+    return { written: false, usable: false, says: 'No key for other apps: this system has no keychain to keep one in, so the server takes only Studio\'s own requests.' };
   }
   const dir = path.join(home, 'server');
   const file = path.join(dir, 'keys');
@@ -105,7 +106,7 @@ function ensureAppKey({ home, store, now = new Date(), randomBytes = crypto.rand
   if (unsafe) {
     // With no file the server starts without it; a file already there it refuses, and the backend with it.
     const then = fsImpl.existsSync(file) ? 'The backend won\'t start until that is fixed.' : 'Studio runs; other apps can\'t connect until that is fixed.';
-    return { written: false, says: `No key for other apps: the server would refuse ${file}, since ${unsafe}. ${then}` };
+    return { written: false, usable: false, says: `No key for other apps: the server would refuse ${file}, since ${unsafe}. ${then}` };
   }
   const before = fsImpl.existsSync(file) ? fsImpl.readFileSync(file, 'utf8') : null;
   const lines = (before ?? '').split(/\r?\n/);
@@ -116,7 +117,7 @@ function ensureAppKey({ home, store, now = new Date(), randomBytes = crypto.rand
   const ours = key != null && kept != null && fields(kept)[1] === hashOf(key);
   // A line of more or fewer fields, or a second line of the name, makes the server refuse the whole file: it is written again.
   if (ours && named.length === 1 && fields(kept).length === 3 && fields(kept)[2].startsWith('created=')) {
-    return { written: false, says: `Other apps on this computer use the key in ${file}, as before.` };
+    return { written: false, usable: true, says: `Other apps on this computer use the key in ${file}, as before.` };
   }
   // A key whose line is gone may have been revoked (`fornax server keys revoke`), as leaked: it never comes back.
   if (!ours) {
@@ -137,7 +138,27 @@ function ensureAppKey({ home, store, now = new Date(), randomBytes = crypto.rand
     fsImpl.rmSync(tmp, { force: true });
     throw error;
   }
-  return { written: true, says: `Other apps on this computer can use the key Studio made, in ${file}.` };
+  return { written: true, usable: true, says: `Other apps on this computer can use the key Studio made, in ${file}.` };
 }
 
-module.exports = { NAME, newKey, keyLine, localDate, unsafeKeysPath, ensureAppKey };
+/**
+ * The key's IPC, for Settings → Other apps: `studio:server-key` tells the studio's own page whether the server takes the
+ * key and the launcher's line about it, and `studio:server-key-copy` puts the key on the clipboard here, in the main
+ * process, so the page never reads it (as with the Hugging Face token). `kept()` is what `ensureAppKey` said at this start,
+ * with the store, or null before a start in server mode.
+ */
+function serverKeyIpc({ ipcMain, fromStudio, clipboard, kept }) {
+  ipcMain.handle('studio:server-key', event => {
+    const k = fromStudio(event) ? kept() : null;
+    return k ? { usable: k.usable, says: k.says } : null;
+  });
+  ipcMain.handle('studio:server-key-copy', event => {
+    const k = fromStudio(event) ? kept() : null;
+    const key = k?.usable ? k.store?.read() : null;
+    if (!key) return false;
+    clipboard.writeText(key);
+    return true;
+  });
+}
+
+module.exports = { NAME, newKey, keyLine, localDate, unsafeKeysPath, ensureAppKey, serverKeyIpc };

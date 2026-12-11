@@ -29,6 +29,9 @@ import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS } from './dockIcons'
 import { useHostDockImages, withHostImages } from './hostDock'
 import { MemorySettings } from './MemorySettings'
+import { OtherApps } from './OtherApps'
+import { loadPlacement } from './api'
+import type { Placement } from './api'
 import { limitsOfKind, roomyDesk } from './placement'
 import { listedOn } from './modelList'
 import { StudioProvider, useStudio } from './state'
@@ -64,7 +67,7 @@ if (typeof window !== 'undefined') migrateMode()
  * Fornax4j Studio" and "Settings…" (⌘,) at the top of the app menu, and draws both windows. What is running comes from the
  * desktop app; in a browser there are no facts, so no Copy, and the note says why.
  */
-export const studioApp = (desktop = typeof window !== 'undefined' && typeof window.studioNative?.about === 'function', hosted = isHosted()): DeskApp => ({
+export const studioApp = (desktop = typeof window !== 'undefined' && typeof window.studioNative?.about === 'function', hosted = isHosted(), placement: Placement | null = null): DeskApp => ({
   name: STUDIO_NAME,
   // eslint-disable-next-line @next/next/no-img-element -- the app's own icon
   icon: <img src="/icon.svg" alt="" width={96} height={96} />,
@@ -76,7 +79,13 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
   settings: {
     appearance: { scheme: true, theme: <Colours /> },
     // Hosted, models run on the host's server, whose budget isn't Studio's to set.
-    ...(hosted ? {} : { sections: [{ id: 'memory', title: 'Memory', content: <MemorySettings /> }] }),
+    // Other apps, only while the backend runs its models on a Fornax4j Server of its own, which they can use too.
+    ...(hosted ? {} : {
+      sections: [
+        { id: 'memory', title: 'Memory', content: <MemorySettings /> },
+        ...(placement?.inProcess ? [{ id: 'other-apps', title: 'Other apps', content: <OtherApps placement={placement} /> }] : []),
+      ],
+    }),
   },
 })
 
@@ -214,7 +223,12 @@ export const dockFor = (hosted: boolean) => (hosted ? DOCK.filter(entry => entry
 
 export function App() {
   const hosted = useMemo(isHosted, [])
-  const app = useMemo(() => studioApp(undefined, hosted), [hosted])
+  // Hosted, the placement is never another app's to use, and is asked for only after signing in, so it isn't read here.
+  const [placement, setPlacement] = useState<Placement | null>(null)
+  useEffect(() => {
+    if (!hosted) loadPlacement().then(setPlacement, () => setPlacement(null))
+  }, [hosted])
+  const app = useMemo(() => studioApp(undefined, hosted, placement), [hosted, placement])
   // Hosted, every /api call needs the session cookie, so the page signs in with the host's token before it asks for anything.
   const [session, setSession] = useState<SignIn | null>(hosted ? null : 'signed in')
   useEffect(() => {
