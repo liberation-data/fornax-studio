@@ -26,7 +26,9 @@ if [ -n "${FORNAX_STUDIO_JRE_MODULES:-}" ]; then
   modules="$FORNAX_STUDIO_JRE_MODULES"
 else
   # jdeps prints a "Warning: split package" line on stdout, before the list, for each package found both in a named
-  # module's jar and elsewhere (xz's, in the fornax command's lib/ and the server jar): not modules, so left out.
+  # module's jar and elsewhere: not modules, so left out. The server jar holds every Fornax jar it runs on, and so does
+  # the fornax command's lib/, since each runs in a Java of its own (java -jar, and lib/* for the command) and never on
+  # the other's classpath. Only a named module's packages draw the warning: xz's (lib/xz-*.jar), since Fornax4j 0.3.15.
   found="$("$jdk/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "${jars[@]}" \
     | { grep -v '^Warning: ' || true; } | tr ',' '\n' | LC_ALL=C sort -u | paste -sd, -)"
   modules="$(node -p "require(process.argv[1]).deskHost.hostJava.modules.join(',')" "$here/package.json")"
