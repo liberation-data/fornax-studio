@@ -229,7 +229,7 @@ describe.skipIf(!fs.existsSync(realTemplate))('fornax-cli\'s bin/fornax', () => 
     const lines = execFileSync(file, ['list'], { encoding: 'utf8', env }).trim().split('\n')
     expect(lines).toEqual([
       `natives=${path.join(res, 'server', 'native')}`, '--enable-native-access=ALL-UNNAMED',
-      '-cp', `${path.join(res, 'server', 'fornax-cli', 'lib')}/*`, 'org.liberationdata.fornax.cli.Main', 'list',
+      '-cp', `${path.join(res, 'server', 'fornax-cli', 'lib')}/*`, 'org.fornax4j.cli.Main', 'list',
     ])
   })
 })
