@@ -43,6 +43,18 @@ describe('scripts/build-jre.sh', () => {
       expect(r.scanned).toMatch(/ server\/fornax-studio-server\.jar server\/fornax-cli\/lib\/fornax-cli\.jar$/)
     }
   })
+  it('reads the list past jdeps’ split-package warnings', () => {
+    const warn = 'Warning: split package: org.tukaani.xz file:///x/server/fornax-cli/lib/xz-1.12.jar server/fornax-studio-server.jar'
+    const r = run(`${warn}\n${warn.replace('xz ', 'xz.check ')}\n${modules.join(',')}`)
+    expect(r.ok, r.out).toBe(true)
+    expect(r.asked).toMatch(new RegExp(`^--add-modules ${modules.join(',').replaceAll('.', '\\.')} `))
+  })
+  it('fails, and lists nothing, when jdeps prints only warnings', () => {
+    const r = run('Warning: split package: org.tukaani.xz a.jar b.jar')
+    expect(r.ok).toBe(false)
+    expect(r.asked).toBeNull()
+    expect(r.out).toContain('jdeps finds:  \n')
+  })
   it('fails, links nothing, and prints both lists when jdeps finds others', () => {
     for (const found of [[...modules, 'java.sql'].join(','), modules.slice(1).join(','), '']) {
       const r = run(found)
