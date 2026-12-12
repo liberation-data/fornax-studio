@@ -25,7 +25,10 @@ for cli in "$here"/server/fornax-cli/lib/*.jar; do [ -f "$cli" ] && jars+=("$cli
 if [ -n "${FORNAX_STUDIO_JRE_MODULES:-}" ]; then
   modules="$FORNAX_STUDIO_JRE_MODULES"
 else
-  found="$("$jdk/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "${jars[@]}" | tr ',' '\n' | LC_ALL=C sort -u | paste -sd, -)"
+  # jdeps prints a "Warning: split package" line on stdout, before the list, for each package found both in a named
+  # module's jar and elsewhere (xz's, in the fornax command's lib/ and the server jar): not modules, so left out.
+  found="$("$jdk/bin/jdeps" --multi-release 25 --ignore-missing-deps --print-module-deps "${jars[@]}" \
+    | { grep -v '^Warning: ' || true; } | tr ',' '\n' | LC_ALL=C sort -u | paste -sd, -)"
   modules="$(node -p "require(process.argv[1]).deskHost.hostJava.modules.join(',')" "$here/package.json")"
   if [ "$found" != "$modules" ]; then
     echo "jdeps' modules for the jars differ from package.json's deskHost.hostJava.modules, which a Desk host's Java is checked against:" >&2
