@@ -61,10 +61,15 @@ vi.mock('./GetModels', async original => {
     return createElement(real.GetModels, props)
   } }
 })
+/** What the window put in its title bar, and whether it is drawn in a window whose title bar takes it (off a desk, none). */
+const { windowNote } = vi.hoisted(() => ({ windowNote: { note: undefined as unknown, inWindow: false } }))
 vi.mock('@liberation-data/desk/react', async original => {
   const desk = await original<typeof import('@liberation-data/desk/react')>()
   return { ...desk, useCommand: (id: string, handler: () => void) => {
     commands.set(id, handler)
+  }, useWindowNote: (note: unknown) => {
+    windowNote.note = note
+    return windowNote.inWindow
   }, SegmentedControl: (props: Parameters<typeof desk.SegmentedControl>[0]) => {
     kinds.current = props as unknown as typeof kinds.current
     return createElement(desk.SegmentedControl, props)
@@ -831,7 +836,8 @@ describe('with a server, the server\'s models', () => {
   it('lists them where the cache was, saying where they are once, not on every row, and not this computer\'s cache', () => {
     given(onServer(served('chat:qwen3-0.6b', 'Qwen3 0.6B'), served('chat:acme/x-GGUF:Q4_K_M', 'acme/x-GGUF:Q4_K_M', { loaded: true })))
     const html = draw('')
-    expect(html).toContain(`>On ${SERVER}<`)
+    // said once, in the footer off a desk; no heading over the list (fornax-studio#236)
+    expect(html).not.toContain(`>On ${SERVER}<`)
     expect(html).not.toContain('In the cache')
     const shown = rows(html, `Models on ${SERVER}`)
     expect(shown).toHaveLength(2)
@@ -839,18 +845,46 @@ describe('with a server, the server\'s models', () => {
     expect(shown[0]).toContain('aria-label="Not loaded"')
     expect(shown[0]).toContain('—')
     expect(shown[1]).toContain('aria-label="Loaded"')
-    expect(html).toContain(`<dt class="desk-text-muted">Runs on</dt><dd>${SERVER}</dd>`)
+    expect(html).not.toContain('Runs on')
     expect(html).toContain(`Models on ${SERVER}</p>`)
     expect(html).not.toContain('Hugging Face cache')
     // no actions until the placement says the server takes them (an older backend refused them)
     expect(html).not.toMatch(/<button[^>]*>(Load|Unload)<\/button>/)
   })
 
+  it('names the server once, in the window\'s title bar, as host and port, and not again in the footer (fornax-studio#236)', () => {
+    given(onServer(served('chat:qwen3-0.6b', 'Qwen3 0.6B')))
+    windowNote.inWindow = true
+    try {
+      const html = draw('')
+      expect(windowNote.note).toBe('fornax.example:8443')
+      // only the list's name for assistive technology says it, which the title bar doesn't reach
+      expect(html.replaceAll(`aria-label="Models on ${SERVER}"`, '')).not.toContain(SERVER)
+      expect(html).not.toContain('studio-footnote')
+    } finally {
+      windowNote.inWindow = false
+    }
+  })
+
+  it('puts nothing in the title bar for this computer\'s cache, whose footer still says where it is', () => {
+    windowNote.inWindow = true
+    try {
+      const html = draw('')
+      expect(html).toContain('Hugging Face cache:')
+      // the cache's list keeps its heading: only a server's address moves to the title bar
+      expect(html).toContain('>In the cache<')
+      expect(windowNote.note).toBeNull()
+    } finally {
+      windowNote.inWindow = false
+    }
+  })
+
   it('isn\'t this computer\'s cache when the server set can\'t be used, though it has no address to show', () => {
     given({ ...onServer(), server: null, problem: 'the server set in Settings is not a URL' } as unknown as Status)
     const html = draw('')
-    expect(html).toContain('>On the server<')
     expect(html).not.toContain('In the cache')
+    expect(html).toContain('Models on the server</p>')
+    expect(windowNote.note).toBeNull()
     expect(html).toContain('The server serves no model Studio runs yet.')
     expect(html).toContain('Studio couldn&#x27;t list the server&#x27;s models: the server set in Settings is not a URL')
   })

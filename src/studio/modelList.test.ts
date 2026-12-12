@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, PullProgress } from './api'
-import { listedAt, listedOn, listState, modelDetail, servedAs, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
+import { listedAt, listedOn, listState, modelDetail, servedAs, serverAddress, pickerEmpty, readyOnServer, sizeWords, unavailableWords } from './modelList'
 
 const SERVER = 'https://fornax.example:8443'
 const m = (extra: Partial<Model> = {}) => ({
@@ -133,3 +133,14 @@ describe('a server model titled from its reference (fornax-studio#107)', () => {
   })
 })
 
+describe('a server\'s address for the title bar (fornax-studio#236)', () => {
+  it('is its host and port, without the scheme or a path', () => {
+    expect(serverAddress('http://127.0.0.1:36599')).toBe('127.0.0.1:36599')
+    expect(serverAddress('https://fornax.example/models')).toBe('fornax.example')
+  })
+
+  it('is none for no server, the hosted server with no address, or one that isn\'t a URL', () => {
+    expect(serverAddress(null)).toBeNull()
+    expect(serverAddress('the server')).toBeNull()
+  })
+})

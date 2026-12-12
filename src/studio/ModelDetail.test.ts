@@ -71,7 +71,10 @@ describe('a model\'s detail', () => {
     expect(here).toContain('<dt class="desk-text-muted">Size</dt><dd>2.00 GB</dd>')
     expect(here).not.toContain('>Memory<')
     const there = drawn([model('chat:qwen', 'Qwen3 0.6B', { parts: [], loaded: true, residentBytes: 1536 * 1024 ** 2, pinned: true })], { server: SERVER, can: THERE })
-    expect(there).toContain(`<dt class="desk-text-muted">Runs on</dt><dd>${SERVER}</dd>`)
+    // the title bar names the server every model listed runs on (fornax-studio#236), so the detail doesn't
+    expect(there).not.toContain('Runs on')
+    expect(there).not.toContain(SERVER)
+    expect(there).not.toContain('>Files<')
     expect(there).toContain('<dt class="desk-text-muted">Memory</dt><dd>1.50 GB</dd>')
     expect(there).toContain('aria-label="Pinned"')
   })
@@ -89,12 +92,14 @@ describe('a model\'s detail', () => {
 
   it('says a kind no window here runs is on the server for its other apps', () => {
     expect(drawn([model('speech:kokoro', 'Kokoro', { kind: 'speech', parts: [] })], { server: SERVER }))
-      .toContain(`<dd>${SERVER}, for its other apps</dd>`)
+      .toContain('<dt class="desk-text-muted">Used by</dt><dd>The server’s other apps</dd>')
+    expect(drawn([model('chat:qwen', 'Qwen3 0.6B', { parts: [] })], { server: SERVER })).not.toContain('Used by')
   })
 
   it('says the reference a server serves a model as, where its title isn\'t it (fornax-studio#107)', () => {
     expect(drawn([model('chat:acme/x-GGUF:Q4_K_M', 'X', { parts: [] })], { server: SERVER }))
-      .toContain(`<dd>${SERVER} · acme/x-GGUF:Q4_K_M</dd>`)
+      .toContain('<dt class="desk-text-muted">Served as</dt><dd>acme/x-GGUF:Q4_K_M</dd>')
+    expect(drawn([model('chat:qwen3-0.6b', 'Qwen3 0.6B', { parts: [] })], { server: SERVER })).not.toContain('Served as')
   })
 
   it('gives each kind of a set its own light, words and actions, under the kind\'s name (fornax-studio#187)', () => {
