@@ -251,6 +251,11 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
     for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
+  it('a button or switch that isn\'t the accent shows its edge, dark, on every surface (fornax-studio#237)', () => {
+    // light keeps the rule as its edge, as before
+    if (mode === 'light') expect(t.get('--studio-control-edge')).toBe(t.get('--desk-rule'))
+    else for (const name of surfaces) expect(contrast(c('--studio-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
+  })
   it('failures, notices and badges read', () => {
     const surface = c('--desk-surface'), ember = c('--studio-ember')
     expect(contrast(c('--desk-bad'), surface)).toBeGreaterThanOrEqual(4.5)
@@ -301,6 +306,12 @@ describe('theme.css', () => {
       .map(([, selector = '']) => selector.trim())
     expect(onWall.length).toBeGreaterThan(1)
     for (const selector of onWall) expect(selector).toMatch(WALL_GATE)
+  })
+
+  it('gives a button, popup or switch that can be used the theme\'s control edge, and one that can\'t the faint rule (#237)', () => {
+    const css = sheet('studio.css')
+    expect(css).toMatch(/\n\.desk-button:not\(:disabled\), \.desk-popup-button:not\(:disabled\), \.desk-toggle:not\(:disabled\) \{ --desk-rule: var\(--studio-control-edge\); \}/)
+    expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
   })
 
   it('leaves an empty desk\'s title in the on-wallpaper panel\'s ink, as Desk asks, not the colour Studio gives a hint\'s title', () => {
