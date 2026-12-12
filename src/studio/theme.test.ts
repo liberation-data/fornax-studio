@@ -251,10 +251,8 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
     for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
-  it('a button or switch that isn\'t the accent shows its edge, dark, on every surface (fornax-studio#237)', () => {
-    // light keeps the rule as its edge, as before
-    if (mode === 'light') expect(t.get('--studio-control-edge')).toBe(t.get('--desk-rule'))
-    else for (const name of surfaces) expect(contrast(c('--studio-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
+  it('a button or switch that isn\'t the accent shows its edge on every surface (fornax-studio#237, #242)', () => {
+    for (const name of surfaces) expect(contrast(c('--studio-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
   })
   it('failures, notices and badges read', () => {
     const surface = c('--desk-surface'), ember = c('--studio-ember')
