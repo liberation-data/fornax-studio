@@ -41,22 +41,24 @@ export function Installed({ groups, server, actions, idle, act, files, setIds, e
   const group = chosenGroup(groups, picked) ?? groups[0] ?? null
   const columns = useMemo(() => installedColumns(id => pending.has(id), id => failures.has(id), server), [pending, failures, server])
   const unused = files ? unusable(files.rows, setIds) : []
+  const list = (
+    <Table
+      label={server ? `Models on ${server}` : 'Models in the cache'}
+      rows={[...groups]}
+      columns={columns}
+      rowId={g => g.key}
+      selection="single"
+      selected={group?.key ?? null}
+      onSelect={id => pick(id)}
+      empty={empty}
+    />
+  )
   return (
     <div className={group ? 'studio-models-body' : 'studio-models-body studio-models-body-alone'}>
       <div className="studio-models-scroll" role="region" aria-label="Installed models" tabIndex={0}>
         {lead}
-        <Section title={server ? `On ${server}` : 'In the cache'}>
-          <Table
-            label={server ? `Models on ${server}` : 'Models in the cache'}
-            rows={[...groups]}
-            columns={columns}
-            rowId={g => g.key}
-            selection="single"
-            selected={group?.key ?? null}
-            onSelect={id => pick(id)}
-            empty={empty}
-          />
-        </Section>
+        {/* With a server, the title bar says where the list is (#236), so it starts with the list rather than a heading */}
+        {server ? list : <Section title="In the cache">{list}</Section>}
         {files && unused.length > 0 && (
           <Section title="Can't be used">
             {filesTable(files, unused, { label: 'Files no model can use', empty: '', why: true, repo: true })}

@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Pane, SegmentedControl, Tabs, TextField, useCommand } from '@liberation-data/desk/react'
+import { Button, Pane, SegmentedControl, Tabs, TextField, useCommand, useWindowNote } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
@@ -18,7 +18,7 @@ import type { ModelActions } from './modelActions'
 import { getModelsIn, localDownloads } from './modelDownloads'
 import { groupsShown } from './modelGroups'
 import type { DetailActions } from './ModelDetail'
-import { listedAt, listedFailure, listedOn, readyOnServer } from './modelList'
+import { listedAt, listedFailure, listedOn, readyOnServer, serverAddress } from './modelList'
 import type { GetModelsMode } from './modelDownloads'
 import { ALL, UNKNOWN_KIND, emptyIn, inSegment, segmentAccessibleLabel, segmentIn, segmentLabel, segmentOnTyping, segmentsShown } from './modelKinds'
 import type { Segment } from './modelKinds'
@@ -118,6 +118,10 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // With a server, the list is the server's models, not this computer's cache (the backend's ModelListing); one set in
   // Settings that can't be used has no address to show, but is still not this computer's cache.
   const server = listedOn(status)
+  // Where the list is, once, in the title bar ("Models — 127.0.0.1:36599", fornax-studio#236), as Worlds says its request
+  // there; off a desk, where no title bar takes it, the footer says it instead.
+  const address = serverAddress(server)
+  const addressInTitleBar = useWindowNote(address)
   // The files on disk are this computer's cache alone: with a server its models are on its disk, and hosted there is no
   // cache here, so no model's detail lists its files, and nothing is said to be of no use.
   const filesHere = !server && !hosted
@@ -289,7 +293,7 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
           </div>
         </div>
       }
-      footer={status && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
+      footer={status && !(address && addressInTitleBar) && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
       {tabbed
         // Installed and Get models, on a tab row of their own (#213, as Jasper decided), the filter row above both; where
