@@ -189,6 +189,14 @@ describe('the host’s theme', () => {
     for (const name of [...Object.keys(HOST_ACCENT_TOKENS), '--desk-badge-ink']) expect(set.has(name), name).toBe(false)
   })
 
+  it('edges Studio’s buttons in the host’s rule when the host gives one, and in Studio’s own edge again when a later theme does not (fornax-studio#237)', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-rule': '#223', '--desk-surface': '#111' } }, root)
+    expect(set.get('--studio-control-edge')).toBe('var(--desk-rule)')
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
+    expect(set.has('--studio-control-edge')).toBe(false)
+  })
+
   it('says on the root whether the host gave a wallpaper, for the desk to show it in place of Studio’s wall', () => {
     const attributes = new Set<string>()
     const root = {
