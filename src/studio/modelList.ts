@@ -78,6 +78,19 @@ export function listedOn(status: Pick<Status, 'server' | 'cacheRoot'> | null): s
 }
 
 /**
+ * A server as the Models window's title bar says it (fornax-studio#236): its host and port, without the scheme, as
+ * Worlds says its request there. Null for a server with no address ("the server" hosted, or one that isn't a URL).
+ */
+export function serverAddress(server: string | null): string | null {
+  if (!server) return null
+  try {
+    return new URL(server).host || null
+  } catch {
+    return null
+  }
+}
+
+/**
  * The status, when it lists where Get models downloads to (`server`, null for this computer's cache), else null: the
  * status is polled and the placement read apart, so across a switch one can be of the other place, and a server's listed
  * failures or models are not this computer's (fornax-studio#93).

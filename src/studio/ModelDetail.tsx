@@ -39,7 +39,8 @@ export function PinMark(): ReactElement {
 }
 
 /**
- * A model's detail beside the list: what it is (engine, kinds, files or reference, licence, where it runs, size, memory),
+ * A model's detail beside the list: what it is (engine, kinds, files or, on a server, who uses it and its reference,
+ * licence, size, memory),
  * then each kind's state and its Load or Unload and pin, with room for what they say. The list says only a light, so
  * here the light has its words.
  */
@@ -69,7 +70,7 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
       <dl className="studio-facts">
         <Fact term="Kind">{groupKinds(group)}</Fact>
         <Fact term="Engine">{first.engine}</Fact>
-        <Fact term={server ? 'Runs on' : 'Files'}>{where(first, server)}</Fact>
+        {server ? <ServedFacts m={first} /> : <Fact term="Files">{modelDetail({ ...first, download: undefined }, null)}</Fact>}
         {first.license && <Fact term="Licence"><span title={first.license}>{licenseName(first.license)}</span></Fact>}
         <Fact term="Size">{sizeWords(groupSize(group))}</Fact>
         {resident > 0 && <Fact term="Memory">{bytes(resident)}</Fact>}
@@ -90,12 +91,18 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 }
 
 /**
- * Where a model's files are, or on a server, that it runs there (and for a kind no window here runs, its other apps), with
- * the reference the server serves it as where its title isn't it.
+ * On a server, what the title bar's address doesn't say (fornax-studio#236): that a kind no window here runs is there for
+ * its other apps, and the reference the server serves it as where its title isn't it. Every model listed runs on the
+ * server the title bar names, so the address isn't said again.
  */
-function where(m: Model, server: string | null): string {
-  if (!server) return modelDetail({ ...m, download: undefined }, null)
-  return (serverOnly(m.kind) ? `${server}, for its other apps` : server) + servedAs(m)
+function ServedFacts({ m }: { m: Model }) {
+  const reference = servedAs(m).replace(/^ · /, '')
+  return (
+    <>
+      {serverOnly(m.kind) && <Fact term="Used by">The server’s other apps</Fact>}
+      {reference && <Fact term="Served as">{reference}</Fact>}
+    </>
+  )
 }
 
 /** One kind of the model: its light and words, its context, a failure, and Load or Unload and the pin. */

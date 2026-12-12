@@ -49,7 +49,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   the chosen tab's. Installed lists only what is there, and what is loaded or loading whatever its files, so it can be unloaded: a preset with some or none of its files is Get models' to get. Installed is a list and a detail beside it (fornax-studio#187): each model once, with every kind it does ("Chat, Vision"), a light for its state (off, amber while
   loading or, on a server, downloading, green when loaded, red when its load or its download on the server failed; the words in its tooltip and the detail), a pin after a
   pinned one's name, its kind and size. The detail is the chosen model's (the first until one is chosen): its engine,
-  files or server, licence, size and memory, and for each kind its state, context, Load or Unload and Pinned switch.
+  files (on a server, which other apps use it and the reference it is served as, where its title isn't it), licence,
+  size and memory, and for each kind its state, context, Load or Unload and Pinned switch.
   Under the facts (fornax-studio#191): the summary of its Hugging Face card, fetched once and kept so it reads offline;
   how often it has been used here, when last, and its typical speed (tokens a second, time to the first token), kept
   as a small rolling summary in Studio's home; and your notes on it, saved as you leave the field. Each is the
@@ -61,7 +62,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   Get models' catalogue doesn't offer (one added by reference, or of a kind no window here runs), which **Resume**
   finishes and **Delete** removes. A stopped download of a set the catalogue offers is Get models' to resume or discard. A backend older than the files view lists no files.
   With a Fornax4j server (`FORNAX_SERVER`, or the host's when Studio is hosted), the list is the server's models instead
-  (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. Studio runs chat and
+  (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. The window's title
+  bar names the server once, by host and port (fornax-studio#236); off a desk, with no title bar, the footer does. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
   Song and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
   goes, and a run's figures say which server it ran on. A server's word times come without how sure it was of each, and where a
