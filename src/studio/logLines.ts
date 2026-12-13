@@ -72,8 +72,10 @@ export function added(held: Held, batch: Batch, paused: boolean): Held {
   if (paused) return { ...held, dropped, waiting: last([...held.waiting, ...fresh], MOST_WAITING) }
   const all = [...held.lines, ...held.waiting, ...fresh]
   const lines = last(all, MOST)
-  // Lines that have gone are read back from the file: what is earlier is now before the first one left.
-  return { ...held, dropped, lines, waiting: [], older: lines === all ? held.older : lines[0]?.at ?? held.older }
+  // Lines that have gone are read back from the file: what is earlier is now before the first one left with a place in
+  // it, as log.cjs's follow() finds it. Lines with none (a host's) leave none to read back from: the old place would
+  // skip the lines that went.
+  return { ...held, dropped, lines, waiting: [], older: lines === all ? held.older : lines.find(l => l.at !== undefined)?.at ?? null }
 }
 
 /** On again: what waited is shown. */

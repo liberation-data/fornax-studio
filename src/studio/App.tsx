@@ -1,6 +1,6 @@
 'use client'
 
-import { createDesk } from '@liberation-data/desk'
+import { createDesk, hostLogs } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
@@ -105,7 +105,9 @@ function infoOf(id: string): ReactNode {
   if (id === 'image') return 'stable-diffusion.cpp through Fornax’s DiffusionModel: FLUX.2 [klein] and Qwen-Image. Each step is reported as it finishes.'
   if (id === 'song') return 'ACE-Step 1.5 through Fornax’s AceStepModel, or YuE2 through its Yue2Model: a style and lyrics in, a 48 kHz stereo song out. YuE2’s weights are CC BY-NC 4.0: no commercial use.'
   if (id === 'video') return 'LTX-2.5 through Fornax’s DiffusionModel.generateVideo, with the two-stage recipe: a draft, the x2 latent upscaler, then a refine. Picture and sound are made together; ffmpeg makes the .mp4.'
-  if (id === 'logs') return 'What Fornax4j Studio, its backend and its server say, as they say it, and the log file’s earlier lines. Tokens are taken out before a line is kept.'
+  if (id === 'logs') return isHosted()
+    ? 'The logs the host shares, its Fornax4j server’s first, as they say it, and their earlier lines. The host takes out the secrets it can recognise before a line reaches Studio.'
+    : 'What Fornax4j Studio, its backend and its server say, as they say it, and the log file’s earlier lines. Tokens are taken out before a line is kept.'
   if (id === 'inspect') return 'A vision language model through Fornax’s LlamaModel, with its mmproj, on llama.cpp’s mtmd: Qwen3-VL, PaddleOCR-VL, MedGemma or OCRia-1. An image and a prompt in; an answer out, streamed, as text or as JSON held to a schema with LlamaModel.chatJson.'
   if (id === 'transcribe') return 'Speech to text through Fornax’s transcription engines: Whisper (large-v3-turbo by default, or base.en) through whisper.cpp, with each word’s times, or Qwen3-ASR through llama.cpp’s mtmd, faster but the text alone, as fornax transcribe offers them. Any audio the page can decode is sent as a 16 kHz WAV, but for a WAV too long for that, sent as it is if it fits.'
   return null
@@ -141,7 +143,7 @@ const DOCK = [
   dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon(DOCK_ICONS.transcribe) }),
   dockSeparator('system'),
   dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon(DOCK_ICONS.memory) }),
-  // The desktop app's log; a browser has none to show, so it is there only in the desktop app (dockFor, #267).
+  // The desktop app's log, or hosted the host's; a browser has none to show, so it is there only where there is one (hasLogs, #267, #266).
   dockItem({ id: 'logs', label: 'Logs', description: 'What Studio, its backend and its server say', icon: icon(DOCK_ICONS.logs) }),
   // Desk adds the gear and About after Memory, from the app's declaration.
 ]
@@ -176,7 +178,7 @@ function Studio({ hosted }: { hosted: boolean }) {
   // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio, each
   // glyph a picture in the host's dock ink, on the host's own tile (#165).
   const hostImages = useHostDockImages(hosted)
-  const dock = useMemo(() => badged(hosted ? withHostImages(dockFor(true), hostImages) : dockFor(false, hasLogs()), unseen), [unseen, hosted, hostImages])
+  const dock = useMemo(() => badged(hosted ? withHostImages(dockFor(true, hasLogs(true)), hostImages) : dockFor(false, hasLogs(false)), unseen), [unseen, hosted, hostImages])
 
   return (
     <div className="studio">
@@ -230,8 +232,9 @@ export function renderHostedWindow(id: string): ReactNode {
   return shownWhen(true)(id) ? renderWindow(id) : null
 }
 
-/** Whether the desktop app gives Studio its log to show. */
-const hasLogs = () => typeof window !== 'undefined' && window.studioNative?.logs != null
+/** Whether there is a log to show: hosted, the host's, when it shares any (hostLogs); else the desktop app's own. */
+export const hasLogs = (hosted: boolean): boolean =>
+  hosted ? hostLogs() !== null : typeof window !== 'undefined' && window.studioNative?.logs != null
 
 /** The dock, hosted or not: hosted, without the work it has no place for; Logs only where there is a log to show. */
 export const dockFor = (hosted: boolean, logs = false) =>

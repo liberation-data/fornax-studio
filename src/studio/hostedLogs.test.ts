@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DeskHostLogs, DeskLogBatch } from '@liberation-data/desk'
 import { SERVER_LOG, firstLog, hostFeed } from './hostedLogs'
-import { EMPTY, added, asText, earlier, sourceName } from './logLines'
+import { EMPTY, MOST, added, asText, earlier, sourceName } from './logLines'
 
 const line = (n: number, text = `line ${n}`) => ({ n, time: null, level: 'info' as const, source: 'Server', text })
 
@@ -69,5 +69,27 @@ describe('the host’s logs (fornax-studio#266)', () => {
     expect(sourceName('backend')).toBe('Backend')
     expect(sourceName('toString')).toBe('toString')
     expect(asText([{ ...line(1, 'up'), time: '2026-12-14T00:00:00Z', source: 'Me' }])).toBe('2026-12-14T00:00:00Z INFO [Me] up')
+  })
+})
+
+describe('a host’s log past the lines held (fornax-studio#266)', () => {
+  it('leaves nothing earlier once lines have gone, as its lines have no place to read back from', () => {
+    const many = (from: number, count: number) => Array.from({ length: count }, (_, i) => line(from + i))
+    const h = added({ ...EMPTY, lines: many(1, MOST), older: 120 }, { lines: many(MOST + 1, 10), dropped: 0 }, false)
+    expect(h.lines[0]?.n).toBe(11)
+    expect(h.older).toBeNull()
+    expect(added({ ...EMPTY, lines: many(1, 2), older: 120 }, { lines: many(3, 1), dropped: 0 }, false).older).toBe(120)
+  })
+})
+
+describe('Studio’s own lines past the lines held', () => {
+  it('read back from the first one kept that has a place in the file, as follow() does', () => {
+    const own = (n: number, at?: number) => ({ n, time: null, level: 'info' as const, source: 'studio', text: `l${n}`, ...(at === undefined ? {} : { at }) })
+    const full = { ...EMPTY, lines: Array.from({ length: 5000 }, (_, i) => own(i, i * 10)), older: 0 }
+    const next = added(full, { lines: [own(5000), own(5001)], dropped: 0 }, false)
+    expect(next.lines[0]?.n).toBe(2)
+    expect(next.older).toBe(20)
+    const unplaced = added({ ...full, lines: [own(0), ...full.lines.slice(1)] }, { lines: [own(5000)], dropped: 0 }, false)
+    expect(unplaced.older).toBe(10)
   })
 })

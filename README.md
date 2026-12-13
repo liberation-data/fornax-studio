@@ -212,8 +212,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
 - **Logs** (in the dock, in the desktop app): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
-  backend fails to start, this window opens with the reason. Hosted, it says the host doesn't share the server's log
-  (fornax-studio#266).
+  backend fails to start, this window opens with the reason. Hosted, it is in the dock when the host shares logs (Desk's
+  `hostLogs`), and shows them: the host's Fornax4j server's first, and, when the host shares more than one, the others
+  from the Log menu (Worlds shares its Fornax4j server's, Me's and its own). It has no Source filter and no file to open;
+  a line's time shows `--:--:--` when the host's line has none. Hosted with none to show, it says the host doesn't share
+  the server's log (fornax-studio#266).
 
 Each window's model picker lists the models of its kind in the cache, the loaded ones first, then those loading. One not
 loaded says it loads when used, and about how long its last load took. The chosen model's light is on the picker (green loaded,
@@ -269,7 +272,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, Arrange, then its Help links under a
-header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs, which only the desktop app has: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
+header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
 
 | Field | |
 |---|---|

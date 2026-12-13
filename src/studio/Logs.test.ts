@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Logs, noLogWords } from './Logs'
+import { dockFor, hasLogs } from './App'
 
 const bridge = () => ({ version: 1, send: () => {}, onMessage: () => () => {}, token: () => null })
 
@@ -33,5 +34,26 @@ describe('Logs with no log to show (fornax-studio#266)', () => {
     const html = renderToStaticMarkup(createElement(Logs))
     expect(html).toContain('Asking the host for its logs')
     expect(html).not.toContain('doesn’t share')
+  })
+})
+
+describe('Logs in the dock (fornax-studio#266)', () => {
+  const logsIn = (hosted: boolean) => dockFor(hosted, hasLogs(hosted)).some(entry => entry.type === 'item' && entry.id === 'logs')
+  const logs = { sources: async () => [], start: async () => null, stop: () => {}, older: async () => null, onLines: () => () => {} }
+
+  it('hosted, is there when the host shares logs, and not when it shares none', () => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('deskHost', bridge())
+    expect(logsIn(true)).toBe(false)
+    vi.stubGlobal('deskHost', { ...bridge(), logs })
+    expect(logsIn(true)).toBe(true)
+  })
+
+  it('in the desktop app, is there with its own log, and in a browser not, whatever a host shares', () => {
+    vi.stubGlobal('deskHost', { ...bridge(), logs })
+    vi.stubGlobal('window', {})
+    expect(logsIn(false)).toBe(false)
+    vi.stubGlobal('window', { studioNative: { logs: {} } })
+    expect(logsIn(false)).toBe(true)
   })
 })
