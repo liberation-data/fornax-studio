@@ -213,6 +213,21 @@ function color(theme: Map<string, string>, value: string, over: Rgb = [0, 0, 0])
   const a = Number(rgb[4]) / 100
   return [1, 2, 3].map(i => Number(rgb[i]) * a + (over[i - 1] ?? 0) * (1 - a)) as unknown as Rgb
 }
+/** An oklch colour in sRGB, 0–255 (Björn Ottosson's matrices); out of gamut fails, as the browser would clip it. */
+function oklch(l: number, c: number, h: number): Rgb {
+  const a = c * Math.cos((h * Math.PI) / 180), b = c * Math.sin((h * Math.PI) / 180)
+  const [lc, mc, sc] = [l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b, l - 0.0894841775 * a - 1.291485548 * b]
+    .map(v => v ** 3) as [number, number, number]
+  const linear = [
+    4.0767416621 * lc - 3.3077115913 * mc + 0.2309699292 * sc,
+    -1.2684380046 * lc + 2.6097574011 * mc - 0.3413193965 * sc,
+    -0.0041960863 * lc - 0.7034186147 * mc + 1.707614701 * sc,
+  ]
+  for (const v of linear) expect(v, `oklch(${l} ${c} ${h}) is in sRGB`).toBeGreaterThanOrEqual(-1e-4)
+  for (const v of linear) expect(v, `oklch(${l} ${c} ${h}) is in sRGB`).toBeLessThanOrEqual(1 + 1e-4)
+  const encode = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+  return linear.map(v => Math.round(Math.min(1, Math.max(0, encode(v))) * 255)) as unknown as Rgb
+}
 const mix = (a: Rgb, share: number, b: Rgb) => a.map((v, i) => v * share + (b[i] ?? 0) * (1 - share)) as unknown as Rgb
 const luminance = (c: Rgb) => c.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   .reduce((sum, v, i) => sum + v * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0)
@@ -253,6 +268,24 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [
   })
   it('a button or switch that isn\'t the accent shows its edge on every surface (fornax-studio#237, #242)', () => {
     for (const name of surfaces) expect(contrast(c('--studio-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
+  })
+  it('a filled button\'s words read on it, resting or pressed, and the fill shows on every surface (fornax-studio#244)', () => {
+    const n = (name: string) => Number(t.get(name))
+    for (const hue of ['--studio-hue-primary', '--studio-hue-danger']) {
+      for (const step of ['--studio-fill-l', '--studio-fill-l-pressed']) {
+        const fill = oklch(n(step), n('--studio-fill-c'), n(hue))
+        expect(contrast(c('--studio-on-fill'), fill), `${hue} at ${step}`).toBeGreaterThanOrEqual(4.5)
+        // resting, the fill is the button's edge; pressed, it is under the pointer already
+        if (step === '--studio-fill-l') for (const name of surfaces) expect(contrast(fill, c(name)), `${hue} on ${name}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+  it('a destructive choice in a confirmation reads as words and an edge in its hue, with no fill (fornax-studio#244)', () => {
+    const n = (name: string) => Number(t.get(name))
+    const line = oklch(n('--studio-line-l'), n('--studio-fill-c'), n('--studio-hue-danger'))
+    for (const name of surfaces) expect(contrast(line, c(name)), name).toBeGreaterThanOrEqual(4.5)
+    // under the pointer, on a 12% tint of its hue over the alert's surface (studio.css)
+    expect(contrast(line, mix(line, 0.12, c('--desk-surface'))), 'hovered').toBeGreaterThanOrEqual(4.5)
   })
   it('failures, notices and badges read', () => {
     const surface = c('--desk-surface'), ember = c('--studio-ember')
@@ -310,6 +343,43 @@ describe('theme.css', () => {
     const css = sheet('studio.css')
     expect(css).toMatch(/\n\.desk-button:not\(:disabled\), \.desk-popup-button:not\(:disabled\), \.desk-toggle:not\(:disabled\) \{ --desk-rule: var\(--studio-control-edge\); \}/)
     expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
+  })
+
+  it('fills a primary or destructive button in the theme\'s fill, darker under the pointer, and flattens one that can\'t be used (#244)', () => {
+    const css = sheet('studio.css')
+    const fill = (l: string) => `oklch(var(${l}) var(--studio-fill-c) var(--studio-fill-h))`
+    const resting = css.indexOf('\n.desk-button[data-intent="default"], .desk-button[data-intent="destructive"] {')
+    const pressed = css.indexOf('\n.desk-button[data-intent="default"]:is(:hover, :active):not(:disabled),\n.desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) {')
+    expect(css.slice(resting, css.indexOf('}', resting))).toContain(`background: ${fill('--studio-fill-l')};`)
+    expect(css.slice(resting, css.indexOf('}', resting))).toContain('color: var(--studio-on-fill);')
+    // As particular as Desk's own hover on a default button (four), and after it, so it wins; Desk's :active is three.
+    expect(css.slice(pressed, css.indexOf('}', pressed))).toContain(`background: ${fill('--studio-fill-l-pressed')};`)
+    expect(css).toMatch(/\n\.desk-button\[data-intent="destructive"\] \{ --studio-fill-h: var\(--studio-hue-danger\); \}/)
+    // The disabled rules are as particular (muted words) or more (flat ground), and come after, so they win.
+    const muted = css.indexOf('\n.desk-button:disabled, .desk-segment:disabled')
+    const flat = css.indexOf('\n.desk-button:disabled:not([data-intent="quiet"]) {')
+    for (const at of [resting, pressed]) expect(at).toBeGreaterThan(-1)
+    for (const after of [muted, flat]) expect(after).toBeGreaterThan(Math.max(resting, pressed))
+  })
+
+  it('in a confirmation fills the safe choice and draws a destructive one as words and an edge, which stand alone keeps (#244)', () => {
+    const css = sheet('studio.css')
+    const rule = (selector: string) => {
+      const at = css.indexOf(`\n${selector} {`)
+      expect(at, selector).toBeGreaterThan(-1)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    const safe = rule('.desk-alert-actions:has(> .desk-button[data-intent="destructive"]) > .desk-button[data-intent="normal"]')
+    expect(safe).toContain('--studio-fill-h: var(--studio-hue-primary);')
+    expect(safe).toContain('background: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));')
+    expect(safe).toContain('color: var(--studio-on-fill);')
+    const line = 'oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger))'
+    const danger = rule('.desk-alert-actions > .desk-button[data-intent="destructive"]')
+    expect(danger).toContain(`border-color: ${line};`)
+    expect(danger).toContain(`color: ${line};`)
+    expect(danger).toContain('background: none;')
+    // under the pointer, a tint of its hue, never the fill a destructive button standing alone has
+    expect(rule('.desk-alert-actions > .desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled)')).not.toContain('--studio-fill-l')
   })
 
   it('leaves an empty desk\'s title in the on-wallpaper panel\'s ink, as Desk asks, not the colour Studio gives a hint\'s title', () => {
