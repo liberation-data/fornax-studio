@@ -170,6 +170,7 @@
       "fornax-command.cjs",
       "app-menu.cjs",
       "app-theme.cjs",
+      "other-apps.cjs",
       "about.cjs",
       "log.cjs",
       "external-links.cjs",

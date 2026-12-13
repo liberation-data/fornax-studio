@@ -33,15 +33,20 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   const appearance = app.settings?.appearance
   expect(typeof appearance === 'object' && appearance.scheme).toBe(true)
   expect(typeof appearance === 'object' && appearance.theme).toBeTruthy()
-  // Memory is the model budget, Studio's own; hosted, models run on the host's server, so there is none to set.
-  expect(app.settings?.sections?.map(s => s.id)).toEqual(['memory'])
+  // Memory is the model budget, Studio's own, and Other apps its switch; hosted, models run on the host's server, so neither.
+  expect(app.settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
   expect(studioApp(true, true).settings?.sections).toBeUndefined()
 })
 
-it('adds Other apps to Settings only while the backend runs its own server, and never hosted', () => {
+it('adds Other apps to Settings in the desktop app, where its switch is, or while the backend runs its own server; never hosted', () => {
   const placement = (inProcess?: boolean): Placement => ({ placement: 'server', server: 'http://127.0.0.1:54154', provided: false, valid: true, problem: null, local: 'on', features: {}, ...(inProcess == null ? {} : { inProcess }) })
   expect(studioApp(true, false, placement(true)).settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
-  expect(studioApp(true, false, placement()).settings?.sections?.map(s => s.id)).toEqual(['memory'])
+  // the desktop app has the switch (fornax-studio#248), with the server off too
+  expect(studioApp(true, false, placement()).settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
+  expect(studioApp(true, false, null).settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
+  // a browser, only while there is a server in the backend to tell of
+  expect(studioApp(false, false, placement(true)).settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
+  expect(studioApp(false, false, placement()).settings?.sections?.map(s => s.id)).toEqual(['memory'])
   expect(studioApp(true, true, placement(true)).settings?.sections).toBeUndefined()
 })
 
