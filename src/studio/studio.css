@@ -308,11 +308,7 @@ html, body { height: 100%; margin: 0; }
  * muted instead, on a flat ground.
  */
 .desk-button:disabled, .desk-segment:disabled, .desk-popup-button:disabled, .desk-popup-option[aria-disabled] { opacity: 1; color: var(--desk-muted); }
-/*
- * A button, popup or switch that isn't the accent shows its edge (fornax-studio#237): Desk draws it, and a button's hover,
- * from --desk-rule, here the theme's control edge. What can't be used now keeps the faint rule, below.
- */
-.desk-button:not(:disabled), .desk-popup-button:not(:disabled), .desk-toggle:not(:disabled) { --desk-rule: var(--studio-control-edge); }
+/* A button that can't be used now keeps the faint rule, where one that can has the theme's control edge (theme.css, #247). */
 .desk-button:disabled:not([data-intent="quiet"]) { border-color: var(--desk-rule); background: color-mix(in srgb, var(--desk-ink) 5%, var(--desk-surface)); box-shadow: none; }
 
 /* A window's word that what it shows is the desktop app's, in a browser. */
