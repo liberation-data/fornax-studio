@@ -284,8 +284,10 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
     for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
-  it('a button or switch that isn\'t the accent shows its edge on every surface (fornax-studio#237, #242)', () => {
-    for (const name of surfaces) expect(contrast(c('--studio-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
+  it('a control that can be used shows its edge on every surface and around a field (fornax-studio#237, #242, #247)', () => {
+    for (const name of surfaces) expect(contrast(c('--desk-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
+    // Desk edges a text field in it too (0.66.0, #247), around the field's own ground.
+    expect(contrast(c('--desk-control-edge'), c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
   })
   it('a filled button\'s words read on it, resting or pressed, and the fill shows on every surface (fornax-studio#244)', () => {
     const n = (name: string) => Number(t.get(name))
@@ -364,9 +366,10 @@ describe('theme.css', () => {
     for (const selector of onWall) expect(selector).toMatch(WALL_GATE)
   })
 
-  it('gives a button, popup or switch that can be used the theme\'s control edge, and one that can\'t the faint rule (#237)', () => {
+  it('leaves a control that can be used to Desk\'s control edge, which the theme sets, and gives one that can\'t the faint rule (#237, #247)', () => {
     const css = sheet('studio.css')
-    expect(css).toMatch(/\n\.desk-button:not\(:disabled\), \.desk-popup-button:not\(:disabled\), \.desk-toggle:not\(:disabled\) \{ --desk-rule: var\(--studio-control-edge\); \}/)
+    expect(css).not.toContain('--studio-control-edge')
+    expect(sheet('../../node_modules/@liberation-data/desk/dist/desk.css')).toContain('border: 1px solid var(--desk-control-edge, ')
     expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
   })
 
