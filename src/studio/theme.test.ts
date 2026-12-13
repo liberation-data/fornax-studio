@@ -1,10 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PALETTE, DEFAULT_WALL, PALETTES, SCHEME_KEY, THEME_KEY, THEME_SCRIPT, WALLS, choosePalette, chooseWall, currentPalette, currentWall, migrateMode, readPalette, readWall, showPalette, showWall, subscribePalette } from './theme'
 import { offersWall } from './Colours'
+import { HOST_ACCENT_TOKENS } from './hosted'
 
 const root = () => {
   const attributes = new Map<string, string>()
@@ -206,6 +207,19 @@ type Rgb = readonly [number, number, number]
 function color(theme: Map<string, string>, value: string, over: Rgb = [0, 0, 0]): Rgb {
   const ref = /^var\((--[\w-]+)\)$/.exec(value)
   if (ref) return color(theme, theme.get(ref[1] ?? '') ?? '', over)
+  const mixed = /^color-mix\(in oklch, (.+) (\S+), (var\(--[\w-]+\))\)$/.exec(value)
+  if (mixed) {
+    // theme.css's switches are all or nothing (the accent, #246), so the mix is one of its colours, as the browser draws it.
+    const share = /^var\((--[\w-]+)\)$/.exec(mixed[2] ?? '')?.[1]
+    const at = share ? theme.get(share) : mixed[2]
+    expect(['100%', '0%'], value).toContain(at)
+    return color(theme, (at === '100%' ? mixed[1] : mixed[3]) ?? '', over)
+  }
+  const lch = /^oklch\((\S+) (\S+) (\S+)\)$/.exec(value)
+  if (lch) {
+    const n = (v: string) => Number(/^var\((--[\w-]+)\)$/.exec(v) ? theme.get(v.slice(4, -1)) : v)
+    return oklch(n(lch[1] ?? ''), n(lch[2] ?? ''), n(lch[3] ?? ''))
+  }
   const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1]
   if (hex) return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb
   const rgb = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)%\)$/.exec(value)
@@ -238,8 +252,11 @@ const contrast = (a: Rgb, b: Rgb) => {
 
 // Each palette, and Fornax's with each wall (the neutral palette has none of its own: clay chosen there changes nothing).
 const LOOKS = [...PALETTES.map(palette => [palette, DEFAULT_WALL] as const), ...WALLS.filter(w => w !== DEFAULT_WALL).map(wall => ['fornax', wall] as const)]
-describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [mode as 'light' | 'dark', palette, wall] as const)))('%s, %s, %s wall', (mode, palette, wall) => {
+// The accent in the primary hue (#246), and at 0%, each palette's own, so going back is as readable as going on.
+const ACCENTS = ['100%', '0%'] as const
+describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) => ACCENTS.map(accent => [mode as 'light' | 'dark', palette, wall, accent] as const))))('%s, %s, %s wall, accent primary at %s', (mode, palette, wall, accent) => {
   const t = tokens(mode, palette, wall)
+  t.set('--studio-accent-primary', accent)
   const c = (name: string, over?: Rgb) => color(t, `var(${name})`, over)
   const surfaces = ['--desk-surface', '--desk-titlebar', '--desk-page'] as const
   // The wall's colours, top to bottom. On a picture (Fornax's palette), what sits on the wall sits on Desk's on-wallpaper
@@ -260,9 +277,10 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [
     // studio.css: a disabled button's words are muted, on a twentieth of the ink.
     expect(contrast(c('--desk-muted'), mix(c('--desk-ink'), 0.05, surface))).toBeGreaterThanOrEqual(4.5)
   })
-  it('a button in the accent reads, and links and the focus ring show', () => {
+  it('a button in the accent reads, links read, and the focus ring shows', () => {
     expect(contrast(c('--desk-on-accent'), c('--desk-accent'))).toBeGreaterThanOrEqual(4.5)
-    for (const name of surfaces) expect(contrast(c('--desk-accent'), c(name)), name).toBeGreaterThanOrEqual(3)
+    // Links in the primary hue are AA (#246); each palette's own accent, which going back restores, was held to 3:1.
+    for (const name of surfaces) expect(contrast(c('--desk-accent'), c(name)), name).toBeGreaterThanOrEqual(accent === '100%' ? 4.5 : 3)
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
     for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
@@ -290,11 +308,18 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [
     expect(contrast(line, mix(line, 0.12, c('--desk-surface'))), 'hovered').toBeGreaterThanOrEqual(4.5)
   })
   it('failures, notices and badges read', () => {
-    const surface = c('--desk-surface'), ember = c('--studio-ember')
+    const surface = c('--desk-surface'), accent = c('--studio-accent')
     expect(contrast(c('--desk-bad'), surface)).toBeGreaterThanOrEqual(4.5)
-    for (const share of [0.1, 0.14, 0.22]) expect(contrast(c('--desk-ink'), mix(ember, share, surface))).toBeGreaterThanOrEqual(7)
-    expect(contrast(c('--studio-on-ember'), ember)).toBeGreaterThanOrEqual(4.5)
+    for (const share of [0.1, 0.14, 0.22]) expect(contrast(c('--desk-ink'), mix(accent, share, surface))).toBeGreaterThanOrEqual(7)
+    expect(contrast(c('--studio-on-accent'), accent)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(c('--desk-badge-ink'), c('--desk-badge'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('a meter\'s fill shows on its track from end to end (#246)', () => {
+    // studio.css: the track is a tenth of the ink over the surface; the fill runs from the soft accent to the accent.
+    const track = mix(c('--desk-ink'), 0.1, c('--desk-surface'))
+    // The soft end is a lighter start, only to be told from the track; the accent end is held to what ember had (2.46 at its lowest), which the primary hue does not fall below.
+    expect(contrast(c('--studio-accent-soft'), track), 'soft').toBeGreaterThanOrEqual(1.5)
+    expect(contrast(c('--studio-accent'), track), 'accent').toBeGreaterThanOrEqual(2.4)
   })
   it('an error in the log reads, and so does what says the backend failed', () => {
     // studio.css's mixes.
@@ -394,6 +419,26 @@ describe('theme.css', () => {
     const row = /\.studio-models-tabs > \.desk-tabbar \{([^}]*)\}/.exec(sheet('studio.css'))?.[1] ?? ''
     expect(row).toMatch(/padding-inline:\s*calc\(var\(--desk-space-4\) - var\(--desk-space-3\)\)/)
     expect(row).not.toMatch(/margin|border/)
+  })
+
+  it('switches the accent to the primary hue in one place, so going back is one line (#246)', () => {
+    const css = sheet('theme.css')
+    expect(css.match(/--studio-accent-primary:/g)).toHaveLength(1)
+    expect(css).toContain('--studio-accent-primary: 100%;')
+    // Nothing else sets Desk's accent or badge, or Studio's: each palette gives only its own, for the switch to fall back to.
+    for (const name of ['--desk-accent', '--desk-on-accent', '--desk-badge', '--desk-badge-ink', '--studio-accent', '--studio-on-accent']) {
+      expect(css.match(new RegExp(`${name}:`, 'g')), name).toHaveLength(1)
+    }
+  })
+
+  it('keeps ember for the brand: only theme.css names it, as each palette\'s own and the accent\'s way back, and a host\'s accent covers every accent Studio\'s sheet reads (#246)', () => {
+    const others = readdirSync(import.meta.dirname).filter(f => /\.(css|tsx?)$/.test(f) && !/\.test\.tsx?$/.test(f) && f !== 'theme.css')
+    for (const file of others) expect(readFileSync(path.join(import.meta.dirname, file), 'utf8'), file).not.toMatch(/--studio(-on)?-ember/)
+    const reads = sheet('theme.css').match(/var\(--studio(-on)?-ember[\w-]*\)/g) ?? []
+    expect(reads.sort()).toEqual(['var(--studio-ember)', 'var(--studio-ember-soft)', 'var(--studio-on-ember)'])
+    const accents = new Set(sheet('studio.css').match(/--studio(-on)?-accent[\w-]*/g))
+    expect(accents.size).toBeGreaterThan(0)
+    for (const name of accents) expect(Object.keys(HOST_ACCENT_TOKENS), name).toContain(name)
   })
 
   it('says the same of the system\'s dark as of a chosen dark', () => {
