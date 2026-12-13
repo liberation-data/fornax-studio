@@ -132,6 +132,8 @@ const DOCK = [
   dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon(DOCK_ICONS.transcribe) }),
   dockSeparator('system'),
   dockItem({ id: 'memory', label: 'Memory', description: 'What is loaded, the memory in use, and a way to let go of it', icon: icon(DOCK_ICONS.memory) }),
+  // The desktop app's log; a browser has none to show, so it is there only in the desktop app (dockFor, #267).
+  dockItem({ id: 'logs', label: 'Logs', description: 'What Studio, its backend and its server say', icon: icon(DOCK_ICONS.logs) }),
   // Desk adds the gear and About after Memory, from the app's declaration.
 ]
 
@@ -161,11 +163,11 @@ function Studio({ hosted }: { hosted: boolean }) {
   const memoryWidget = useMemoryWidget(hosted ? null : openMemory, hosted ? null : about?.backend ?? null)
   const widgets = useMemo(() => (memoryWidget ? [memoryWidget] : []), [memoryWidget])
 
-  const menus = useMemo(() => studioMenus({ desk, title, refresh, widgets, hosted, onServer }), [refresh, widgets, hosted, onServer])
+  const menus = useMemo(() => studioMenus({ desk, refresh, widgets, hosted, onServer }), [refresh, widgets, hosted, onServer])
   // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio, each
   // glyph a picture in the host's dock ink, on the host's own tile (#165).
   const hostImages = useHostDockImages(hosted)
-  const dock = useMemo(() => badged(hosted ? withHostImages(dockFor(true), hostImages) : dockFor(false), unseen), [unseen, hosted, hostImages])
+  const dock = useMemo(() => badged(hosted ? withHostImages(dockFor(true), hostImages) : dockFor(false, hasLogs()), unseen), [unseen, hosted, hostImages])
 
   return (
     <div className="studio">
@@ -219,8 +221,12 @@ export function renderHostedWindow(id: string): ReactNode {
   return shownWhen(true)(id) ? renderWindow(id) : null
 }
 
-/** The dock, hosted or not: hosted, without the work it has no place for. */
-export const dockFor = (hosted: boolean) => (hosted ? DOCK.filter(entry => entry.type !== 'item' || shownWhen(true)(entry.id)) : DOCK)
+/** Whether the desktop app gives Studio its log to show. */
+const hasLogs = () => typeof window !== 'undefined' && window.studioNative?.logs != null
+
+/** The dock, hosted or not: hosted, without the work it has no place for; Logs only where there is a log to show. */
+export const dockFor = (hosted: boolean, logs = false) =>
+  DOCK.filter(entry => entry.type !== 'item' || ((!hosted || shownWhen(true)(entry.id)) && (logs || entry.id !== 'logs')))
 
 export function App() {
   const hosted = useMemo(isHosted, [])

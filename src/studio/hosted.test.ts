@@ -64,14 +64,12 @@ describe('hosted', () => {
     }
   })
 
-  it('offers no Memory and no unloading in its one menu, and only its windows under its Window header (#114)', () => {
-    const titles = (id: string) => id
-    const menus = studioMenus({ desk: createDesk(), title: titles, refresh: () => {}, widgets: [], hosted: true })
+  it('offers no Memory and no unloading in its one menu, and no windows: they open from the host\'s dock (#114, #267)', () => {
+    const menus = studioMenus({ desk: createDesk(), refresh: () => {}, widgets: [], hosted: true })
     expect(menus.map(menu => menu.id)).toEqual(['studio'])
     const labels: string[] = (typeof menus[0]!.items === 'function' ? menus[0]!.items() : menus[0]!.items).flatMap(item => ('label' in item && item.label ? [item.label] : []))
-    expect(labels.slice(0, 2)).toEqual(['Reload the Cache', 'Window'])
-    expect(labels).toEqual(expect.arrayContaining(['models', 'chat', 'image', 'song', 'inspect', 'transcribe', 'logs']))
-    expect(labels.some(label => ['video', 'memory', 'Memory…', 'Unload Every Model'].includes(label))).toBe(false)
+    expect(labels.slice(0, 2)).toEqual(['Reload the Cache', 'Arrange'])
+    expect(labels.some(label => ['models', 'chat', 'logs', 'video', 'memory', 'Memory…', 'Unload Every Model', 'Window'].includes(label))).toBe(false)
   })
 
   it('opens from ?open= only the windows it has, so a link can’t bring back video or Memory', () => {

@@ -191,7 +191,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   use. Unload one (a pinned one asks first), or all that aren't in use or pinned. A Desk widget in the desk's top right corner says the same in brief, with
   the GPU engine, and opens this window; with a Fornax4j server, and hosted, it says what is loaded on the server, by
   Studio or any other client, and the memory it holds there, KV cache included (its files' size is in the tooltip; from
-  a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Window → Widgets in front**,
+  a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
@@ -209,7 +209,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
   engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
-- **Logs** (Window menu): what the app, its backend and its server say, live: follow or pause, search, filter by level and
+- **Logs** (in the dock, in the desktop app): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
   backend fails to start, this window opens with the reason.
 
@@ -266,8 +266,8 @@ no secret, so it works with a backend and dev server started on their own.
 A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
-gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, then its Window and Help items under
-headers, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Window and Help. Hosted, Studio has every window but Video, which no server makes, and Memory, whose meters are this machine's: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
+gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, Arrange, then its Help links under a
+header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs, which only the desktop app has: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
 
 | Field | |
 |---|---|
