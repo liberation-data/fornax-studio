@@ -54,6 +54,7 @@ describe('sharingWords', () => {
 
   it('says FORNAX_STUDIO_ENGINE wins, or that FORNAX_SERVER leaves the switch nothing to do', () => {
     expect(sharingWords({ saved: false, now: true, by: 'environment' })).toContain('FORNAX_STUDIO_ENGINE turns this on')
+    expect(sharingWords({ saved: true, now: false, by: 'environment' })).toContain('FORNAX_STUDIO_ENGINE turns this off')
     expect(sharingWords({ saved: true, now: false, by: 'fornax-server' })).toContain('FORNAX_SERVER')
   })
 })
