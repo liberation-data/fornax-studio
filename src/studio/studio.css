@@ -263,13 +263,10 @@ html, body { height: 100%; margin: 0; }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
 
 /*
- * The primary action in a place is Desk's default intent, filled in the accent (fornax-studio#262), its hovered and pressed
- * steps Desk's own (desk#243, desk#249). A destructive one is filled in the danger colour (theme.css), in a confirmation as
- * anywhere; Desk moves a destructive label towards the ink on its tinted hover, so on Studio's fill the words stay its own.
- * Before the rules for what can't be used now, which flatten them.
+ * The primary action in a place is Desk's default intent, filled in the accent (fornax-studio#262), and a destructive one
+ * Desk's destructive intent, filled in --desk-bad-fill (desk#250), in a confirmation as anywhere: their hovered and pressed
+ * steps are Desk's own. Before the rules for what can't be used now, which flatten them.
  */
-.desk-button[data-intent="destructive"] { border-color: var(--studio-danger); background: var(--studio-danger); color: var(--studio-on-danger); }
-.desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) { border-color: var(--studio-danger-pressed); background: var(--studio-danger-pressed); color: var(--studio-on-danger); }
 /*
  * What can't be used now, still readable: the desk fades it (opacity .45), which takes its text under 3:1. Its words are
  * muted instead, on a flat ground.
