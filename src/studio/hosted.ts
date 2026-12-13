@@ -35,10 +35,15 @@ export const HOST_ACCENT_TOKENS: Readonly<Record<string, string>> = {
   '--studio-on-accent': 'var(--desk-on-accent)',
 }
 
-/** Studio's destructive fill, from a host's danger colour while its theme is worn (#262): pressed, a step darker. */
+/**
+ * Studio's destructive fill, from a host's danger colour while its theme is worn (#262). A host draws words in that colour
+ * on its surface, so its surface is the words on the fill, white or dark as the host's mode needs; pressed, a step towards
+ * its ink, which only widens that.
+ */
 export const HOST_DANGER_TOKENS: Readonly<Record<string, string>> = {
   '--studio-danger': 'var(--desk-bad)',
-  '--studio-danger-pressed': 'color-mix(in srgb, var(--desk-bad) 85%, #000)',
+  '--studio-danger-pressed': 'color-mix(in srgb, var(--desk-bad) 88%, var(--desk-ink))',
+  '--studio-on-danger': 'var(--desk-surface)',
 }
 
 /** The root's attribute that says the host gave a wallpaper: Studio's own wall is then not drawn over it (theme.css). */

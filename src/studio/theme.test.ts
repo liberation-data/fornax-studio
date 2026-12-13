@@ -5,7 +5,7 @@ import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PALETTE, DEFAULT_WALL, PALETTES, SCHEME_KEY, THEME_KEY, THEME_SCRIPT, WALLS, choosePalette, chooseWall, currentPalette, currentWall, migrateMode, readPalette, readWall, showPalette, showWall, subscribePalette } from './theme'
 import { offersWall } from './Colours'
-import { HOST_ACCENT_TOKENS } from './hosted'
+import { HOST_ACCENT_TOKENS, HOST_DANGER_TOKENS } from './hosted'
 
 const root = () => {
   const attributes = new Map<string, string>()
@@ -272,6 +272,18 @@ it.each(['light', 'dark'] as const)('a hosted Studio\'s controls show Desk\'s ed
   const edge = deskControlEdge(c('--desk-ink'), c('--desk-surface'))
   for (const name of ['--desk-surface', '--desk-titlebar', '--desk-page', '--desk-ground']) expect(contrast(edge, c(name)), name).toBeGreaterThanOrEqual(3)
   expect(contrast(edge, c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
+})
+
+// A host's danger colour is one its words are drawn in on its surface, so its surface reads on it as a fill (#262).
+it.each(['light', 'dark'] as const)('a hosted Studio\'s destructive button reads in the host\'s danger colour, resting or pressed, %s (#262)', mode => {
+  const host = tokens(mode, 'fornax', 'embers', true, DESK_SHEET)
+  const c = (name: string) => color(host, `var(${name})`)
+  expect(HOST_DANGER_TOKENS['--studio-danger']).toBe('var(--desk-bad)')
+  const words = color(host, HOST_DANGER_TOKENS['--studio-on-danger'] ?? '')
+  const pressed = /^color-mix\(in srgb, var\(--desk-bad\) (\d+)%, var\(--desk-ink\)\)$/.exec(HOST_DANGER_TOKENS['--studio-danger-pressed'] ?? '')
+  expect(pressed, 'pressed: the host\'s danger a step towards its ink').not.toBeNull()
+  expect(contrast(words, c('--desk-bad')), 'resting').toBeGreaterThanOrEqual(4.5)
+  expect(contrast(words, mix(c('--desk-bad'), Number(pressed?.[1]) / 100, c('--desk-ink'))), 'pressed').toBeGreaterThanOrEqual(4.5)
 })
 
 // Each palette, and Fornax's with each wall (the neutral palette has none of its own: clay chosen there changes nothing).

@@ -26,6 +26,9 @@ describe('the Memory window', () => {
     for (const shown of ['one', 'two', 'Idle', 'Working', '1.00\u00a0KB of 4.00\u00a0KB', 'VRAM, card0']) expect(html).toContain(shown)
     expect(html).not.toMatch(/coming|pretend/)
     expect(button(html, 'Unload All')).not.toContain('disabled')
+    // Unloading is destructive, filled in the danger colour (#262): a row's and Unload All
+    expect(button(html, 'Unload All')).toContain('data-intent="destructive"')
+    expect(button(html, 'Unload')).toContain('data-intent="destructive"')
   })
   it('says the backend is down', () => {
     given({ problem: 'HTTP 502' })

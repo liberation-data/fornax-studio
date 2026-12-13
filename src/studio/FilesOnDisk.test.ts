@@ -181,6 +181,7 @@ describe('the files on disk, as they are used', () => {
     await settle()
     const partial = table().rows[1]!
     expect(buttonsOf(table().rows[0]).map(b => b.props.children)).toEqual(['Delete'])
+    expect(buttonsOf(table().rows[0])[0]!.props.intent, 'Delete is destructive (#262)').toBe('destructive')
     press(partial, 'Resume')
     render()
     expect(started.map(s => s.id)).toEqual(['o/m:m-Q8_0.gguf'])

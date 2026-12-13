@@ -31,10 +31,10 @@
   --studio-on-danger: var(--studio-on-fill);
   /*
    * The accent (fornax-studio#246): radio dots, the focus ring, links, selection, and Studio's own highlights (the
-   * loaded dot, meters, pins, tints, the dock badge) in the primary hue. Desk's accent is at a lightness of its own, per
-   * theme, for links on a surface and the focus ring on the wall (0.72 in dark, for the clay wall); Studio's is at the
-   * fill's, for what glows or is filled. Ember stays the logo's. To go back, set --studio-accent-primary to 0%: each
-   * palette's own accent below (ember, or the neutral set's blue) returns.
+   * loaded dot, meters, pins, tints, the dock badge) in each palette's own accent below (ember, or the neutral set's blue),
+   * as Jasper asked back (#262). Set --studio-accent-primary to 100% for the primary hue instead: Desk's accent is then at a
+   * lightness of its own, per theme, for links on a surface and the focus ring on the wall (0.72 in dark, for the clay
+   * wall), and Studio's at the fill's, for what glows or is filled.
    */
   --studio-accent-primary: 0%;
   --studio-accent-l: 0.54;
