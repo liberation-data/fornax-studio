@@ -4,6 +4,7 @@ import { Button, PopUpButton, TextField, Toggle } from '@liberation-data/desk/re
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EMPTY, SOURCES, added, asText, backendProblem, behind, blocks, clock, earlier, resumed, scrollKey, shown } from './logLines'
 import type { Backend, Filter, Held, Line } from './logLines'
+import { isHosted } from './hosted'
 
 /** Lines that have not changed are not drawn again; those out of sight are not laid out (content-visibility). */
 const Block = memo(function Block({ lines }: { lines: readonly Line[] }) {
@@ -22,10 +23,19 @@ const Block = memo(function Block({ lines }: { lines: readonly Line[] }) {
 
 const ALL: Filter = { search: '', level: 'all', source: 'all' }
 
+/**
+ * Why there is no log to show: hosted, the log is the host's server's, which this host doesn't share (fornax-studio#266;
+ * one that does, through Desk's host bridge, comes with desk#245); else this is a browser, and the server, run from a
+ * terminal, says it there.
+ */
+export const noLogWords = (hosted: boolean): string => hosted
+  ? 'This workspace’s host doesn’t share the server’s log.'
+  : 'The log is the desktop app’s, and this is a browser: a server run from a terminal says it there.'
+
 /** The Logs window: the app's log, live. */
 export function Logs() {
   const native = typeof window === 'undefined' ? undefined : window.studioNative?.logs
-  if (!native) return <p className="studio-browser-note">The log is the desktop app&apos;s, and this is a browser: a server run from a terminal says it there.</p>
+  if (!native) return <p className="studio-browser-note">{noLogWords(isHosted())}</p>
   return <LogView native={native} />
 }
 

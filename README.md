@@ -212,7 +212,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
 - **Logs** (in the dock, in the desktop app): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
-  backend fails to start, this window opens with the reason.
+  backend fails to start, this window opens with the reason. Hosted, it says the host doesn't share the server's log
+  (fornax-studio#266).
 
 Each window's model picker lists the models of its kind in the cache, the loaded ones first, then those loading. One not
 loaded says it loads when used, and about how long its last load took. The chosen model's light is on the picker (green loaded,
