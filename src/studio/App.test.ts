@@ -40,7 +40,8 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   expect(typeof appearance === 'object' && appearance.theme).toBeTruthy()
   // Memory is the model budget, Studio's own, and Other apps its switch; hosted, models run on the host's server, so neither.
   expect(app.settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
-  expect(studioApp(true, true).settings?.sections).toBeUndefined()
+  // Hosted, one section, which says the host's theme applies: Desk hides Appearance's rows there (#268).
+  expect(studioApp(true, true).settings?.sections?.map(s => s.id)).toEqual(['hosted-appearance'])
 })
 
 it('adds Other apps to Settings in the desktop app, where its switch is, or while the backend runs its own server; never hosted', () => {
@@ -52,7 +53,7 @@ it('adds Other apps to Settings in the desktop app, where its switch is, or whil
   // a browser, only while there is a server in the backend to tell of
   expect(studioApp(false, false, placement(true)).settings?.sections?.map(s => s.id)).toEqual(['memory', 'other-apps'])
   expect(studioApp(false, false, placement()).settings?.sections?.map(s => s.id)).toEqual(['memory'])
-  expect(studioApp(true, true, placement(true)).settings?.sections).toBeUndefined()
+  expect(studioApp(true, true, placement(true)).settings?.sections?.map(s => s.id)).toEqual(['hosted-appearance'])
 })
 
 const about = () => renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(), children: createElement(StudioProvider, null, createElement(AboutContent)) }))

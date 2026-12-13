@@ -78,10 +78,11 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
   legal: 'Fornax4j is open source, under the Apache License 2.0. © Liberation Data',
   settings: {
     appearance: { scheme: true, theme: <Colours /> },
-    // Hosted, models run on the host's server, whose budget isn't Studio's to set.
+    // Hosted, models run on the host's server, whose budget isn't Studio's to set, and Desk hides every Appearance row,
+    // as the host's theme applies: so Settings says that plainly, and is listed in the host's Settings with it (#268).
     // Other apps: in the desktop app its switch (fornax-studio#248); and while the backend runs its models on a Fornax4j
     // Server of its own, which they can use too, its address and key.
-    ...(hosted ? {} : {
+    ...(hosted ? { sections: [HOSTED_APPEARANCE] } : {
       sections: [
         { id: 'memory', title: 'Memory', content: <MemorySettings /> },
         ...(desktop || placement?.inProcess ? [{ id: 'other-apps', title: 'Other apps', content: <OtherAppsSettings placement={placement} /> }] : []),
@@ -89,6 +90,14 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
     }),
   },
 })
+
+/** Hosted Studio's one Settings section: what Appearance would hold is the host's here (#268). */
+export const HOSTED_APPEARANCE = {
+  id: 'hosted-appearance',
+  title: 'Appearance',
+  note: 'In this workspace Studio wears the host’s theme: light or dark, colours and text size come from the host, and change in the host’s Settings.',
+  content: null,
+}
 
 function infoOf(id: string): ReactNode {
   if (id === 'models') return 'What in the Hugging Face cache Fornax can run: every GGUF chat model, and the image, song, video, vision and transcription presets whose files are all downloaded. Fornax’s ModelPool keeps what is loaded between uses, within a memory budget.'
