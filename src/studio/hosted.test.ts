@@ -189,30 +189,14 @@ describe('the host’s theme', () => {
     for (const name of [...Object.keys(HOST_ACCENT_TOKENS), '--desk-badge-ink']) expect(set.has(name), name).toBe(false)
   })
 
-  it('edges Studio’s controls in the host’s control edge, or Desk’s own from the host’s colours where it gives none (#237, #247)', () => {
+  it('leaves the control edge to the host or to Desk, which draws its own from the colours worn (#257)', () => {
     const { set, root } = styled()
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
-    // An invalid token: Desk's controls fall back to its default, half the host's ink on its surface.
-    expect(set.get('--desk-control-edge')).toBe('initial')
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-control-edge': '#556', '--desk-surface': '#111' } }, root)
-    expect(set.get('--desk-control-edge')).toBe('#556')
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
-    expect(set.get('--desk-control-edge')).toBe('initial')
-  })
-
-  it('keeps Studio’s control edge where the host gives neither ink nor surface, as its surfaces are then Studio’s own (#247)', () => {
-    const { set, root } = styled()
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f' } }, root)
-    expect(set.has('--desk-control-edge')).toBe(false)
-    wearHostTheme({ mode: 'light', look: 'mac', tokens: {} }, root)
-    expect(set.has('--desk-control-edge')).toBe(false)
-    // The host's own edge, which Desk takes off again, leaves Studio's too; ink alone is the host's colours.
+    for (const tokens of [{ '--desk-surface': '#111' }, { '--desk-ink': '#eee' }, {}] as Record<string, string>[]) {
+      wearHostTheme({ mode: 'dark', look: 'mac', tokens }, root)
+      expect(set.has('--desk-control-edge'), JSON.stringify(tokens)).toBe(false)
+    }
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-control-edge': '#556' } }, root)
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f' } }, root)
-    expect(set.has('--desk-control-edge')).toBe(false)
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-ink': '#eee' } }, root)
-    expect(set.get('--desk-control-edge')).toBe('initial')
+    expect(set.get('--desk-control-edge')).toBe('#556')
   })
 
   it('says on the root whether the host gave a wallpaper, for the desk to show it in place of Studio’s wall', () => {
