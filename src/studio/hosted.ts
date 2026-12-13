@@ -26,13 +26,19 @@ export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fo
 
 /**
  * Studio's own colours that follow the host's accent while its theme is worn (fornax-studio#188): inside a workspace
- * Studio's own accent (the primary hue, theme.css) reads as a stray colour, so badges, tints and meters take the host's
- * accent as Desk's controls do. Studio's orange is its brand alone: its icon, and its wall's glow where the host shows no wallpaper.
+ * Studio's own accent (its palette's, theme.css) reads as a stray colour, so badges, tints and meters take the host's
+ * accent as Desk's controls do. Studio's orange stays in its icon, and its wall's glow where the host shows no wallpaper.
  */
 export const HOST_ACCENT_TOKENS: Readonly<Record<string, string>> = {
   '--studio-accent': 'var(--desk-accent)',
   '--studio-accent-soft': 'color-mix(in srgb, var(--desk-accent) 60%, var(--desk-surface))',
   '--studio-on-accent': 'var(--desk-on-accent)',
+}
+
+/** Studio's destructive fill, from a host's danger colour while its theme is worn (#262): pressed, a step darker. */
+export const HOST_DANGER_TOKENS: Readonly<Record<string, string>> = {
+  '--studio-danger': 'var(--desk-bad)',
+  '--studio-danger-pressed': 'color-mix(in srgb, var(--desk-bad) 85%, #000)',
 }
 
 /** The root's attribute that says the host gave a wallpaper: Studio's own wall is then not drawn over it (theme.css). */
@@ -79,6 +85,9 @@ export function wearHostTheme(theme: DeskTheme, root?: HTMLElement): void {
   // A host's badge ink without its badge is for a badge Studio does not wear, so the accent's ink wins over it.
   if (accent && !tokens['--desk-badge']?.trim()) on.style.setProperty('--desk-badge-ink', 'var(--desk-on-accent)')
   else if (!tokens['--desk-badge-ink']?.trim()) on.style.removeProperty('--desk-badge-ink')
+  // A destructive button is filled in the host's own danger colour where it gives one, else Studio's red (#262).
+  if (tokens['--desk-bad']?.trim()) for (const [name, value] of Object.entries(HOST_DANGER_TOKENS)) on.style.setProperty(name, value)
+  else for (const name of Object.keys(HOST_DANGER_TOKENS)) on.style.removeProperty(name)
   // An empty one draws nothing, so Studio's wall stays; Desk lets the wallpaper field win over the token.
   if ((theme.wallpaper ?? tokens['--desk-wallpaper'])?.trim()) on.setAttribute(HOST_WALLPAPER, '')
   else on.removeAttribute(HOST_WALLPAPER)

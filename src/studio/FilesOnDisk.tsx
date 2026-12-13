@@ -147,7 +147,7 @@ export function filesTable(files: ModelFiles, rows: readonly FileRow[], { label,
         return (
           <span className="studio-file-actions">
             {can.resume && <Button size="small" disabled={busy} onClick={() => { if (r.partial) files.resume(r.partial.resume) }}>Resume</Button>}
-            {can.delete && <Button size="small" intent="quiet" disabled={busy} onClick={() => files.ask(r)}>Delete</Button>}
+            {can.delete && <Button size="small" intent="destructive" disabled={busy} onClick={() => files.ask(r)}>Delete</Button>}
           </span>
         )
       },

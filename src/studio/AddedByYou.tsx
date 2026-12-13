@@ -95,7 +95,7 @@ export function AddedByYou({ models, progress, failures, downloaded, pulling = N
     {
       key: 'action', header: <span className="studio-sr">Actions</span>, width: '10rem', align: 'end',
       render: m => progress[m.ref]
-        ? <Button size="small" onClick={() => onCancel(m)} aria-label={`Cancel downloading ${m.ref}`}>Cancel</Button>
+        ? <Button size="small" intent="destructive" onClick={() => onCancel(m)} aria-label={`Cancel downloading ${m.ref}`}>Cancel</Button>
         : (
           <span className="studio-added-actions">
             {!downloaded(m) && <Button size="small" onClick={() => onGet(m)} aria-label={`Get ${m.ref}`}>Get</Button>}

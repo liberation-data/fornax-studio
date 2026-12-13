@@ -11,9 +11,10 @@
   --studio-ember-soft: #e2a33b;
   --studio-on-ember: #1b0f08;
   /*
-   * The filled buttons' colours (fornax-studio#244), from the realm folders in Worlds' Apps window: a hue each, and the
-   * lightness and chroma steps they are drawn at, the same in light and dark, so a later Desk --desk-hue-* takes them as
-   * they are. 0.57 holds white words at 4.5:1 and the fill at 3:1 on every surface; a hovered or pressed one is a step darker.
+   * Hues from the realm folders in Worlds' Apps window (fornax-studio#244): the primary, which the accent takes when
+   * --studio-accent-primary is 100%, and the danger, which fills a destructive button (#262); with the lightness and chroma
+   * steps they are drawn at, the same in light and dark, so a later Desk --desk-hue-* takes them as they are. 0.57 holds
+   * white words at 4.5:1 and the fill at 3:1 on every surface; a hovered or pressed one is a step darker.
    */
   --studio-hue-primary: 300;
   --studio-hue-danger: 15;
@@ -21,8 +22,13 @@
   --studio-fill-l-pressed: 0.5;
   --studio-fill-c: 0.17;
   --studio-on-fill: #ffffff;
-  /* Words and an edge in a hue, with no fill (a destructive choice in a confirmation): its own lightness, per theme. */
-  --studio-line-l: 0.54;
+  /*
+   * A destructive button's fill (fornax-studio#262): the danger hue at the fill's steps, white words on it at rest and
+   * pressed. Hosted, the host's own danger colour where it gives one (hosted.ts).
+   */
+  --studio-danger: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-hue-danger));
+  --studio-danger-pressed: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-hue-danger));
+  --studio-on-danger: var(--studio-on-fill);
   /*
    * The accent (fornax-studio#246): radio dots, the focus ring, links, selection, and Studio's own highlights (the
    * loaded dot, meters, pins, tints, the dock badge) in the primary hue. Desk's accent is at a lightness of its own, per
@@ -30,7 +36,7 @@
    * fill's, for what glows or is filled. Ember stays the logo's. To go back, set --studio-accent-primary to 0%: each
    * palette's own accent below (ember, or the neutral set's blue) returns.
    */
-  --studio-accent-primary: 100%;
+  --studio-accent-primary: 0%;
   --studio-accent-l: 0.54;
   --studio-ink-on-accent: #ffffff;
   --desk-accent: color-mix(in oklch, oklch(var(--studio-accent-l) var(--studio-fill-c) var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-own-accent));
@@ -63,7 +69,7 @@
    * Studio sets none but the welcome's, on its own wall (#258, below), and Desk's own, its ink on its surface, holds 3:1 on
    * every Studio surface (theme.test.ts).
    */
-  --studio-own-accent: #bd4910;
+  --studio-own-accent: #b5460f;
   --studio-own-on-accent: #ffffff;
   --desk-field-bg: #ffffff;
   --desk-dock-glass: rgb(251 246 242 / 72%);
@@ -82,7 +88,6 @@
     --desk-ink: #f7ece5;
     --desk-muted: #c7ab9d;
     --desk-rule: #3d291f;
-    --studio-line-l: 0.7;
     --studio-ink-on-accent: #1b0f09;
     --studio-accent-l: 0.72;
     --studio-own-accent: #ff8a3d;
@@ -104,7 +109,6 @@
   --desk-ink: #f7ece5;
   --desk-muted: #c7ab9d;
   --desk-rule: #3d291f;
-  --studio-line-l: 0.7;
   --studio-ink-on-accent: #1b0f09;
   --studio-accent-l: 0.72;
   --studio-own-accent: #ff8a3d;
@@ -177,7 +181,6 @@
     --desk-ink: #eceef1;
     --desk-muted: #a9b0bb;
     --desk-rule: #383b42;
-    --studio-line-l: 0.7;
     --studio-ink-on-accent: #1b0f09;
     --studio-accent-l: 0.72;
     --studio-own-accent: #7db0ff;
@@ -205,7 +208,6 @@
   --desk-ink: #eceef1;
   --desk-muted: #a9b0bb;
   --desk-rule: #383b42;
-  --studio-line-l: 0.7;
   --studio-ink-on-accent: #1b0f09;
   --studio-accent-l: 0.72;
   --studio-own-accent: #7db0ff;

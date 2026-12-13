@@ -31,7 +31,7 @@ export function Colours() {
         onChange={choosePalette}
         options={[
           { value: 'fornax', label: 'Fornax', description: 'Fired clay, ember and soot' },
-          { value: 'neutral', label: 'Neutral', description: 'Greys, on a plain wall' },
+          { value: 'neutral', label: 'Neutral', description: 'Greys and a blue' },
         ]}
       />
       {offersWall(palette, onHostWallpaper) && (

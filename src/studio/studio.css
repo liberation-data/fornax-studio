@@ -263,46 +263,16 @@ html, body { height: 100%; margin: 0; }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
 
 /*
- * The primary (Desk's default intent) and destructive buttons, filled in the realm folders' colours (fornax-studio#244,
- * theme.css). Before the rules for what can't be used now, which flatten them as they do every button.
+ * The primary action in a place is Desk's default intent, filled in the accent (fornax-studio#262): under the pointer a step
+ * towards the ink, which keeps its words AA where Desk's lighter step does not. A destructive one is filled in the danger
+ * colour (theme.css), in a confirmation as anywhere. Before the rules for what can't be used now, which flatten them.
  */
-.desk-button[data-intent="default"], .desk-button[data-intent="destructive"] {
-  --studio-fill-h: var(--studio-hue-primary);
-  border-color: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
-  background: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
-  color: var(--studio-on-fill);
+.desk-button[data-intent="default"]:is(:hover, :active):not(:disabled) {
+  border-color: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));
+  background: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));
 }
-.desk-button[data-intent="destructive"] { --studio-fill-h: var(--studio-hue-danger); }
-.desk-button[data-intent="default"]:is(:hover, :active):not(:disabled),
-.desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) {
-  border-color: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
-  background: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
-}
-
-/*
- * In a confirmation the safe choice is the one that looks inviting (fornax-studio#244, as Jasper asked): Desk's Alert puts
- * focus on Cancel and leaves Return there when the action is destructive, so Cancel is filled in the primary colour, and
- * the destructive action is its hue in words and an edge, with no fill. A destructive button that stands alone keeps its fill.
- */
-.desk-alert-actions:has(> .desk-button[data-intent="destructive"]) > .desk-button[data-intent="normal"] {
-  --studio-fill-h: var(--studio-hue-primary);
-  border-color: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
-  background: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
-  color: var(--studio-on-fill);
-}
-.desk-alert-actions:has(> .desk-button[data-intent="destructive"]) > .desk-button[data-intent="normal"]:is(:hover, :active):not(:disabled) {
-  border-color: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
-  background: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
-}
-.desk-alert-actions > .desk-button[data-intent="destructive"] {
-  border-color: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger));
-  background: none;
-  color: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger));
-}
-.desk-alert-actions > .desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) {
-  border-color: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger));
-  background: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger) / 12%);
-}
+.desk-button[data-intent="destructive"] { border-color: var(--studio-danger); background: var(--studio-danger); color: var(--studio-on-danger); }
+.desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) { border-color: var(--studio-danger-pressed); background: var(--studio-danger-pressed); }
 /*
  * What can't be used now, still readable: the desk fades it (opacity .45), which takes its text under 3:1. Its words are
  * muted instead, on a flat ground.

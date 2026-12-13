@@ -122,8 +122,8 @@ function KindRow({ m, several, server, can, busy, failure, underway, act }: {
   const download = m.download ? modelDetail(m, server) : null
   const sizes = offersContext(m)
   const loadButton = m.loaded
-    ? <Button size="small" disabled={m.inUse || busy} onClick={() => (m.pinned ? act.ask(m.id, 'unload') : act.unload(m.id))}>Unload</Button>
-    : <Button size="small" disabled={reason !== null || m.loading || busy}
+    ? <Button size="small" intent="destructive" disabled={m.inUse || busy} onClick={() => (m.pinned ? act.ask(m.id, 'unload') : act.unload(m.id))}>Unload</Button>
+    : <Button size="small" intent="default" disabled={reason !== null || m.loading || busy}
       onClick={() => (sizes ? act.size(m.id, 'load') : act.load(m.id))}>{sizes ? 'Load…' : 'Load'}</Button>
   // a loaded model is pinned with the context it has; one not loaded asks which, as Load does
   // a pinned model is unpinned, or unloaded, only once the person has said so (#97)
