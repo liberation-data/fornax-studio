@@ -37,4 +37,7 @@ contextBridge.exposeInMainWorld('studioNative', {
   // The key other apps use with the server in the backend: whether there is one, and a copy to the clipboard; never the key.
   serverKey: () => ipcRenderer.invoke('studio:server-key'),
   copyServerKey: () => ipcRenderer.invoke('studio:server-key-copy'),
+  // Settings → Other apps' switch: what is saved, what this start runs and who chose it, and saving for the next start.
+  otherApps: () => ipcRenderer.invoke('studio:other-apps'),
+  saveOtherApps: on => ipcRenderer.invoke('studio:other-apps-save', on),
 });

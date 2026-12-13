@@ -14,6 +14,7 @@ const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
+const { otherApps } = require('./other-apps.cjs');
 const { external, keepOnPage } = require('./external-links.cjs');
 
 const PORT = process.env.PORT ?? '5190';
@@ -102,7 +103,7 @@ const backendUrl = () => (['failed', 'stopped'].includes(backend.state) ? NOWHER
 // server mode.
 let appKeyKept = null;
 /*
- * With FORNAX_STUDIO_ENGINE=server the backend runs its models on a Fornax4j Server inside it (fornax4j#728), which
+ * With FORNAX_STUDIO_ENGINE=server, or Settings → Other apps' switch on (other-apps.cjs), the backend runs its models on a Fornax4j Server inside it (fornax4j#728), which
  * other apps on this computer may use with the key kept here (server-keys.cjs). The server reads its keys file only at
  * start, so it is written first. Studio starts whatever happens to the key: only other apps need it.
  */
@@ -134,9 +135,9 @@ async function startBackend() {
     }
     throw new Error(`Another server already answers at ${BACKEND}. Stop it, or set FORNAX_STUDIO_PORT to a free port.`);
   }
-  if (process.env.FORNAX_STUDIO_ENGINE === 'server') appKey();
+  if (sharing.engine.server) appKey();
   const roots = appRoots();
-  const { command, args, env } = backendCommand({ roots, port: BACKEND_PORT, parentPid: process.pid, secret: SECRET });
+  const { command, args, env } = backendCommand({ env: sharing.backendEnv(process.env), roots, port: BACKEND_PORT, parentPid: process.pid, secret: SECRET });
   log('[Electron] Starting the Fornax backend:', command, args.join(' '));
   backendProcess = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
   listen(backendProcess, 'backend');
@@ -408,6 +409,10 @@ ipcMain.handle('studio:hub-token-save', async (event, token) => {
   await sendToken(backendUrl(), set ? hubTokens.read() : null, SECRET);
   return { set, usable: hubTokens.usable() };
 });
+
+// Settings → Other apps' switch (fornax-studio#248): whether this start's backend runs its models on a server other apps
+// on this computer may use, and saving that for the next start.
+const sharing = otherApps({ dir: app.getPath('userData'), ipcMain, fromStudio });
 
 // The key other apps use, for Settings: the page learns whether there is one and can copy it, never read it.
 serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });

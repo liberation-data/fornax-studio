@@ -29,7 +29,7 @@ import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS } from './dockIcons'
 import { useHostDockImages, withHostImages } from './hostDock'
 import { MemorySettings } from './MemorySettings'
-import { OtherApps } from './OtherApps'
+import { OtherAppsSettings } from './OtherApps'
 import { loadPlacement } from './api'
 import type { Placement } from './api'
 import { limitsOfKind, roomyDesk } from './placement'
@@ -79,11 +79,12 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
   settings: {
     appearance: { scheme: true, theme: <Colours /> },
     // Hosted, models run on the host's server, whose budget isn't Studio's to set.
-    // Other apps, only while the backend runs its models on a Fornax4j Server of its own, which they can use too.
+    // Other apps: in the desktop app its switch (fornax-studio#248); and while the backend runs its models on a Fornax4j
+    // Server of its own, which they can use too, its address and key.
     ...(hosted ? {} : {
       sections: [
         { id: 'memory', title: 'Memory', content: <MemorySettings /> },
-        ...(placement?.inProcess ? [{ id: 'other-apps', title: 'Other apps', content: <OtherApps placement={placement} /> }] : []),
+        ...(desktop || placement?.inProcess ? [{ id: 'other-apps', title: 'Other apps', content: <OtherAppsSettings placement={placement} /> }] : []),
       ],
     }),
   },

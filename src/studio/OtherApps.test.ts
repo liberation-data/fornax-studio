@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Placement } from './api'
-import { OtherApps, otherAppsWords } from './OtherApps'
+import { OtherApps, OtherAppsSettings, otherAppsWords, sharingWords } from './OtherApps'
 
 const placement = (p: Partial<Placement> = {}): Placement => ({
   placement: 'server', server: 'http://127.0.0.1:54154', provided: false, valid: true, problem: null, local: 'on', features: {}, inProcess: true, ...p,
@@ -42,5 +42,28 @@ describe('OtherApps', () => {
     expect(html).toContain('Copy address')
     expect(html).not.toContain('Copy key')
     expect(html).toContain('role="status"')
+  })
+})
+
+describe('sharingWords', () => {
+  it('says what the next start takes when the switch was changed, and nothing when it is as running', () => {
+    expect(sharingWords({ saved: true, now: false, by: 'settings' })).toBe('From the next start: on.')
+    expect(sharingWords({ saved: false, now: true, by: 'settings' })).toBe('From the next start: off.')
+    expect(sharingWords({ saved: true, now: true, by: 'settings' })).toBeNull()
+  })
+
+  it('says FORNAX_STUDIO_ENGINE wins, or that FORNAX_SERVER leaves the switch nothing to do', () => {
+    expect(sharingWords({ saved: false, now: true, by: 'environment' })).toContain('FORNAX_STUDIO_ENGINE turns this on')
+    expect(sharingWords({ saved: true, now: false, by: 'environment' })).toContain('FORNAX_STUDIO_ENGINE turns this off')
+    expect(sharingWords({ saved: true, now: false, by: 'fornax-server' })).toContain('FORNAX_SERVER')
+  })
+})
+
+describe('OtherAppsSettings', () => {
+  it('has no switch in a browser, and tells of a server running in the backend', () => {
+    expect(renderToStaticMarkup(createElement(OtherAppsSettings, { placement: placement() }))).toContain('Copy address')
+    const off = renderToStaticMarkup(createElement(OtherAppsSettings, { placement: placement({ inProcess: undefined }) }))
+    expect(off).not.toContain('Let other apps use these models')
+    expect(off).not.toContain('Copy address')
   })
 })
