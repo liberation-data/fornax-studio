@@ -5,6 +5,7 @@ import { Logs, noLogWords } from './Logs'
 import { dockFor, hasLogs } from './App'
 
 const bridge = () => ({ version: 1, send: () => {}, onMessage: () => () => {}, token: () => null })
+const logs = { sources: async () => [], start: async () => null, stop: () => {}, older: async () => null, onLines: () => () => {} }
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -30,16 +31,25 @@ describe('Logs with no log to show (fornax-studio#266)', () => {
 
   it('hosted with logs to share, asks the host for them rather than saying it shares none', () => {
     vi.stubGlobal('window', {})
-    vi.stubGlobal('deskHost', { ...bridge(), logs: { sources: async () => [], start: async () => null, stop: () => {}, older: async () => null, onLines: () => () => {} } })
+    vi.stubGlobal('deskHost', { ...bridge(), logs })
     const html = renderToStaticMarkup(createElement(Logs))
     expect(html).toContain('Asking the host for its logs')
     expect(html).not.toContain('doesn’t share')
+  })
+
+  it('in the desktop app, shows its own log with the Source filter and Open File, whatever a host shares', () => {
+    vi.stubGlobal('deskHost', { ...bridge(), logs })
+    const own = { start: async () => null, stop: () => {}, older: async () => null, open: async () => '', onLines: () => () => {}, onBackend: () => () => {} }
+    vi.stubGlobal('window', { studioNative: { logs: own } })
+    const html = renderToStaticMarkup(createElement(Logs))
+    expect(html).toContain('Every source')
+    expect(html).toContain('Open File')
+    expect(html).not.toContain('Asking the host')
   })
 })
 
 describe('Logs in the dock (fornax-studio#266)', () => {
   const logsIn = (hosted: boolean) => dockFor(hosted, hasLogs(hosted)).some(entry => entry.type === 'item' && entry.id === 'logs')
-  const logs = { sources: async () => [], start: async () => null, stop: () => {}, older: async () => null, onLines: () => () => {} }
 
   it('hosted, is there when the host shares logs, and not when it shares none', () => {
     vi.stubGlobal('window', {})
