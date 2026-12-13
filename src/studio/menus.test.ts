@@ -155,7 +155,9 @@ describe('hosted, under a host whose bar has its own Window and Help (#114)', ()
     expect(shown.map(m => m.name)).toEqual(['Fornax4j Studio'])
     const labels = itemLabels(shown[0]!.menu)
     for (const window of ['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']) expect(labels).toContain(window)
-    expect(labels).toEqual(expect.arrayContaining(['Reload the Cache', 'Arrange', 'Status', ...HELP_LINKS.map(link => link.label)]))
+    expect(labels).toEqual(expect.arrayContaining(['Reload the Cache', 'Arrange', 'Status', 'Fornax4j Website', 'Report an Issue…']))
+    // In someone else's workspace Studio promotes nothing (#269).
+    expect(labels).not.toContain('Star Fornax4j on GitHub')
     expect(shown[0]!.menu.items.filter(i => i.type === 'header').map(i => i.label)).toEqual(['Window', 'Widgets in front', 'Help'])
   })
 
