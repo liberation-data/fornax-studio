@@ -263,11 +263,12 @@ html, body { height: 100%; margin: 0; }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
 
 /*
- * The primary action in a place is Desk's default intent, filled in the accent (fornax-studio#262): under the pointer a step
- * towards the ink, which keeps its words AA where Desk's lighter step does not. A destructive one is filled in the danger
- * colour (theme.css), in a confirmation as anywhere. Before the rules for what can't be used now, which flatten them.
+ * The primary action in a place is Desk's default intent, filled in the accent (fornax-studio#262); under the pointer Desk
+ * steps it away from its words (desk#243). Pressed, a step towards the ink: Desk's own pressed ground is a button's,
+ * which would leave the accent's words on near-white. A destructive one is filled in the danger colour (theme.css), in a
+ * confirmation as anywhere. Before the rules for what can't be used now, which flatten them.
  */
-.desk-button[data-intent="default"]:is(:hover, :active):not(:disabled) {
+.desk-button[data-intent="default"]:active:not(:disabled) {
   border-color: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));
   background: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));
 }

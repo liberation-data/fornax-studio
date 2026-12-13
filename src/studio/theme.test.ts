@@ -317,8 +317,11 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     expect(contrast(c('--desk-on-accent'), c('--desk-accent'))).toBeGreaterThanOrEqual(4.5)
     // Links are AA in either accent (#246, #262).
     for (const name of surfaces) expect(contrast(c('--desk-accent'), c(name)), name).toBeGreaterThanOrEqual(4.5)
-    // A primary button under the pointer: the accent a step towards the ink (studio.css, #262), its words still AA.
-    expect(contrast(c('--desk-on-accent'), mix(c('--desk-accent'), 0.88, c('--desk-ink'))), 'hovered').toBeGreaterThanOrEqual(4.5)
+    // A primary button under the pointer: Desk steps the accent 12% away from its words (desk#243); pressed, Studio steps it
+    // towards the ink (studio.css, #262). Its words AA in both.
+    const away: Rgb = luminance(c('--desk-on-accent')) > 0.18 ? [0, 0, 0] : [255, 255, 255]
+    expect(contrast(c('--desk-on-accent'), mix(c('--desk-accent'), 0.88, away)), 'hovered').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--desk-on-accent'), mix(c('--desk-accent'), 0.88, c('--desk-ink'))), 'pressed').toBeGreaterThanOrEqual(4.5)
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
     for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
@@ -416,7 +419,7 @@ describe('theme.css', () => {
     }
     // Desk fills a default button in the accent itself; Studio only steps its hover towards the ink.
     expect(css).not.toMatch(/\.desk-button\[data-intent="default"\] \{/)
-    const hover = rule('.desk-button[data-intent="default"]:is(:hover, :active):not(:disabled)')
+    const hover = rule('.desk-button[data-intent="default"]:active:not(:disabled)')
     expect(hover.body).toContain('background: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));')
     const danger = rule('.desk-button[data-intent="destructive"]')
     expect(danger.body).toContain('background: var(--studio-danger);')
