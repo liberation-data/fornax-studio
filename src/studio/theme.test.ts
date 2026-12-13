@@ -315,6 +315,7 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     // where theme.css gives them an edge with more of the ink (fornax-studio#258).
     const welcome = mix(c('--desk-ink'), WELCOME_EDGE_SHARE, c('--desk-surface'))
     for (const at of behind) expect(contrast(welcome, at), String(at)).toBeGreaterThanOrEqual(3)
+    expect(contrast(welcome, c('--desk-surface')), 'the button\'s own fill').toBeGreaterThanOrEqual(3)
     // Desk edges a text field in it too, around the field's own ground.
     expect(contrast(edge, c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
   })

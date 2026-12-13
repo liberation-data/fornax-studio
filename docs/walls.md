@@ -26,4 +26,5 @@ Two more were made with the same settings and not used:
 `--studio-wall` in `src/studio/theme.css` holds each picture's colours from top to bottom (the mean of its top tenth,
 middle fifth and bottom tenth). They show while the picture loads, and `theme.test.ts` checks text against them: the
 welcome sits on Desk's on-wallpaper panel, held at the least opacity that keeps its ink 4.5:1 and the accent 3:1 over
-every one. A new wall brings its colours with it.
+every one, and its buttons' edge (theme.css gives the welcome its own, 70% ink) 3:1 over every one and over the button's fill.
+A new wall brings its colours with it.
