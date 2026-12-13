@@ -205,7 +205,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   Settings says so). While that server runs: the address other apps on this computer use, normally `http://127.0.0.1:54154`
   (when another program has that port, the server takes a free one, and this says so), with Copy, and in the desktop app a
   Copy for the key they send as a bearer token, which goes straight to the clipboard and is never shown. Neither is shown in
-  hosted Studio, where models run on the host's server.
+  hosted Studio, where models run on the host's server. Hosted, Settings is opened from the host's Settings and has one
+  section, Appearance, which says that the host's theme applies and is changed in the host's Settings.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
   engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.

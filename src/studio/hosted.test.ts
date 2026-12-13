@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDesk } from '@liberation-data/desk'
-import { DeskProvider } from '@liberation-data/desk/react'
-import { App, HintPanel, dockFor, onPicture, openFromQuery, renderHostedWindow, studioApp } from './App'
+import { DeskProvider, SettingsContent } from '@liberation-data/desk/react'
+import { App, HOSTED_APPEARANCE, HintPanel, dockFor, onPicture, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS } from './dockIcons'
 import { glyphSvg, withHostImages } from './hostDock'
 import { HOST_ACCENT_TOKENS, HOST_DANGER_TOKENS, HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
@@ -88,6 +88,15 @@ describe('hosted', () => {
   it('says in About what a workspace leaves out', () => {
     expect(studioApp(false, true).note).toBe(HOSTED_NOTE)
     expect(studioApp(false, false).note).not.toBe(HOSTED_NOTE)
+  })
+
+  it('has one Appearance in Settings, which says the host’s theme applies, in place of Desk’s rows (#268)', () => {
+    vi.stubGlobal('window', {})
+    const html = renderToStaticMarkup(createElement(DeskProvider, { app: studioApp(false, true), host: bridge(), children: createElement(SettingsContent) }))
+    expect(html.match(/>Appearance</g)).toHaveLength(1)
+    expect(html).toContain(HOSTED_APPEARANCE.note)
+    expect(html).not.toContain('Follow the system')
+    expect(html).not.toMatch(/>Memory<|>Other apps</)
   })
 
   it('offers nothing in Models until the placement says what the host\'s server takes', () => {
