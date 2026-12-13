@@ -210,7 +210,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
   engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
-- **Logs** (in the dock, in the desktop app): what the app, its backend and its server say, live: follow or pause, search, filter by level and
+- **Logs** (in the dock, in the desktop app and, hosted, where the host shares logs): what the app, its backend and its server say, live: follow or pause, search, filter by level and
   source, wrap, copy, open the file, and earlier lines from it. Tokens are taken out before a line is kept. When the
   backend fails to start, this window opens with the reason. Hosted, it is in the dock when the host shares logs (Desk's
   `hostLogs`), and shows them: the host's Fornax4j server's first, and, when the host shares more than one, the others

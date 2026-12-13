@@ -83,7 +83,8 @@ function LogView({ feed: native, hosted = false, picker = null }: { feed: LogFee
   const keep = useRef<number | null>(null)
 
   const start = () => native.start().then(s => {
-    if (!s) return
+    // A host answers null for a log it no longer has, or when it failed: said, rather than an empty log.
+    if (!s) return hosted ? setNote('The host didn’t send this log. Open Logs again to ask once more.') : undefined
     newest.current = s.lines.at(-1)?.n ?? -Infinity
     setHeld({ ...EMPTY, lines: s.lines, older: s.older })
     setBackend(s.backend)
