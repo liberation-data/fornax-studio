@@ -8,12 +8,12 @@ import { shownWhen } from './hosted'
 /** The windows the Window menu opens, in its order. */
 const WINDOWS = ['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe', 'logs', 'memory']
 
+const STAR_LINK = { label: 'Star Fornax4j on GitHub', url: 'https://github.com/liberation-data/fornax4j' }
+
 /**
  * Help's links, as the desktop app's own Help menu has them (app-menu.cjs; a test holds the two the same). Stars all go to the
  * library's repo, so the one count people see on GitHub and fornax4j.org grows.
  */
-const STAR_LINK = { label: 'Star Fornax4j on GitHub', url: 'https://github.com/liberation-data/fornax4j' }
-
 export const HELP_LINKS: readonly { label: string; url: string }[] = [
   { label: 'Fornax4j Website', url: 'https://fornax4j.org' },
   STAR_LINK,
