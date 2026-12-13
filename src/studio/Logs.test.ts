@@ -26,4 +26,12 @@ describe('Logs with no log to show (fornax-studio#266)', () => {
     vi.stubGlobal('window', {})
     expect(renderToStaticMarkup(createElement(Logs))).toContain('this is a browser')
   })
+
+  it('hosted with logs to share, asks the host for them rather than saying it shares none', () => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('deskHost', { ...bridge(), logs: { sources: async () => [], start: async () => null, stop: () => {}, older: async () => null, onLines: () => () => {} } })
+    const html = renderToStaticMarkup(createElement(Logs))
+    expect(html).toContain('Asking the host for its logs')
+    expect(html).not.toContain('doesn’t share')
+  })
 })

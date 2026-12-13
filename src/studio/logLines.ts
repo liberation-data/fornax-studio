@@ -5,7 +5,8 @@ export type Source = 'studio' | 'backend' | 'server'
 export interface Entry {
   readonly time: string | null
   readonly level: Level
-  readonly source: Source
+  /** Studio's own: a Source. A host's log's: the host's word for it (hostedLogs). */
+  readonly source: string
   readonly text: string
   /** Where it starts in the file, when it is there. */
   readonly at?: number
@@ -31,6 +32,19 @@ export interface LogsNative {
   open(): Promise<string | null>
   onLines(listener: (batch: Batch) => void): () => void
   onBackend(listener: (backend: Backend) => void): () => void
+}
+
+/**
+ * What the Logs window reads: Studio's own log (LogsNative) or, hosted, one of the host's (hostedLogs). A host's has
+ * no backend and no file to open.
+ */
+export interface LogFeed {
+  start(): Promise<{ lines: Line[]; older: number | null; backend: Backend | null } | null>
+  stop(): void
+  older(before: number): Promise<{ entries: readonly Entry[]; start: number } | null>
+  onLines(listener: (batch: Batch) => void): () => void
+  onBackend?(listener: (backend: Backend) => void): () => void
+  open?(): Promise<string | null>
 }
 
 /** The most lines held, so an engine's hours of them hold no more memory than this. */
@@ -80,7 +94,7 @@ export const behind = (held: Held, newest: number): boolean => (held.lines.at(-1
 export interface Filter {
   readonly search: string
   readonly level: 'all' | 'warn' | 'error'
-  readonly source: 'all' | Source
+  readonly source: 'all' | string
 }
 
 export function shown(lines: readonly Line[], { search, level, source }: Filter): readonly Line[] {
@@ -94,6 +108,9 @@ export function shown(lines: readonly Line[], { search, level, source }: Filter)
 
 export const SOURCES: Record<Source, string> = { studio: 'Studio', backend: 'Backend', server: 'Server' }
 
+/** A line's source as shown: Studio's own by name, a host's in the host's own word. */
+export const sourceName = (source: string): string => Object.hasOwn(SOURCES, source) ? SOURCES[source as Source] : source
+
 /** A line's time of day, where the person is. */
 export function clock(time: string | null): string {
   const at = time === null ? NaN : Date.parse(time)
@@ -102,7 +119,7 @@ export function clock(time: string | null): string {
 }
 
 export const asText = (lines: readonly Line[]): string =>
-  lines.map(l => `${l.time ?? ''} ${l.level.toUpperCase()} [${SOURCES[l.source]}] ${l.text}`.trim()).join('\n')
+  lines.map(l => `${l.time ?? ''} ${l.level.toUpperCase()} [${sourceName(l.source)}] ${l.text}`.trim()).join('\n')
 
 /** Runs of lines that keep their place as lines are added, so adding some draws again only the last run. */
 export function blocks(lines: readonly Line[], size = 100): readonly (readonly Line[])[] {
