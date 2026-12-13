@@ -263,6 +263,23 @@ html, body { height: 100%; margin: 0; }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
 
 /*
+ * The primary (Desk's default intent) and destructive buttons, filled in the realm folders' colours (fornax-studio#244,
+ * theme.css). Before the rules for what can't be used now, which flatten them as they do every button.
+ */
+.desk-button[data-intent="default"], .desk-button[data-intent="destructive"] {
+  --studio-fill-h: var(--studio-hue-primary);
+  border-color: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
+  background: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
+  color: var(--studio-on-fill);
+}
+.desk-button[data-intent="destructive"] { --studio-fill-h: var(--studio-hue-danger); }
+.desk-button[data-intent="default"]:is(:hover, :active):not(:disabled),
+.desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) {
+  border-color: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
+  background: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
+}
+
+/*
  * What can't be used now, still readable: the desk fades it (opacity .45), which takes its text under 3:1. Its words are
  * muted instead, on a flat ground.
  */

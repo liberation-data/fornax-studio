@@ -11,6 +11,17 @@
   --studio-ember-soft: #e2a33b;
   --studio-on-ember: #1b0f08;
   /*
+   * The filled buttons' colours (fornax-studio#244), from the realm folders in Worlds' Apps window: a hue each, and the
+   * lightness and chroma steps they are drawn at, the same in light and dark, so a later Desk --desk-hue-* takes them as
+   * they are. 0.57 holds white words at 4.5:1 and the fill at 3:1 on every surface; a hovered or pressed one is a step darker.
+   */
+  --studio-hue-primary: 300;
+  --studio-hue-danger: 15;
+  --studio-fill-l: 0.57;
+  --studio-fill-l-pressed: 0.5;
+  --studio-fill-c: 0.17;
+  --studio-on-fill: #ffffff;
+  /*
    * What is behind the windows, and text straight on it. The wall is a picture (#153: embers, made with Fornax4j; see
    * docs/walls.md), over its colours from top to bottom, which show while it loads and which theme.test.ts reads it by.
    */
