@@ -75,7 +75,7 @@ export function Memory() {
 }
 
 /**
- * The desk's widget in its top right corner, behind the windows unless the person keeps it in front (Window menu): what Fornax
+ * The desk's widget in its top right corner, behind the windows unless the person keeps it in front (the app menu's "Widgets in front"): what Fornax
  * holds, the GPU's memory and the engine it runs on. Choosing it opens Memory. There only once the backend has answered, or
  * failed to; it says so aloud when the backend stops answering, and nothing else. With no `open` (hosted, where there is no
  * Memory window) it only shows.

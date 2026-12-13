@@ -11,8 +11,11 @@ const require = createRequire(import.meta.url)
 const { cleanMenus, accelerator, menuTemplate, appMenu, HELP_LINKS } = require('./app-menu.cjs')
 
 const PAGE = hostMenuModel([
-  { id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [menuAction('Models…', () => {}), menuSeparator(), menuAction('Unload Every Model', () => {})] },
-  { id: 'window', label: 'Window', items: [menuAction('Chat', () => {}), menuCommand('Arrange', 'desk.window.arrange', { shortcut: 'mod+alt+a' }), menuAction('Image', () => {}, { checked: true, detail: 'Minimized' })] },
+  // As Studio sends it: one menu, Arrange and its widgets in it, and no Window menu of its own (#267).
+  { id: 'studio', label: 'Fornax4j Studio', emphasis: true, items: [
+    menuAction('Models…', () => {}), menuSeparator(), menuAction('Unload Every Model', () => {}), menuSeparator(),
+    menuCommand('Arrange', 'desk.window.arrange', { shortcut: 'mod+alt+a' }), menuAction('Status', () => {}, { checked: true, detail: 'In Front' }),
+  ] },
 ], [], () => true).model
 
 const commands = [{ label: 'Install fornax command…' }, { label: 'Uninstall fornax command' }]
@@ -30,19 +33,19 @@ describe('menuTemplate', () => {
   it('has every command on Linux', () => {
     const t = template('linux')
     expect(rows(t, 'Fornax4j Studio')).toEqual([
-      'Models…', 'separator', 'Unload Every Model', 'separator', 'Install fornax command…', 'Uninstall fornax command', 'separator',
-      'Show Log File', 'separator', 'quit'])
+      'Models…', 'separator', 'Unload Every Model', 'separator', 'Arrange', 'Status (In Front)', 'separator',
+      'Install fornax command…', 'Uninstall fornax command', 'separator', 'Show Log File', 'separator', 'quit'])
     expect(rows(t, 'Edit')).toEqual(['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'selectAll'])
     expect(rows(t, 'View')).toEqual(['reload', 'forceReload', 'toggleDevTools', 'separator', 'resetZoom', 'zoomIn', 'zoomOut', 'separator', 'togglefullscreen'])
-    expect(rows(t, 'Window')).toEqual(['Chat', 'Arrange', 'Image (Minimized)', 'separator', 'minimize', 'zoom', 'close'])
+    expect(rows(t, 'Window')).toEqual(['minimize', 'zoom', 'close'])
     expect(rows(t, 'help')).toEqual(['Fornax4j Website', 'Star Fornax4j on GitHub', 'Report an Issue…'])
   })
 
   it('has every command on macOS, with the system\'s own', () => {
     const t = template('darwin')
     expect(rows(t, 'Fornax4j Studio')).toEqual([
-      'Models…', 'separator', 'Unload Every Model', 'separator', 'Install fornax command…', 'Uninstall fornax command', 'separator',
-      'Show Log File in Finder', 'separator', 'Hide Fornax4j Studio', 'hideOthers', 'unhide', 'separator', 'Quit Fornax4j Studio'])
+      'Models…', 'separator', 'Unload Every Model', 'separator', 'Arrange', 'Status (In Front)', 'separator',
+      'Install fornax command…', 'Uninstall fornax command', 'separator', 'Show Log File in Finder', 'separator', 'Hide Fornax4j Studio', 'hideOthers', 'unhide', 'separator', 'Quit Fornax4j Studio'])
     expect(rows(t, 'Window').slice(-3)).toEqual(['minimize', 'zoom', 'front'])
   })
 
@@ -70,12 +73,12 @@ describe('menuTemplate', () => {
   })
 
   it('gives the page\'s shortcuts a key, and leaves a check mark to the page', () => {
-    const items = template('linux').find(m => m.label === 'Window').submenu
-    expect(items[1].accelerator).toBe('CommandOrControl+Alt+A')
+    const items = template('linux').find(m => m.label === 'Fornax4j Studio').submenu
+    expect(items[4].accelerator).toBe('CommandOrControl+Alt+A')
     expect(items[0].type).toBeUndefined()
     const native = { checked: false }  // as Electron leaves it, having flipped it
-    items[2].click(native)
-    expect(items[2]).toMatchObject({ type: 'checkbox', checked: true })
+    items[5].click(native)
+    expect(items[5]).toMatchObject({ type: 'checkbox', checked: true })
     expect(native.checked).toBe(true)
   })
 
