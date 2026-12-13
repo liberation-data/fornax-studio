@@ -187,9 +187,9 @@ const sheet = (file: string) => readFileSync(path.join(import.meta.dirname, file
 const SHEETS = sheet('../../node_modules/@liberation-data/desk/dist/desk.css') + sheet('theme.css')
 
 /** Every custom property a :root rule sets that holds for this theme, the later or more particular rule winning. */
-function tokens(mode: 'light' | 'dark', palette: string, wall = 'embers', hostWallpaper = false): Map<string, string> {
+function tokens(mode: 'light' | 'dark', palette: string, wall = 'embers', hostWallpaper = false, sheets = SHEETS): Map<string, string> {
   const set = new Map<string, { value: string; weight: number }>()
-  for (const [, selector = '', body = ''] of SHEETS.matchAll(/(:root(?:\[[^\]]*\]|:not\([^)]*\))*)\s*\{([^}]*)\}/g)) {
+  for (const [, selector = '', body = ''] of sheets.matchAll(/(:root(?:\[[^\]]*\]|:not\([^)]*\))*)\s*\{([^}]*)\}/g)) {
     if (selector.includes(':not([data-host-wallpaper])') && hostWallpaper) continue
     if (selector.includes('data-palette="neutral"') && palette !== 'neutral') continue
     if (selector.includes('data-wall="clay"') && wall !== 'clay') continue
@@ -250,6 +250,22 @@ const contrast = (a: Rgb, b: Rgb) => {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+const DESK_SHEET = sheet('../../node_modules/@liberation-data/desk/dist/desk.css')
+/** Desk's control edge where no theme sets one (fornax-studio#257): its ink at the share Desk's sheet mixes, on its surface. */
+function deskControlEdge(ink: Rgb, surface: Rgb): Rgb {
+  const share = /var\(--desk-control-edge, color-mix\(in srgb, var\(--desk-ink\) (\d+)%, var\(--desk-surface\)\)\)/.exec(DESK_SHEET)?.[1]
+  expect(share, 'Desk\'s default control edge').toBeDefined()
+  return mix(ink, Number(share) / 100, surface)
+}
+
+// Hosted, the colours are the host's: Desk's own sets stand for a host's theme here, and its edge holds there too.
+it.each(['light', 'dark'] as const)('a hosted Studio\'s controls show Desk\'s edge on a host\'s surfaces, %s (#257)', mode => {
+  const host = tokens(mode, 'fornax', 'embers', true, DESK_SHEET)
+  const c = (name: string, over?: Rgb) => color(host, `var(${name})`, over)
+  const edge = deskControlEdge(c('--desk-ink'), c('--desk-surface'))
+  for (const name of ['--desk-surface', '--desk-titlebar', '--desk-page', '--desk-ground']) expect(contrast(edge, c(name)), name).toBeGreaterThanOrEqual(3)
+})
+
 // Each palette, and Fornax's with each wall (the neutral palette has none of its own: clay chosen there changes nothing).
 const LOOKS = [...PALETTES.map(palette => [palette, DEFAULT_WALL] as const), ...WALLS.filter(w => w !== DEFAULT_WALL).map(wall => ['fornax', wall] as const)]
 // The accent in the primary hue (#246), and at 0%, each palette's own, so going back is as readable as going on.
@@ -284,10 +300,15 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
     for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
   })
-  it('a control that can be used shows its edge on every surface and around a field (fornax-studio#237, #242, #247)', () => {
-    for (const name of surfaces) expect(contrast(c('--desk-control-edge'), c(name)), name).toBeGreaterThanOrEqual(3)
-    // Desk edges a text field in it too (0.66.0, #247), around the field's own ground.
-    expect(contrast(c('--desk-control-edge'), c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
+  it('a control that can be used shows Desk\'s edge on every surface and around a field (fornax-studio#237, #242, #257)', () => {
+    const edge = deskControlEdge(c('--desk-ink'), c('--desk-surface'))
+    for (const name of surfaces) expect(contrast(edge, c(name)), name).toBeGreaterThanOrEqual(3)
+    // Not the ground, which Studio's wall covers: the welcome's buttons are on the wall, or on the panel over the picture,
+    // where Desk measures its edge against a surface the panel only partly is. Under 3:1 there, as Studio's own edge was
+    // (fornax-studio#258); held to today's floor until that is fixed.
+    for (const at of behind) expect(contrast(edge, at), String(at)).toBeGreaterThanOrEqual(2.4)
+    // Desk edges a text field in it too, around the field's own ground.
+    expect(contrast(edge, c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
   })
   it('a filled button\'s words read on it, resting or pressed, and the fill shows on every surface (fornax-studio#244)', () => {
     const n = (name: string) => Number(t.get(name))
@@ -366,9 +387,10 @@ describe('theme.css', () => {
     for (const selector of onWall) expect(selector).toMatch(WALL_GATE)
   })
 
-  it('leaves a control that can be used to Desk\'s control edge, which the theme sets, and gives one that can\'t the faint rule (#237, #247)', () => {
+  it('leaves a control that can be used to Desk\'s control edge, and gives one that can\'t the faint rule (#237, #257)', () => {
     const css = sheet('studio.css')
     expect(css).not.toContain('--studio-control-edge')
+    expect(sheet('theme.css') + css).not.toContain('--desk-control-edge:')
     expect(sheet('../../node_modules/@liberation-data/desk/dist/desk.css')).toContain('border: 1px solid var(--desk-control-edge, ')
     expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
   })

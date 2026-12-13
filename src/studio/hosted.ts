@@ -79,14 +79,6 @@ export function wearHostTheme(theme: DeskTheme, root?: HTMLElement): void {
   // A host's badge ink without its badge is for a badge Studio does not wear, so the accent's ink wins over it.
   if (accent && !tokens['--desk-badge']?.trim()) on.style.setProperty('--desk-badge-ink', 'var(--desk-on-accent)')
   else if (!tokens['--desk-badge-ink']?.trim()) on.style.removeProperty('--desk-badge-ink')
-  // Studio's control edge is for Studio's surfaces (theme.css, fornax-studio#237, #247): on a host's, its controls take the
-  // host's, or where it gives none, Desk's own from the host's ink and surface (an invalid token falls back), as the host's
-  // other apps' do. A host that gives neither leaves Studio's surfaces, so Studio's edge stays.
-  const hostColours = ['--desk-ink', '--desk-surface'].some(name => tokens[name]?.trim())
-  if (!tokens['--desk-control-edge']?.trim()) {
-    if (hostColours) on.style.setProperty('--desk-control-edge', 'initial')
-    else on.style.removeProperty('--desk-control-edge')
-  }
   // An empty one draws nothing, so Studio's wall stays; Desk lets the wallpaper field win over the token.
   if ((theme.wallpaper ?? tokens['--desk-wallpaper'])?.trim()) on.setAttribute(HOST_WALLPAPER, '')
   else on.removeAttribute(HOST_WALLPAPER)

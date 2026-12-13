@@ -59,11 +59,9 @@
   --desk-muted: #6e5247;
   --desk-rule: #e8d9cf;
   /*
-   * The edge of a control that can be used, a button, popup, switch or field (fornax-studio#237, #242, #247). Desk draws it
-   * in --desk-control-edge, half its ink on its surface where no theme sets one; on Studio's titlebar and page that is
-   * under 3:1 in light, so Studio sets its own, which holds 3:1 on every surface, light and dark.
+   * The edge of a control that can be used, a button, popup, switch or field, is Desk's --desk-control-edge (fornax-studio#257):
+   * Studio sets none, and Desk's own, its ink on its surface, holds 3:1 on every Studio surface (theme.test.ts).
    */
-  --desk-control-edge: #9a7a6b;
   --studio-own-accent: #bd4910;
   --studio-own-on-accent: #ffffff;
   --desk-field-bg: #ffffff;
@@ -83,7 +81,6 @@
     --desk-ink: #f7ece5;
     --desk-muted: #c7ab9d;
     --desk-rule: #3d291f;
-    --desk-control-edge: #8a6b5c;
     --studio-line-l: 0.7;
     --studio-ink-on-accent: #1b0f09;
     --studio-accent-l: 0.72;
@@ -106,7 +103,6 @@
   --desk-ink: #f7ece5;
   --desk-muted: #c7ab9d;
   --desk-rule: #3d291f;
-  --desk-control-edge: #8a6b5c;
   --studio-line-l: 0.7;
   --studio-ink-on-accent: #1b0f09;
   --studio-accent-l: 0.72;
@@ -156,7 +152,6 @@
   --desk-ink: #1b1f27;
   --desk-muted: #5a6372;
   --desk-rule: #d9dde4;
-  --desk-control-edge: #82868f;
   --studio-own-accent: #2b5fd9;
   --studio-own-on-accent: #ffffff;
   --desk-dock-glass: rgb(250 251 252 / 78%);
@@ -181,7 +176,6 @@
     --desk-ink: #eceef1;
     --desk-muted: #a9b0bb;
     --desk-rule: #383b42;
-    --desk-control-edge: #737882;
     --studio-line-l: 0.7;
     --studio-ink-on-accent: #1b0f09;
     --studio-accent-l: 0.72;
@@ -210,7 +204,6 @@
   --desk-ink: #eceef1;
   --desk-muted: #a9b0bb;
   --desk-rule: #383b42;
-  --desk-control-edge: #737882;
   --studio-line-l: 0.7;
   --studio-ink-on-accent: #1b0f09;
   --studio-accent-l: 0.72;
