@@ -7,9 +7,9 @@ import { HELP_LINKS, helpMenu, studioMenus, withHelp } from './menus'
 
 const status: Widget = { id: 'status', label: 'Status', content: null, onSelect: () => {} }
 const menus = (widgets: readonly Widget[] = [status]) =>
-  studioMenus({ desk: createDesk(), title: id => id, refresh: () => {}, widgets })
+  studioMenus({ desk: createDesk(), refresh: () => {}, widgets })
 const items = (menu: Menu): readonly MenuItem[] => (typeof menu.items === 'function' ? menu.items() : menu.items)
-const windowMenu = (widgets?: readonly Widget[]) => items(menus(widgets).find(m => m.id === 'window')!)
+const windowMenu = (widgets?: readonly Widget[]) => items(menus(widgets).find(m => m.id === 'studio')!)
 const labelled = (list: readonly MenuItem[], label: string) => list.find(i => 'label' in i && i.label === label)
 const tick = (list: readonly MenuItem[], label: string) => {
   const item = labelled(list, label)
@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-describe('the Window menu\'s widgets', () => {
+describe('the app menu\'s widgets', () => {
   it('lists each widget under "Widgets in front", unticked: behind the windows, as Desk has them', () => {
     const list = windowMenu()
     const at = list.findIndex(i => i.type === 'header' && i.label === 'Widgets in front')
@@ -62,7 +62,7 @@ describe('the Window menu\'s widgets', () => {
   it('crosses to the desktop app\'s menu bar as a checkbox, ticked as the page has it', () => {
     storage.set('desk.widgets.status', 'front')
     const published = hostMenuModel(menus(), [], () => true).model
-    const window = published.find(m => m.id === 'window')!
+    const window = published.find(m => m.id === 'studio')!
     expect(window.items.find(i => i.type === 'item' && i.label === 'Status' && i.checked !== undefined)).toMatchObject({ checked: true })
   })
 
@@ -71,11 +71,11 @@ describe('the Window menu\'s widgets', () => {
   })
 })
 
-describe('the Window menu\'s separators', () => {
+describe('the app menu\'s separators', () => {
   const kinds = (open: boolean, widgets: readonly Widget[]) => {
     const desk = createDesk()
     if (open) desk.open('chat')
-    return items(studioMenus({ desk, title: id => id, refresh: () => {}, widgets }).find(m => m.id === 'window')!).map(i => i.type)
+    return items(studioMenus({ desk, refresh: () => {}, widgets }).find(m => m.id === 'studio')!).map(i => i.type)
   }
   it('has a separator only before a section with something in it, so never two together nor one last', () => {
     expect(kinds(false, []).slice(-2)).toEqual(['separator', 'command'])
@@ -87,15 +87,19 @@ describe('the Window menu\'s separators', () => {
     }
   })
 
-  it('gives the host Arrange with its shortcut, as the Window menu did', () => {
-    const window = hostMenuModel(menus(), [], () => true).model.find(m => m.id === 'window')!
+  it('gives Arrange its shortcut, in the app menu, hosted or not', () => {
+    const window = hostMenuModel(menus(), [], () => true).model.find(m => m.id === 'studio')!
     expect(window.items.find(i => i.type === 'item' && i.label === 'Arrange')).toMatchObject({ shortcut: 'mod+alt+a' })
-    const hosted = hostMenuModel(studioMenus({ desk: createDesk(), title: id => id, refresh: () => {}, widgets: [], hosted: true }), [], () => true).model
+    const hosted = hostMenuModel(studioMenus({ desk: createDesk(), refresh: () => {}, widgets: [], hosted: true }), [], () => true).model
     expect(hosted[0]!.items.find(i => i.type === 'item' && i.label === 'Arrange')).toMatchObject({ shortcut: 'mod+alt+a' })
   })
 })
 
 describe('the app menu', () => {
+  it('is Studio\'s only menu: its windows open from the dock (#267)', () => {
+    expect(menus().map(m => m.id)).toEqual(['studio'])
+  })
+
   it('leaves About and Settings to Desk, which puts them at its top from the app\'s declaration', () => {
     const app = menus().find(m => m.emphasis)!
     expect(app.id).toBe('studio')
@@ -107,7 +111,7 @@ describe('the app menu', () => {
 
 describe('Unload Every Model', () => {
   const labels = (deps: { hosted?: boolean; onServer?: boolean }) =>
-    items(studioMenus({ desk: createDesk(), title: id => id, refresh: () => {}, widgets: [], ...deps }).find(m => m.emphasis)!)
+    items(studioMenus({ desk: createDesk(), refresh: () => {}, widgets: [], ...deps }).find(m => m.emphasis)!)
       .map(i => ('label' in i ? i.label : i.type))
   it('is in the app menu for this computer\'s models, and not for a server\'s, whose other clients may be using them, nor hosted', () => {
     expect(labels({})).toContain('Unload Every Model')
@@ -119,9 +123,9 @@ describe('Unload Every Model', () => {
 describe('Help', () => {
   it('is the last menu, after the studio\'s and any other added after them', () => {
     const extra: Menu = { id: 'tools', label: 'Tools', items: [] }
-    expect(withHelp([...menus(), extra]).map(m => m.id)).toEqual(['studio', 'window', 'tools', 'help'])
+    expect(withHelp([...menus(), extra]).map(m => m.id)).toEqual(['studio', 'tools', 'help'])
     // One Help, and last, even when one is given among the others.
-    expect(withHelp([{ id: 'help', label: 'Help', items: [] }, ...menus(), extra]).map(m => m.id)).toEqual(['studio', 'window', 'tools', 'help'])
+    expect(withHelp([{ id: 'help', label: 'Help', items: [] }, ...menus(), extra]).map(m => m.id)).toEqual(['studio', 'tools', 'help'])
   })
 
   it('has the desktop app\'s Help items, each opening its page', () => {
@@ -143,27 +147,28 @@ describe('hosted, under a host whose bar has its own Window and Help (#114)', ()
   }
   const itemLabels = (menu: HostMenu) => menu.items.flatMap(i => (i.type === 'item' && i.label ? [i.label] : []))
 
-  it('would lose Window and Help if Studio sent them as menus of their own: the host\'s bar leaves them out for its own', () => {
+  it('would lose Help if Studio sent it as a menu of its own: the host\'s bar leaves it out for its own', () => {
     const shown = onHostBar(withHelp(menus()))
     expect(shown.map(m => m.name)).toEqual(['Fornax4j Studio'])
   })
 
-  it('sends one menu, its app menu, which the host\'s bar shows with every window, Arrange, the widgets and Help\'s links', () => {
-    const studio = studioMenus({ desk: createDesk(), title: id => id, refresh: () => {}, widgets: [status], hosted: true })
+  it('sends one menu, its app menu, which the host\'s bar shows with Arrange, the widgets and Help\'s links, and no windows', () => {
+    const studio = studioMenus({ desk: createDesk(), refresh: () => {}, widgets: [status], hosted: true })
     expect(studio.map(m => m.id)).toEqual(['studio'])
     const shown = onHostBar(studio)
     expect(shown.map(m => m.name)).toEqual(['Fornax4j Studio'])
     const labels = itemLabels(shown[0]!.menu)
-    for (const window of ['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']) expect(labels).toContain(window)
+    // Its windows open from the host's dock (#267).
+    for (const window of ['models', 'chat', 'image', 'inspect', 'transcribe', 'logs']) expect(labels).not.toContain(window)
     expect(labels).toEqual(expect.arrayContaining(['Reload the Cache', 'Arrange', 'Status', 'Fornax4j Website', 'Report an Issue…']))
     // In someone else's workspace Studio promotes nothing (#269).
     expect(labels).not.toContain('Star Fornax4j on GitHub')
-    expect(shown[0]!.menu.items.filter(i => i.type === 'header').map(i => i.label)).toEqual(['Window', 'Widgets in front', 'Help'])
+    expect(shown[0]!.menu.items.filter(i => i.type === 'header').map(i => i.label)).toEqual(['Widgets in front', 'Help'])
   })
 
   it('has no two separators together, none first and none last, with no window open and no widget, or with both', () => {
     const runs = (desk: ReturnType<typeof createDesk>, widgets: readonly Widget[]) => {
-      const kinds = items(studioMenus({ desk, title: id => id, refresh: () => {}, widgets, hosted: true })[0]!).map(i => i.type)
+      const kinds = items(studioMenus({ desk, refresh: () => {}, widgets, hosted: true })[0]!).map(i => i.type)
       expect(kinds[0]).not.toBe('separator')
       expect(kinds.at(-1)).not.toBe('separator')
       expect(kinds.some((kind, i) => kind === 'separator' && kinds[i + 1] === 'separator')).toBe(false)
@@ -175,13 +180,8 @@ describe('hosted, under a host whose bar has its own Window and Help (#114)', ()
     runs(open, [status])
   })
 
-  it('opens a window and a Help link from the app menu', () => {
-    const desk = createDesk()
-    const opened: string[] = []
-    vi.spyOn(desk, 'open').mockImplementation(id => void opened.push(String(id)))
-    const app = studioMenus({ desk, title: id => id, refresh: () => {}, widgets: [], hosted: true })[0]!
-    tick(items(app), 'chat').onSelect()
-    expect(opened).toEqual(['chat'])
+  it('opens a Help link from the app menu', () => {
+    const app = studioMenus({ desk: createDesk(), refresh: () => {}, widgets: [], hosted: true })[0]!
     const open = vi.fn()
     vi.stubGlobal('window', { open })
     tick(items(app), 'Report an Issue…').onSelect()

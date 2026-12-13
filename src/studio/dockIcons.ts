@@ -8,6 +8,7 @@ export const DOCK_ICONS = {
   inspect: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6M11 8v6',
   transcribe: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M15 21H9',
   memory: 'M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4',
+  logs: 'M6 3h9l3 3v15H6zM15 3v3h3M9 10h6M9 14h6M9 18h3',
 } as const
 
 export type DockIcon = keyof typeof DOCK_ICONS

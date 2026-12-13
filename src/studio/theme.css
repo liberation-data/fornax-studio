@@ -14,7 +14,7 @@
    * Hues from the realm folders in Worlds' Apps window (fornax-studio#244): the primary, which the accent takes when
    * --studio-accent-primary is 100%, and the danger, which fills a destructive button (#262); with the lightness and chroma
    * steps they are drawn at, the same in light and dark, so a later Desk --desk-hue-* takes them as they are. 0.57 holds
-   * white words at 4.5:1 and the fill at 3:1 on every surface; a hovered or pressed one is a step darker.
+   * white words at 4.5:1 and the fill at 3:1 on every surface; Desk steps a hovered one away from its words, and a pressed one is a step darker (studio.css).
    */
   --studio-hue-primary: 300;
   --studio-hue-danger: 15;

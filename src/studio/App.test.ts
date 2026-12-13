@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
 import { AboutContent, DeskProvider, SettingsContent } from '@liberation-data/desk/react'
 import { createDesk } from '@liberation-data/desk'
-import { App, limitsOf, openFromQuery, studioApp } from './App'
+import { App, dockFor, limitsOf, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
 import { HELP_LINKS } from './menus'
 
@@ -17,6 +17,9 @@ it('has every kind of work in the dock, then Memory, and Desk\'s gear and About,
   const work = ['Models', 'Chat', 'Image', 'Song', 'Video', 'Inspect', 'Transcribe']
   const dock = [...html.matchAll(/<button[^>]*class="desk-dock-item"[^>]*>/g)].map(([b]) => /aria-label="([^"]*)"/.exec(b)?.[1])
   expect(dock).toEqual([...work, 'Memory', 'Settings', 'About'])
+  // Logs only in the desktop app, which has a log to show (#267).
+  expect(dockFor(false).some(entry => entry.type === 'item' && entry.id === 'logs')).toBe(false)
+  expect(dockFor(false, true).some(entry => entry.type === 'item' && entry.id === 'logs')).toBe(true)
   for (const name of work) expect(html).toMatch(new RegExp(`<button[^>]*class="desk-button[^>]*>${name}<`))
 })
 
