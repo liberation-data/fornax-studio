@@ -35,17 +35,6 @@ export const HOST_ACCENT_TOKENS: Readonly<Record<string, string>> = {
   '--studio-on-accent': 'var(--desk-on-accent)',
 }
 
-/**
- * Studio's destructive fill, from a host's danger colour while its theme is worn (#262). A host draws words in that colour
- * on its surface, so its surface is the words on the fill, white or dark as the host's mode needs; pressed, a step towards
- * its ink, which only widens that.
- */
-export const HOST_DANGER_TOKENS: Readonly<Record<string, string>> = {
-  '--studio-danger': 'var(--desk-bad)',
-  '--studio-danger-pressed': 'color-mix(in srgb, var(--desk-bad) 88%, var(--desk-ink))',
-  '--studio-on-danger': 'var(--desk-surface)',
-}
-
 /** The root's attribute that says the host gave a wallpaper: Studio's own wall is then not drawn over it (theme.css). */
 export const HOST_WALLPAPER = 'data-host-wallpaper'
 
@@ -90,9 +79,6 @@ export function wearHostTheme(theme: DeskTheme, root?: HTMLElement): void {
   // A host's badge ink without its badge is for a badge Studio does not wear, so the accent's ink wins over it.
   if (accent && !tokens['--desk-badge']?.trim()) on.style.setProperty('--desk-badge-ink', 'var(--desk-on-accent)')
   else if (!tokens['--desk-badge-ink']?.trim()) on.style.removeProperty('--desk-badge-ink')
-  // A destructive button is filled in the host's own danger colour where it gives one, else Studio's red (#262).
-  if (tokens['--desk-bad']?.trim()) for (const [name, value] of Object.entries(HOST_DANGER_TOKENS)) on.style.setProperty(name, value)
-  else for (const name of Object.keys(HOST_DANGER_TOKENS)) on.style.removeProperty(name)
   // An empty one draws nothing, so Studio's wall stays; Desk lets the wallpaper field win over the token.
   if ((theme.wallpaper ?? tokens['--desk-wallpaper'])?.trim()) on.setAttribute(HOST_WALLPAPER, '')
   else on.removeAttribute(HOST_WALLPAPER)

@@ -6,7 +6,7 @@ import { DeskProvider, SettingsContent } from '@liberation-data/desk/react'
 import { App, HOSTED_APPEARANCE, HintPanel, dockFor, onPicture, openFromQuery, renderHostedWindow, studioApp } from './App'
 import { DOCK_ICONS } from './dockIcons'
 import { glyphSvg, withHostImages } from './hostDock'
-import { HOST_ACCENT_TOKENS, HOST_DANGER_TOKENS, HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
+import { HOST_ACCENT_TOKENS, HOST_DRAWS_WALLPAPER, HOST_WALLPAPER, HOSTED_NOTE, isHosted, onHostWallpaper, shownWhen, signIn, wearHostTheme } from './hosted'
 import { studioMenus } from './menus'
 import { Models } from './Models'
 import { StudioProvider } from './state'
@@ -204,14 +204,6 @@ describe('the host’s theme', () => {
     }
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-control-edge': '#556' } }, root)
     expect(set.get('--desk-control-edge')).toBe('#556')
-  })
-
-  it('fills a destructive button in the host’s danger colour where it gives one, and in Studio’s red again where a later theme does not (#262)', () => {
-    const { set, root } = styled()
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-bad': '#c33', '--desk-surface': '#111' } }, root)
-    for (const [name, value] of Object.entries(HOST_DANGER_TOKENS)) expect(set.get(name), name).toBe(value)
-    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
-    for (const name of Object.keys(HOST_DANGER_TOKENS)) expect(set.has(name), name).toBe(false)
   })
 
   it('says on the root whether the host gave a wallpaper, for the desk to show it in place of Studio’s wall', () => {

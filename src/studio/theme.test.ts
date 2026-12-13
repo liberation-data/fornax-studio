@@ -5,7 +5,7 @@ import { COLOR_SCHEME_SCRIPT } from '@liberation-data/desk/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PALETTE, DEFAULT_WALL, PALETTES, SCHEME_KEY, THEME_KEY, THEME_SCRIPT, WALLS, choosePalette, chooseWall, currentPalette, currentWall, migrateMode, readPalette, readWall, showPalette, showWall, subscribePalette } from './theme'
 import { offersWall } from './Colours'
-import { HOST_ACCENT_TOKENS, HOST_DANGER_TOKENS } from './hosted'
+import { HOST_ACCENT_TOKENS } from './hosted'
 
 const root = () => {
   const attributes = new Map<string, string>()
@@ -274,18 +274,6 @@ it.each(['light', 'dark'] as const)('a hosted Studio\'s controls show Desk\'s ed
   expect(contrast(edge, c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
 })
 
-// A host's danger colour is one its words are drawn in on its surface, so its surface reads on it as a fill (#262).
-it.each(['light', 'dark'] as const)('a hosted Studio\'s destructive button reads in the host\'s danger colour, resting or pressed, %s (#262)', mode => {
-  const host = tokens(mode, 'fornax', 'embers', true, DESK_SHEET)
-  const c = (name: string) => color(host, `var(${name})`)
-  expect(HOST_DANGER_TOKENS['--studio-danger']).toBe('var(--desk-bad)')
-  const words = color(host, HOST_DANGER_TOKENS['--studio-on-danger'] ?? '')
-  const pressed = /^color-mix\(in srgb, var\(--desk-bad\) (\d+)%, var\(--desk-ink\)\)$/.exec(HOST_DANGER_TOKENS['--studio-danger-pressed'] ?? '')
-  expect(pressed, 'pressed: the host\'s danger a step towards its ink').not.toBeNull()
-  expect(contrast(words, c('--desk-bad')), 'resting').toBeGreaterThanOrEqual(4.5)
-  expect(contrast(words, mix(c('--desk-bad'), Number(pressed?.[1]) / 100, c('--desk-ink'))), 'pressed').toBeGreaterThanOrEqual(4.5)
-})
-
 // Each palette, and Fornax's with each wall (the neutral palette has none of its own: clay chosen there changes nothing).
 const LOOKS = [...PALETTES.map(palette => [palette, DEFAULT_WALL] as const), ...WALLS.filter(w => w !== DEFAULT_WALL).map(wall => ['fornax', wall] as const)]
 // The accent in the primary hue (#246), and at 0%, each palette's own, so going back is as readable as going on.
@@ -336,9 +324,9 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     // Desk edges a text field in it too, around the field's own ground.
     expect(contrast(edge, c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
   })
-  it('a destructive button\'s words read on its fill, resting or pressed, and the fill shows on every surface (fornax-studio#244, #262)', () => {
-    for (const fill of ['--studio-danger', '--studio-danger-pressed']) expect(contrast(c('--studio-on-danger'), c(fill)), fill).toBeGreaterThanOrEqual(4.5)
-    for (const name of surfaces) expect(contrast(c('--studio-danger'), c(name)), name).toBeGreaterThanOrEqual(3)
+  it('a destructive button, Desk\'s fill, shows on every surface, its words read on it (fornax-studio#262, desk#250)', () => {
+    expect(contrast(c('--desk-on-bad-fill'), c('--desk-bad-fill')), 'words').toBeGreaterThanOrEqual(4.5)
+    for (const name of surfaces) expect(contrast(c('--desk-bad-fill'), c(name)), name).toBeGreaterThanOrEqual(3)
   })
   it('failures, notices and badges read', () => {
     const surface = c('--desk-surface'), accent = c('--studio-accent')
@@ -410,28 +398,17 @@ describe('theme.css', () => {
     expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
   })
 
-  it('leaves a primary button to Desk\'s accent fill, fills a destructive one in the danger colour everywhere, and flattens one that can\'t be used (#262)', () => {
+  it('leaves a primary button to Desk\'s accent fill, leaves a destructive one to Desk\'s fill, and flattens one that can\'t be used (#262)', () => {
     const css = sheet('studio.css')
-    const rule = (selector: string) => {
-      const at = css.indexOf(`\n${selector} {`)
-      expect(at, selector).toBeGreaterThan(-1)
-      return { at, body: css.slice(at, css.indexOf('}', at)) }
-    }
     // Desk fills a default button in the accent, and steps it when hovered and pressed, itself (desk#249).
     expect(css).not.toMatch(/\.desk-button\[data-intent="default"\]/)
-    const danger = rule('.desk-button[data-intent="destructive"]')
-    expect(danger.body).toContain('background: var(--studio-danger);')
-    expect(danger.body).toContain('color: var(--studio-on-danger);')
-    const pressed = rule('.desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled)')
-    expect(pressed.body).toContain('background: var(--studio-danger-pressed);')
-    // Desk moves a destructive label towards the ink on hover and press, for its tint; on Studio's fill the words stay white.
-    expect(pressed.body).toContain('color: var(--studio-on-danger);')
+    // Desk fills a destructive button in --desk-bad-fill, and steps it, itself (desk#250).
+    expect(css).not.toMatch(/\.desk-button\[data-intent="destructive"\]/)
     // No confirmation rule of its own any more: a destructive action is filled there as anywhere.
     expect(css).not.toContain('.desk-alert-actions')
-    // The disabled rules are as particular (muted words) or more (flat ground), and come after, so they win.
-    const muted = css.indexOf('\n.desk-button:disabled, .desk-segment:disabled')
-    const flat = css.indexOf('\n.desk-button:disabled:not([data-intent="quiet"]) {')
-    for (const after of [muted, flat]) expect(after).toBeGreaterThan(Math.max(danger.at, pressed.at))
+    // What can't be used now: muted words (as particular as Desk's intents, and later) on a flat ground (more particular).
+    expect(css).toContain('\n.desk-button:disabled, .desk-segment:disabled')
+    expect(css).toContain('\n.desk-button:disabled:not([data-intent="quiet"]) {')
   })
 
 
