@@ -76,6 +76,8 @@ function LogView({ feed: native, hosted = false, picker = null }: { feed: LogFee
   const [wrap, setWrap] = useState(false)
   const [filter, setFilter] = useState<Filter>(ALL)
   const [note, setNote] = useState('')
+  // Why the log could not be had: kept until it is, where a note from say() lasts four seconds and goes.
+  const [failed, setFailed] = useState('')
   const pausedNow = useRef(false)
   const newest = useRef(-Infinity)
   const box = useRef<HTMLDivElement>(null)
@@ -84,11 +86,12 @@ function LogView({ feed: native, hosted = false, picker = null }: { feed: LogFee
 
   const start = () => native.start().then(s => {
     // A host answers null for a log it no longer has, or when it failed: said, rather than an empty log.
-    if (!s) return hosted ? setNote('The host didn’t send this log. Open Logs again to ask once more.') : undefined
+    if (!s) return hosted ? setFailed('The host didn’t send this log. Open Logs again to ask once more.') : undefined
+    setFailed('')
     newest.current = s.lines.at(-1)?.n ?? -Infinity
     setHeld({ ...EMPTY, lines: s.lines, older: s.older })
     setBackend(s.backend)
-  }, () => setNote('The log could not be read'))
+  }, () => setFailed('The log could not be read'))
 
   useEffect(() => {
     const offLines = native.onLines(batch => {
@@ -183,7 +186,7 @@ function LogView({ feed: native, hosted = false, picker = null }: { feed: LogFee
       </div>
       <div className="studio-logs-foot">
         <span role="status">
-          {note || [
+          {note || failed || [
             lines.length === held.lines.length ? `${lines.length.toLocaleString()} lines` : `${lines.length.toLocaleString()} of ${held.lines.length.toLocaleString()} lines`,
             paused && held.waiting.length ? `${held.waiting.length.toLocaleString()}${held.waiting.length >= 5000 ? '+' : ''} new` : '',
             held.dropped ? `${held.dropped.toLocaleString()} came too fast to show${hosted ? '' : ': they are in the file'}` : '',
