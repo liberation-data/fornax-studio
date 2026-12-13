@@ -194,7 +194,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
-- **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub, and reporting an issue.
+- **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub (not in a Desk host, where Studio promotes nothing), and reporting an issue.
 - **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
   ones, and in Fornax's, behind the windows, embers (the default) or clay ([docs/walls.md](docs/walls.md)); each applies at
   once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the

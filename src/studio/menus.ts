@@ -4,19 +4,25 @@ import { menuAction, menuCommand, menuHeader, menuSeparator, widgetMenuItems } f
 import type { Menu, MenuItem, Widget } from '@liberation-data/desk/react'
 import { STUDIO_NAME } from './aboutText'
 
+const STAR_LINK = { label: 'Star Fornax4j on GitHub', url: 'https://github.com/liberation-data/fornax4j' }
+
 /**
  * Help's links, as the desktop app's own Help menu has them (app-menu.cjs; a test holds the two the same). Stars all go to the
  * library's repo, so the one count people see on GitHub and fornax4j.org grows.
  */
 export const HELP_LINKS: readonly { label: string; url: string }[] = [
   { label: 'Fornax4j Website', url: 'https://fornax4j.org' },
-  { label: 'Star Fornax4j on GitHub', url: 'https://github.com/liberation-data/fornax4j' },
+  STAR_LINK,
   { label: 'Report an Issue…', url: 'https://github.com/liberation-data/fornax-studio/issues/new' },
 ]
 
+/** Help's links where Studio runs: hosted, in someone else's workspace, without the star, as Studio promotes nothing there (#269). */
+export const helpLinks = (hosted: boolean): readonly { label: string; url: string }[] => (hosted ? HELP_LINKS.filter(link => link !== STAR_LINK) : HELP_LINKS)
+
 const openLink = (url: string) => void window.open(url, '_blank', 'noopener,noreferrer')
 
-const helpItems = (open: (url: string) => void = openLink): MenuItem[] => HELP_LINKS.map(({ label, url }) => menuAction(label, () => open(url)))
+const helpItems = (open: (url: string) => void = openLink, hosted = false): MenuItem[] =>
+  helpLinks(hosted).map(({ label, url }) => menuAction(label, () => open(url)))
 
 /** The page's Help menu, for the bar it draws in a browser; the desktop app has its own. */
 export const helpMenu = (open: (url: string) => void = openLink): Menu => ({ id: 'help', label: 'Help', items: helpItems(open) })
@@ -59,7 +65,7 @@ export function studioMenus({ desk, refresh, widgets, hosted = false, onServer =
       ...arrange,
       menuSeparator(),
       menuHeader('Help'),
-      ...helpItems(),
+      ...helpItems(openLink, true),
     ] }]
   }
   return [{ id: 'studio', label: STUDIO_NAME, emphasis: true, items: [

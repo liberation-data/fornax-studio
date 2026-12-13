@@ -28,6 +28,8 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   expect(app.name).toBe('Fornax4j Studio')
   expect(app.version).toBe(version)
   expect(app.links).toEqual(HELP_LINKS)
+  // Hosted, About's links have no star: Studio promotes nothing in someone else's workspace (#269).
+  expect(studioApp(false, true).links?.map(link => link.label)).toEqual(['Fornax4j Website', 'Report an Issue…'])
   expect(app.facts).toBeTypeOf('function')
   expect(app.note).toBeUndefined()
   // In a browser: no facts to read, and a note that says why.
