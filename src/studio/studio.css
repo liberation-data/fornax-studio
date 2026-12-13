@@ -308,7 +308,7 @@ html, body { height: 100%; margin: 0; }
  * muted instead, on a flat ground.
  */
 .desk-button:disabled, .desk-segment:disabled, .desk-popup-button:disabled, .desk-popup-option[aria-disabled] { opacity: 1; color: var(--desk-muted); }
-/* A button that can't be used now keeps the faint rule, where one that can has the theme's control edge (theme.css, #247). */
+/* A button that can't be used now keeps the faint rule, where one that can has Desk's control edge (#257). */
 .desk-button:disabled:not([data-intent="quiet"]) { border-color: var(--desk-rule); background: color-mix(in srgb, var(--desk-ink) 5%, var(--desk-surface)); box-shadow: none; }
 
 /* A window's word that what it shows is the desktop app's, in a browser. */
