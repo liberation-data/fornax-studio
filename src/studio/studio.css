@@ -280,6 +280,30 @@ html, body { height: 100%; margin: 0; }
 }
 
 /*
+ * In a confirmation the safe choice is the one that looks inviting (fornax-studio#244, as Jasper asked): Desk's Alert puts
+ * focus on Cancel and leaves Return there when the action is destructive, so Cancel is filled in the primary colour, and
+ * the destructive action is its hue in words and an edge, with no fill. A destructive button that stands alone keeps its fill.
+ */
+.desk-alert-actions:has(> .desk-button[data-intent="destructive"]) > .desk-button[data-intent="normal"] {
+  --studio-fill-h: var(--studio-hue-primary);
+  border-color: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
+  background: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));
+  color: var(--studio-on-fill);
+}
+.desk-alert-actions:has(> .desk-button[data-intent="destructive"]) > .desk-button[data-intent="normal"]:is(:hover, :active):not(:disabled) {
+  border-color: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
+  background: oklch(var(--studio-fill-l-pressed) var(--studio-fill-c) var(--studio-fill-h));
+}
+.desk-alert-actions > .desk-button[data-intent="destructive"] {
+  border-color: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger));
+  background: none;
+  color: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger));
+}
+.desk-alert-actions > .desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled) {
+  border-color: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger));
+  background: oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger) / 12%);
+}
+/*
  * What can't be used now, still readable: the desk fades it (opacity .45), which takes its text under 3:1. Its words are
  * muted instead, on a flat ground.
  */

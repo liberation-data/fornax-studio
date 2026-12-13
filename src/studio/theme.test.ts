@@ -280,6 +280,13 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.map(([palette, wall]) => [
       }
     }
   })
+  it('a destructive choice in a confirmation reads as words and an edge in its hue, with no fill (fornax-studio#244)', () => {
+    const n = (name: string) => Number(t.get(name))
+    const line = oklch(n('--studio-line-l'), n('--studio-fill-c'), n('--studio-hue-danger'))
+    for (const name of surfaces) expect(contrast(line, c(name)), name).toBeGreaterThanOrEqual(4.5)
+    // under the pointer, on a 12% tint of its hue over the alert's surface (studio.css)
+    expect(contrast(line, mix(line, 0.12, c('--desk-surface'))), 'hovered').toBeGreaterThanOrEqual(4.5)
+  })
   it('failures, notices and badges read', () => {
     const surface = c('--desk-surface'), ember = c('--studio-ember')
     expect(contrast(c('--desk-bad'), surface)).toBeGreaterThanOrEqual(4.5)
@@ -353,6 +360,26 @@ describe('theme.css', () => {
     const flat = css.indexOf('\n.desk-button:disabled:not([data-intent="quiet"]) {')
     for (const at of [resting, pressed]) expect(at).toBeGreaterThan(-1)
     for (const after of [muted, flat]) expect(after).toBeGreaterThan(Math.max(resting, pressed))
+  })
+
+  it('in a confirmation fills the safe choice and draws a destructive one as words and an edge, which stand alone keeps (#244)', () => {
+    const css = sheet('studio.css')
+    const rule = (selector: string) => {
+      const at = css.indexOf(`\n${selector} {`)
+      expect(at, selector).toBeGreaterThan(-1)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    const safe = rule('.desk-alert-actions:has(> .desk-button[data-intent="destructive"]) > .desk-button[data-intent="normal"]')
+    expect(safe).toContain('--studio-fill-h: var(--studio-hue-primary);')
+    expect(safe).toContain('background: oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-fill-h));')
+    expect(safe).toContain('color: var(--studio-on-fill);')
+    const line = 'oklch(var(--studio-line-l) var(--studio-fill-c) var(--studio-hue-danger))'
+    const danger = rule('.desk-alert-actions > .desk-button[data-intent="destructive"]')
+    expect(danger).toContain(`border-color: ${line};`)
+    expect(danger).toContain(`color: ${line};`)
+    expect(danger).toContain('background: none;')
+    // under the pointer, a tint of its hue, never the fill a destructive button standing alone has
+    expect(rule('.desk-alert-actions > .desk-button[data-intent="destructive"]:is(:hover, :active):not(:disabled)')).not.toContain('--studio-fill-l')
   })
 
   it('leaves an empty desk\'s title in the on-wallpaper panel\'s ink, as Desk asks, not the colour Studio gives a hint\'s title', () => {
