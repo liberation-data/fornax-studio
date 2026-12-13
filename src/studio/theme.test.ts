@@ -419,9 +419,13 @@ describe('theme.css', () => {
     }
     // Desk fills a default button in the accent itself; Studio only steps it towards the ink when pressed.
     expect(css).not.toMatch(/\.desk-button\[data-intent="default"\] \{/)
-    expect(rule('.desk-button[data-intent="default"]:hover:not(:disabled)').body).toContain('border-color: var(--desk-accent);')
+    const hover = rule('.desk-button[data-intent="default"]:hover:not(:disabled)')
+    expect(hover.body).toContain('border-color: var(--desk-accent);')
     const primary = rule('.desk-button[data-intent="default"]:active:not(:disabled)')
+    expect(primary.body).toContain('border-color: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));')
     expect(primary.body).toContain('background: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));')
+    // As particular as the hover edge and after it, so a button pressed under the pointer takes the pressed edge.
+    expect(primary.at).toBeGreaterThan(hover.at)
     const danger = rule('.desk-button[data-intent="destructive"]')
     expect(danger.body).toContain('background: var(--studio-danger);')
     expect(danger.body).toContain('color: var(--studio-on-danger);')
