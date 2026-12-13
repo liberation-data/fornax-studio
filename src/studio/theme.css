@@ -230,6 +230,11 @@
 /* Words on the wall in its own colours; on a host's wallpaper, in the desk's, as the host's other apps are. */
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint { color: var(--studio-on-wall); text-shadow: var(--studio-on-wall-shadow); }
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint h2 { color: var(--studio-on-wall-title); }
+/*
+ * The welcome's buttons sit on the wall, or on Desk's panel over the picture, which is the surface only in part: Desk's edge,
+ * measured against the surface, is under 3:1 there, so the welcome's has more of the ink (fornax-studio#258).
+ */
+:root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint { --desk-control-edge: color-mix(in srgb, var(--desk-ink) 70%, var(--desk-surface)); }
 
 /* Fornax's mark before the studio's menu: a fornax's arch with a flame in its mouth. */
 .studio-mark {

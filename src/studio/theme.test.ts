@@ -261,6 +261,10 @@ function deskControlEdge(ink: Rgb, surface: Rgb): Rgb {
   return mix(ink, Number(shares[0]) / 100, surface)
 }
 
+/** The ink's share in the welcome's control edge, on Studio's own wall (theme.css, fornax-studio#258). */
+const WELCOME_EDGE_SHARE = Number(/\.desk-stage > \.studio-hint \{ --desk-control-edge: color-mix\(in srgb, var\(--desk-ink\) (\d+)%, var\(--desk-surface\)\); \}/
+  .exec(sheet('theme.css'))?.[1]) / 100
+
 // Hosted, the colours are the host's: Desk's own sets stand for a host's theme here, and its edge holds there too.
 it.each(['light', 'dark'] as const)('a hosted Studio\'s controls show Desk\'s edge on a host\'s surfaces, %s (#257)', mode => {
   const host = tokens(mode, 'fornax', 'embers', true, DESK_SHEET)
@@ -308,9 +312,9 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     const edge = deskControlEdge(c('--desk-ink'), c('--desk-surface'))
     for (const name of surfaces) expect(contrast(edge, c(name)), name).toBeGreaterThanOrEqual(3)
     // Not the ground, which Studio's wall covers: the welcome's buttons are on the wall, or on the panel over the picture,
-    // where Desk measures its edge against a surface the panel only partly is. Under 3:1 there, as Studio's own edge was
-    // (fornax-studio#258); held to today's floor until that is fixed.
-    for (const at of behind) expect(contrast(edge, at), String(at)).toBeGreaterThanOrEqual(2.4)
+    // where theme.css gives them an edge with more of the ink (fornax-studio#258).
+    const welcome = mix(c('--desk-ink'), WELCOME_EDGE_SHARE, c('--desk-surface'))
+    for (const at of behind) expect(contrast(welcome, at), String(at)).toBeGreaterThanOrEqual(3)
     // Desk edges a text field in it too, around the field's own ground.
     expect(contrast(edge, c('--desk-field-bg', c('--desk-surface'))), 'a field').toBeGreaterThanOrEqual(3)
   })
@@ -391,10 +395,13 @@ describe('theme.css', () => {
     for (const selector of onWall) expect(selector).toMatch(WALL_GATE)
   })
 
-  it('leaves a control that can be used to Desk\'s control edge, and gives one that can\'t the faint rule (#237, #257)', () => {
+  it('leaves a control that can be used to Desk\'s control edge, and gives one that can\'t the faint rule (#237, #257, #258)', () => {
     const css = sheet('studio.css')
     expect(css).not.toContain('--studio-control-edge')
-    expect(sheet('theme.css') + css).not.toContain('--desk-control-edge:')
+    expect(css).not.toContain('--desk-control-edge:')
+    // The one place Studio sets it: the welcome, on its own wall (#258); a host's wallpaper has Desk's.
+    const set = [...sheet('theme.css').matchAll(/([^{}]+)\{[^}]*--desk-control-edge:[^}]*\}/g)].map(([, selector = '']) => selector.trim())
+    expect(set).toEqual([':root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint'])
     expect(sheet('../../node_modules/@liberation-data/desk/dist/desk.css')).toContain('border: 1px solid var(--desk-control-edge, ')
     expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
   })
