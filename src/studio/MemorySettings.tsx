@@ -79,7 +79,7 @@ export function MemorySettings() {
         error={problem ?? (gb === undefined ? 'A number of GB above 0, or empty for Automatic' : undefined)}
       />
       <div className="studio-actions">
-        <Button size="small" disabled={fixed || gb === undefined || gb === m.savedGb} onClick={() => gb !== undefined && save(gb)}>Save</Button>
+        <Button size="small" intent="default" disabled={fixed || gb === undefined || gb === m.savedGb} onClick={() => gb !== undefined && save(gb)}>Save</Button>
       </div>
     </div>
   )

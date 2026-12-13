@@ -16,8 +16,8 @@ const disk = { id: REF, reason: 'DISK_SPACE', message: `The server (${SERVER}): 
 const failedThere = {
   models: [{ id: `chat:${REF}`, available: false, download: { state: 'failed', code: 'insufficient_disk', message: `no room for ${REF}`, failure: disk } }],
 } as unknown as Status
-const draw = (failures: Record<string, PullFailure>, pulling = new Set<string>()) => renderToStaticMarkup(createElement(AddedByYou, {
-  models: [added], progress: {}, failures, downloaded: () => false, pulling, onGet: () => {}, onCancel: () => {}, onRemove: () => {},
+const draw = (failures: Record<string, PullFailure>, pulling = new Set<string>(), progress: Record<string, never> = {}) => renderToStaticMarkup(createElement(AddedByYou, {
+  models: [added], progress, failures, downloaded: () => false, pulling, onGet: () => {}, onCancel: () => {}, onRemove: () => {},
 }))
 
 describe('Added by you, with a server', () => {
@@ -34,6 +34,13 @@ describe('Added by you, with a server', () => {
     const html = draw({}, new Set([REF]))
     expect(html).toContain('Downloading…')
     expect(html).not.toContain('Failed')
+  })
+})
+
+describe('Added by you, while it downloads', () => {
+  it('fills Cancel in the danger colour (#262)', () => {
+    const html = draw({}, new Set(), { [REF]: { bytes: 1, total: 2 } } as never)
+    expect(html).toMatch(/<button[^>]*data-intent="destructive"[^>]*>Cancel<\/button>/)
   })
 })
 

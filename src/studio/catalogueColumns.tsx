@@ -36,7 +36,7 @@ export function catalogueColumns({ stageOf, progress, failures, pulling, act }: 
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6.5rem', align: 'end',
       render: s => {
         const action = setAction(s, stageOf(s))
-        return action && <Button size="small" onClick={() => act(s, action)}>{action}</Button>
+        return action && <Button size="small" intent={action === 'Cancel' ? 'destructive' : undefined} onClick={() => act(s, action)}>{action}</Button>
       },
     },
   ]

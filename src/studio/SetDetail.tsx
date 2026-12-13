@@ -91,9 +91,9 @@ export function SetDetail({ set, shown, progress, failure, plan, downloads, acti
       {failure && (failure.reason === SERVER_ACCESS ? <ServerCantDownload model={set.title} reference={set.id} /> : <SetFailureWords failure={failure} />)}
       {(action || partials.length > 0) && (
         <div className="studio-model-kind-actions">
-          {action && <Button size="small" intent={action.label === 'Cancel' ? undefined : 'default'} onClick={action.run}>{action.label}</Button>}
+          {action && <Button size="small" intent={action.label === 'Cancel' ? 'destructive' : 'default'} onClick={action.run}>{action.label}</Button>}
           {partials.map(r => (
-            <Button key={r.key} size="small" intent="quiet" aria-label={`Discard ${r.file}`} onClick={() => onDiscard(r)}>Discard</Button>
+            <Button key={r.key} size="small" intent="destructive" aria-label={`Discard ${r.file}`} onClick={() => onDiscard(r)}>Discard</Button>
           ))}
         </div>
       )}

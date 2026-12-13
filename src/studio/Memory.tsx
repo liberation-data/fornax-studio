@@ -34,7 +34,7 @@ export function Memory() {
     {
       key: 'action', header: <span className="studio-sr">Action</span>, width: '6rem', align: 'end',
       render: m => (
-        <Button size="small" disabled={m.inUse || pending.has(m.id)} onClick={() => (m.pinned ? setAsking(m.id) : void unload(m.id))}>
+        <Button size="small" intent="destructive" disabled={m.inUse || pending.has(m.id)} onClick={() => (m.pinned ? setAsking(m.id) : void unload(m.id))}>
           Unload
         </Button>
       ),
@@ -45,7 +45,7 @@ export function Memory() {
     <Pane
       label="Memory"
       header={<PaneHeader title="Memory" actions={
-        <Button size="small" intent="quiet" disabled={!free.length} onClick={() => free.forEach(m => void unload(m.id))}>Unload All</Button>
+        <Button size="small" intent="destructive" disabled={!free.length} onClick={() => free.forEach(m => void unload(m.id))}>Unload All</Button>
       } />}
     >
       <div className="studio-models">

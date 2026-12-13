@@ -88,7 +88,7 @@ describe('the Memory section, as it is used', () => {
   const text = () => all(tree).flatMap(n => typeof n.props.children === 'string' ? [n.props.children]
     : Array.isArray(n.props.children) ? [n.props.children.filter(c => typeof c === 'string').join('')] : [])
   const field = () => all(tree).find(n => n.type === TextField)?.props as { value: string; disabled: boolean; error?: string; onChange: (e: { target: { value: string } }) => void }
-  const save = () => all(tree).find(n => n.type === Button)!.props as { disabled: boolean; onClick: () => void }
+  const save = () => all(tree).find(n => n.type === Button)!.props as { disabled: boolean; intent?: string; onClick: () => void }
   const type = async (value: string) => { field().onChange({ target: { value } }); render() }
 
   beforeEach(() => {
@@ -106,6 +106,7 @@ describe('the Memory section, as it is used', () => {
     expect(field().value).toBe('')
     expect(field().disabled).toBe(false)
     expect(save().disabled, 'Automatic already').toBe(true)
+    expect(save().intent, 'the section\'s one primary (#262)').toBe('default')
   })
 
   it('says why where the backend can\'t say its budget, as an older one can\'t', async () => {

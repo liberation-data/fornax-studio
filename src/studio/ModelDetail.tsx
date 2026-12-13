@@ -61,6 +61,8 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
 }) {
   const first = group.models[0]
   const resident = group.models.reduce((n, m) => n + (m.residentBytes ?? 0), 0)
+  // One primary in the detail (#262): the first kind that can load now; its other kinds' Load is outlined.
+  const primary = group.models.find(m => !m.loaded && !m.loading && !pending.has(m.id) && loadReason(m, server) === null)?.id
   return (
     <div className="studio-model-detail" aria-label={groupName(group)} role="region">
       <h3 className="studio-model-detail-title">
@@ -77,7 +79,7 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
       </dl>
       <ModelAboutPanel key={group.key} id={group.models[0].id} />
       {group.models.map(m => (
-        <KindRow key={m.id} m={m} several={group.models.length > 1} server={server} can={can} busy={pending.has(m.id)}
+        <KindRow key={m.id} m={m} several={group.models.length > 1} primary={m.id === primary} server={server} can={can} busy={pending.has(m.id)}
           failure={failures.get(m.id)} underway={underway.has(m.id)} act={act} />
       ))}
       {idle !== null && can.pin && <p className="desk-text-caption desk-text-muted">{idleLine(idle)}</p>}
@@ -106,9 +108,11 @@ function ServedFacts({ m }: { m: Model }) {
 }
 
 /** One kind of the model: its light and words, its context, a failure, and Load or Unload and the pin. */
-function KindRow({ m, several, server, can, busy, failure, underway, act }: {
+function KindRow({ m, several, primary, server, can, busy, failure, underway, act }: {
   m: Model
   several: boolean
+  /** Its Load is the detail's one filled button. */
+  primary: boolean
   server: string | null
   can: ModelActions
   busy: boolean
@@ -122,8 +126,8 @@ function KindRow({ m, several, server, can, busy, failure, underway, act }: {
   const download = m.download ? modelDetail(m, server) : null
   const sizes = offersContext(m)
   const loadButton = m.loaded
-    ? <Button size="small" disabled={m.inUse || busy} onClick={() => (m.pinned ? act.ask(m.id, 'unload') : act.unload(m.id))}>Unload</Button>
-    : <Button size="small" disabled={reason !== null || m.loading || busy}
+    ? <Button size="small" intent="destructive" disabled={m.inUse || busy} onClick={() => (m.pinned ? act.ask(m.id, 'unload') : act.unload(m.id))}>Unload</Button>
+    : <Button size="small" intent={primary ? 'default' : undefined} disabled={reason !== null || m.loading || busy}
       onClick={() => (sizes ? act.size(m.id, 'load') : act.load(m.id))}>{sizes ? 'Load…' : 'Load'}</Button>
   // a loaded model is pinned with the context it has; one not loaded asks which, as Load does
   // a pinned model is unpinned, or unloaded, only once the person has said so (#97)

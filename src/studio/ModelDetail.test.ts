@@ -112,6 +112,14 @@ describe('a model\'s detail', () => {
     expect(drawn([model('chat:a', 'a')])).not.toContain('studio-model-kind-title')
   })
 
+  it('fills one Load at most, however many kinds can load, and fills Unload in the danger colour (#262)', () => {
+    const intents = (html: string) => [...html.matchAll(/data-intent="(\w+)"[^>]*>(Load…|Load|Unload)</g)].map(m => `${m[2]} ${m[1]}`)
+    expect(intents(drawn([model('chat:vl', 'VL'), model('vision:vl', 'VL', { kind: 'vision' })]))).toEqual(['Load default', 'Load normal'])
+    // the first that can load now is the one filled
+    expect(intents(drawn([model('chat:vl', 'VL', { loading: true }), model('vision:vl', 'VL', { kind: 'vision' })]))).toEqual(['Load normal', 'Load default'])
+    expect(intents(drawn([model('chat:vl', 'VL', { loaded: true }), model('vision:vl', 'VL', { kind: 'vision' })]))).toEqual(['Unload destructive', 'Load default'])
+  })
+
   it('says the state in words beside its light, with the context and load time of one loaded', () => {
     const html = drawn([model('chat:a', 'a', { loaded: true, contextLength: 32768, maxContextLength: 40960, loadSeconds: 2.5 })], { server: SERVER })
     expect(html).toContain('Loaded<span class="desk-text-muted"> · Context 32K of 40K</span>')

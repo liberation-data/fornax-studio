@@ -84,8 +84,11 @@ describe('a set chosen in Get models (#213)', () => {
 
   it('offers the row\'s action, and Discard for its partial download here', () => {
     const html = draw()
-    expect(html).toMatch(/<button[^>]*>Resume<\/button>/)
-    expect(html).toContain('aria-label="Discard gemma.gguf"')
+    // the detail's one primary is its action, but Cancel, which with Discard is destructive (#262)
+    expect(html).toMatch(/<button[^>]*data-intent="default"[^>]*>Resume<\/button>/)
+    expect(html).toMatch(/<button[^>]*data-intent="destructive"[^>]*aria-label="Discard gemma.gguf"/)
+    expect(draw({ action: { label: 'Cancel', run: () => {} } })).toMatch(/<button[^>]*data-intent="destructive"[^>]*>Cancel<\/button>/)
+    expect(draw({ action: { label: 'Cancel', run: () => {} } })).not.toContain('data-intent="default"')
     expect(draw({ partials: [] })).not.toContain('Discard')
     expect(draw({ action: null, partials: [] })).not.toContain('<button')
   })
@@ -131,6 +134,12 @@ describe('Get models\' rows (#213)', () => {
     expect(button.props.children).toBe('Retry')
     button.props.onClick()
     expect(acted).toEqual(['Retry x'])
+  })
+
+  it('fill Cancel in the danger colour, and leave the other actions to Desk\'s normal button (#262)', () => {
+    const intent = (stage: SetStage) => (columns(stage).find(c => c.key === 'action')?.render?.(x) as { props: { intent?: string } }).props.intent
+    expect(intent('downloading')).toBe('destructive')
+    expect(intent('failed')).toBeUndefined()
   })
 
   it('can each be chosen, one at a time, the chosen one\'s detail beside the list', () => {
