@@ -24,6 +24,23 @@
   /* Words and an edge in a hue, with no fill (a destructive choice in a confirmation): its own lightness, per theme. */
   --studio-line-l: 0.54;
   /*
+   * The accent (fornax-studio#246): radio dots, the focus ring, links, selection, and Studio's own highlights (the
+   * loaded dot, meters, pins, tints, the dock badge) in the primary hue. Desk's accent is at a lightness of its own, per
+   * theme, for links on a surface and the focus ring on the wall (0.72 in dark, for the clay wall); Studio's is at the
+   * fill's, for what glows or is filled. Ember stays the logo's. To go back, set --studio-accent-primary to 0%: each
+   * palette's own accent below (ember, or the neutral set's blue) returns.
+   */
+  --studio-accent-primary: 100%;
+  --studio-accent-l: 0.54;
+  --studio-ink-on-accent: #ffffff;
+  --desk-accent: color-mix(in oklch, oklch(var(--studio-accent-l) var(--studio-fill-c) var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-own-accent));
+  --desk-on-accent: color-mix(in oklch, var(--studio-ink-on-accent) var(--studio-accent-primary), var(--studio-own-on-accent));
+  --studio-accent: color-mix(in oklch, oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-ember));
+  --studio-accent-soft: color-mix(in oklch, oklch(0.75 0.1 var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-ember-soft));
+  --studio-on-accent: color-mix(in oklch, var(--studio-on-fill) var(--studio-accent-primary), var(--studio-on-ember));
+  --desk-badge: var(--studio-accent);
+  --desk-badge-ink: var(--studio-on-accent);
+  /*
    * What is behind the windows, and text straight on it. The wall is a picture (#153: embers, made with Fornax4j; see
    * docs/walls.md), over its colours from top to bottom, which show while it loads and which theme.test.ts reads it by.
    */
@@ -47,11 +64,9 @@
    * Desk may take a control-edge token of its own (--desk-control-edge); this one then maps to it.
    */
   --studio-control-edge: #9a7a6b;
-  --desk-accent: #bd4910;
-  --desk-on-accent: #ffffff;
+  --studio-own-accent: #bd4910;
+  --studio-own-on-accent: #ffffff;
   --desk-field-bg: #ffffff;
-  --desk-badge: var(--studio-ember);
-  --desk-badge-ink: #2b1a13;
   --desk-dock-glass: rgb(251 246 242 / 72%);
   --desk-dock-icon: linear-gradient(160deg, #ffffff, #f3e7de);
   --desk-shadow: 0 1px 2px rgb(22 14 11 / 8%), 0 12px 32px rgb(22 14 11 / 18%);
@@ -70,8 +85,10 @@
     --desk-rule: #3d291f;
     --studio-control-edge: #8a6b5c;
     --studio-line-l: 0.7;
-    --desk-accent: #ff8a3d;
-    --desk-on-accent: #1b0f09;
+    --studio-ink-on-accent: #1b0f09;
+    --studio-accent-l: 0.72;
+    --studio-own-accent: #ff8a3d;
+    --studio-own-on-accent: #1b0f09;
     --desk-field-bg: rgb(0 0 0 / 28%);
     --desk-dock-glass: rgb(22 14 11 / 62%);
     --desk-dock-icon: linear-gradient(160deg, #3a2619, #1d120c);
@@ -91,8 +108,10 @@
   --desk-rule: #3d291f;
   --studio-control-edge: #8a6b5c;
   --studio-line-l: 0.7;
-  --desk-accent: #ff8a3d;
-  --desk-on-accent: #1b0f09;
+  --studio-ink-on-accent: #1b0f09;
+  --studio-accent-l: 0.72;
+  --studio-own-accent: #ff8a3d;
+  --studio-own-on-accent: #1b0f09;
   --desk-field-bg: rgb(0 0 0 / 28%);
   --desk-dock-glass: rgb(22 14 11 / 62%);
   --desk-dock-icon: linear-gradient(160deg, #3a2619, #1d120c);
@@ -120,7 +139,7 @@
   --studio-wall: linear-gradient(180deg, #b2a190, #c4b09d 50%, #efc9a5);
 }
 
-/* The neutral set: greys and a blue, on a plain wall. */
+/* The neutral set: greys, on a plain wall, and a blue for its own accent (the one --studio-accent-primary at 0% brings back). */
 :root[data-palette="neutral"] {
   --studio-wall-image: none;
   --studio-ember: #2b5fd9;
@@ -138,9 +157,8 @@
   --desk-muted: #5a6372;
   --desk-rule: #d9dde4;
   --studio-control-edge: #82868f;
-  --desk-accent: #2b5fd9;
-  --desk-on-accent: #ffffff;
-  --desk-badge-ink: #ffffff;
+  --studio-own-accent: #2b5fd9;
+  --studio-own-on-accent: #ffffff;
   --desk-dock-glass: rgb(250 251 252 / 78%);
   --desk-dock-icon: linear-gradient(160deg, #ffffff, #eceff5);
   --desk-shadow: 0 1px 2px rgb(16 24 40 / 8%), 0 12px 32px rgb(16 24 40 / 14%);
@@ -165,9 +183,10 @@
     --desk-rule: #383b42;
     --studio-control-edge: #737882;
     --studio-line-l: 0.7;
-    --desk-accent: #7db0ff;
-    --desk-on-accent: #0b1526;
-    --desk-badge-ink: #0b1526;
+    --studio-ink-on-accent: #1b0f09;
+    --studio-accent-l: 0.72;
+    --studio-own-accent: #7db0ff;
+    --studio-own-on-accent: #0b1526;
     --desk-field-bg: rgb(0 0 0 / 28%);
     --desk-dock-glass: rgb(23 24 27 / 66%);
     --desk-dock-icon: linear-gradient(160deg, #34373d, #1c1e22);
@@ -193,9 +212,10 @@
   --desk-rule: #383b42;
   --studio-control-edge: #737882;
   --studio-line-l: 0.7;
-  --desk-accent: #7db0ff;
-  --desk-on-accent: #0b1526;
-  --desk-badge-ink: #0b1526;
+  --studio-ink-on-accent: #1b0f09;
+  --studio-accent-l: 0.72;
+  --studio-own-accent: #7db0ff;
+  --studio-own-on-accent: #0b1526;
   --desk-field-bg: rgb(0 0 0 / 28%);
   --desk-dock-glass: rgb(23 24 27 / 66%);
   --desk-dock-icon: linear-gradient(160deg, #34373d, #1c1e22);

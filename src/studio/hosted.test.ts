@@ -157,9 +157,9 @@ describe('the host’s theme', () => {
     expect(set.get('--desk-accent')).toBe('#00f')
     expect(set.get('--desk-on-accent')).toBe('#fff')
     for (const [name, value] of Object.entries(HOST_ACCENT_TOKENS)) expect(set.get(name), name).toBe(value)
-    expect(set.get('--studio-ember')).toBe('var(--desk-accent)')
-    expect(set.get('--studio-on-ember')).toBe('var(--desk-on-accent)')
-    // Studio's badge is its ember, so on the host's accent its ink is the accent's
+    expect(set.get('--studio-accent')).toBe('var(--desk-accent)')
+    expect(set.get('--studio-on-accent')).toBe('var(--desk-on-accent)')
+    // Studio's badge is its accent, so on the host's accent its ink is the accent's
     expect(set.get('--desk-badge-ink')).toBe('var(--desk-on-accent)')
   })
 
