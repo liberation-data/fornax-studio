@@ -410,17 +410,18 @@ describe('theme.css', () => {
     expect(css).toMatch(/\.desk-button:disabled:not\(\[data-intent="quiet"\]\) \{ border-color: var\(--desk-rule\);/)
   })
 
-  it('leaves a primary button to Desk\'s accent fill, darker under the pointer, fills a destructive one in the danger colour everywhere, and flattens one that can\'t be used (#262)', () => {
+  it('leaves a primary button to Desk\'s accent fill, a step towards the ink when pressed, fills a destructive one in the danger colour everywhere, and flattens one that can\'t be used (#262)', () => {
     const css = sheet('studio.css')
     const rule = (selector: string) => {
       const at = css.indexOf(`\n${selector} {`)
       expect(at, selector).toBeGreaterThan(-1)
       return { at, body: css.slice(at, css.indexOf('}', at)) }
     }
-    // Desk fills a default button in the accent itself; Studio only steps its hover towards the ink.
+    // Desk fills a default button in the accent itself; Studio only steps it towards the ink when pressed.
     expect(css).not.toMatch(/\.desk-button\[data-intent="default"\] \{/)
-    const hover = rule('.desk-button[data-intent="default"]:active:not(:disabled)')
-    expect(hover.body).toContain('background: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));')
+    expect(rule('.desk-button[data-intent="default"]:hover:not(:disabled)').body).toContain('border-color: var(--desk-accent);')
+    const primary = rule('.desk-button[data-intent="default"]:active:not(:disabled)')
+    expect(primary.body).toContain('background: color-mix(in srgb, var(--desk-accent) 88%, var(--desk-ink));')
     const danger = rule('.desk-button[data-intent="destructive"]')
     expect(danger.body).toContain('background: var(--studio-danger);')
     expect(danger.body).toContain('color: var(--studio-on-danger);')
@@ -431,7 +432,7 @@ describe('theme.css', () => {
     // The disabled rules are as particular (muted words) or more (flat ground), and come after, so they win.
     const muted = css.indexOf('\n.desk-button:disabled, .desk-segment:disabled')
     const flat = css.indexOf('\n.desk-button:disabled:not([data-intent="quiet"]) {')
-    for (const after of [muted, flat]) expect(after).toBeGreaterThan(Math.max(hover.at, danger.at, pressed.at))
+    for (const after of [muted, flat]) expect(after).toBeGreaterThan(Math.max(primary.at, danger.at, pressed.at))
   })
 
 
