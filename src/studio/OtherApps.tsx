@@ -97,7 +97,8 @@ export function OtherAppsSettings({ placement }: { placement: Placement | null }
   }, [native])
 
   const save = (on: boolean) => {
-    native?.saveOtherApps?.(on).then(got => (got ? setSharing(got) : setFailed(true)), () => setFailed(true))
+    // A save that works clears what an earlier one that failed said.
+    native?.saveOtherApps?.(on).then(got => { setFailed(!got); if (got) setSharing(got) }, () => setFailed(true))
   }
   const says = sharing && sharingWords(sharing)
   return (

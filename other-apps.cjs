@@ -36,7 +36,8 @@ function savedIn(dir) {
 
 /**
  * The switch: what this start runs (`engine`, read once) and the IPC Settings uses, which says what is saved, what runs
- * now and who chose it, and saves for the next start. Settings asks only from Studio's own page (fromStudio).
+ * now and who chose it, and saves for the next start (null when refused or not written). Settings asks only from
+ * Studio's own page (fromStudio).
  */
 function otherApps({ dir, env = process.env, ipcMain, fromStudio }) {
   let saved = savedIn(dir);
@@ -45,8 +46,13 @@ function otherApps({ dir, env = process.env, ipcMain, fromStudio }) {
   ipcMain.handle('studio:other-apps', event => (fromStudio(event) ? state() : null));
   ipcMain.handle('studio:other-apps-save', (event, on) => {
     if (!fromStudio(event) || typeof on !== 'boolean') return null;
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, FILE), JSON.stringify({ on }));
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, FILE), JSON.stringify({ on }));
+    } catch {
+      // Not kept, so the next start would take the old one: the page says it couldn't save, rather than the app's error.
+      return null;
+    }
     saved = on;
     return state();
   });

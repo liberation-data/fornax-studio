@@ -84,4 +84,13 @@ describe('otherApps', () => {
     otherApps({ dir: dir(), env: { FORNAX_STUDIO_ENGINE: 'server' }, ipcMain, fromStudio })
     expect(ipcMain.handlers['studio:other-apps-save'](STUDIO, false)).toEqual({ saved: false, now: true, by: 'environment' })
   })
+
+  it('answers null, keeping what was saved, when the file can\'t be written', () => {
+    const blocked = path.join(dir(), 'not-a-folder')
+    fs.writeFileSync(blocked, '')
+    const ipcMain = fakeIpc()
+    otherApps({ dir: blocked, env: {}, ipcMain, fromStudio })
+    expect(ipcMain.handlers['studio:other-apps-save'](STUDIO, true)).toBeNull()
+    expect(ipcMain.handlers['studio:other-apps'](STUDIO)).toEqual({ saved: false, now: false, by: 'settings' })
+  })
 })
