@@ -60,7 +60,8 @@
   --desk-rule: #e8d9cf;
   /*
    * The edge of a control that can be used, a button, popup, switch or field, is Desk's --desk-control-edge (fornax-studio#257):
-   * Studio sets none, and Desk's own, its ink on its surface, holds 3:1 on every Studio surface (theme.test.ts).
+   * Studio sets none but the welcome's, on its own wall (#258, below), and Desk's own, its ink on its surface, holds 3:1 on
+   * every Studio surface (theme.test.ts).
    */
   --studio-own-accent: #bd4910;
   --studio-own-on-accent: #ffffff;
@@ -230,6 +231,11 @@
 /* Words on the wall in its own colours; on a host's wallpaper, in the desk's, as the host's other apps are. */
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint { color: var(--studio-on-wall); text-shadow: var(--studio-on-wall-shadow); }
 :root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint h2 { color: var(--studio-on-wall-title); }
+/*
+ * The welcome's buttons sit on the wall, or on Desk's panel over the picture, which is the surface only in part: Desk's edge,
+ * measured against the surface, is under 3:1 there, so the welcome's has more of the ink (fornax-studio#258).
+ */
+:root:not([data-host-wallpaper]):not([data-host-draws-wallpaper]) .studio-screen .desk-stage > .studio-hint { --desk-control-edge: color-mix(in srgb, var(--desk-ink) 70%, var(--desk-surface)); }
 
 /* Fornax's mark before the studio's menu: a fornax's arch with a flame in its mouth. */
 .studio-mark {
