@@ -1,0 +1,223 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AnatomyView, FinetunePlan } from './Anatomy'
+import { PlanFooter, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
+import type { Pull } from './Finetune'
+import { planFinetune } from './api'
+import { layout } from './anatomyLayout'
+import { LTX_PLAN, LTX_SET, LTX_TUNE, QWEN } from './anatomyFixtures'
+import { BASE_CHOICE, choiceOptions, choose, chosenValue, offersFinetune, repoOf } from './finetuneChoices'
+import { localDownloads } from './modelDownloads'
+
+const part = (id: string) => LTX_PLAN.parts.find(p => p.id === id)!
+const ASK = { base: 'ltx-2.5-distilled', repo: 'someone/ltx-2.5-tune', variant: null, keep: [] as string[] }
+
+describe('a part\'s choices', () => {
+  it('lists the repo\'s files for it, one that doesn\'t fit held back with why, then the base set\'s', () => {
+    const options = choiceOptions(part('diffusion_model'), 'ltx-2.5-distilled')
+    expect(options.map(o => [o.value, o.label, o.disabled ?? false])).toEqual([
+      ['q8_0', 'Q8_0', false], ['q4_k_m', 'Q4_K_M', false], ['fp8', 'fp8', true], [BASE_CHOICE, 'The base set’s', false],
+    ])
+    expect(options[2]?.description).toBe('Made for LTX-2, not LTX-2.5: its blocks have other shapes')
+    expect(options[3]?.description).toBe('Keeps ltx-2.5-distilled’s own file')
+  })
+
+  it('has the plan\'s file chosen, or the base set\'s where it is kept or the repo has none chosen', () => {
+    expect(chosenValue(part('diffusion_model'), [])).toBe('q8_0')
+    expect(chosenValue(part('diffusion_model'), ['diffusion_model'])).toBe(BASE_CHOICE)
+    expect(chosenValue(part('upscaler'), [])).toBe(BASE_CHOICE)
+    expect(chosenValue({ id: 'x', choices: part('diffusion_model').choices, chosen: null, from: 'fine-tune' }, [])).toBeNull()
+  })
+
+  it('asks for that variant when one is chosen, and keeps the base set\'s part when that is', () => {
+    expect(choose(ASK, part('diffusion_model'), 'q4_k_m')).toEqual({ ...ASK, variant: 'q4_k_m' })
+    const kept = choose(ASK, part('vae'), BASE_CHOICE)
+    expect(kept.keep).toEqual(['vae'])
+    expect(choose(kept, part('vae'), BASE_CHOICE).keep).toEqual(['vae'])
+    expect(choose(kept, part('vae'), 'q8_0')).toEqual({ ...ASK, variant: 'q8_0', keep: [] })
+  })
+})
+
+it('lets a kept part with one file no variant names take that file again, without asking for it as a variant', () => {
+  // kept, the plan chooses none of the repo's files for the part (fornax4j#899): its only file must still be pickable
+  const only = { repo: 'r', file: 'a/tune.safetensors', variant: null, precision: 'bf16', sizeBytes: 1, fits: true, why: null }
+  const vae = { id: 'vae', choices: [only], chosen: null }
+  expect(choiceOptions(vae, 'set').map(o => o.disabled ?? false)).toEqual([false, false])
+  const kept = { ...ASK, variant: 'q8_0', keep: ['vae'] }
+  expect(choose(kept, vae, 'a/tune.safetensors')).toEqual({ ...kept, keep: [] })
+})
+
+it('holds back a file no variant names alone, unless it is the one chosen', () => {
+  const fp8 = { repo: 'r', file: 'a/fp8.safetensors', variant: null, precision: 'fp8', sizeBytes: 1, fits: true, why: null }
+  const other = { ...fp8, file: 'a/fp8_e4m3fn.safetensors', precision: 'fp8_e4m3fn' }
+  const options = choiceOptions({ choices: [fp8, other], chosen: 'a/fp8.safetensors' }, 'set')
+  expect(options.map(o => o.disabled ?? false)).toEqual([false, true, false])
+  expect(options[1]?.description).toContain('no variant names it alone')
+})
+
+describe('the repo typed', () => {
+  it('takes owner/name or its page, and nothing else', () => {
+    expect(repoOf(' someone/ltx-2.5-tune ')).toBe('someone/ltx-2.5-tune')
+    expect(repoOf('https://huggingface.co/someone/ltx-2.5-tune/tree/main/split')).toBe('someone/ltx-2.5-tune')
+    expect([repoOf('someone'), repoOf(''), repoOf('a/b/c')]).toEqual([null, null, null])
+  })
+})
+
+describe('a plan on the plate', () => {
+  const onChoose = vi.fn()
+  const html = renderToStaticMarkup(createElement(AnatomyView, { anatomy: LTX_PLAN, width: 1180, choose: { keep: [], base: 'ltx-2.5-distilled', onChoose } }))
+
+  it('gives each part the repo has files for its choices in its note, and none to a part it hasn\'t', () => {
+    expect(html.match(/class="desk-radiogroup"/g)).toHaveLength(2)
+    expect(html).toMatch(/<legend[^>]*>Diffusion model file<\/legend>/)
+    expect(html).not.toContain('Upscaler file')
+  })
+
+  it('makes its notes\' bands tall enough for the choices', () => {
+    expect(layout(LTX_PLAN, 1180).height).toBeGreaterThan(layout(LTX_TUNE, 1180).height + 3 * 40)
+  })
+
+  it('makes no room for choices where the repo has none for any part', () => {
+    expect(layout({ ...LTX_TUNE, parts: LTX_TUNE.parts.map(p => ({ ...p, choices: [] })) }, 1180).height).toBe(layout(LTX_TUNE, 1180).height)
+  })
+})
+
+describe('the base set, as a plan names it', () => {
+  // the window asks by Studio's id for the set (`video:ltx-2.5-distilled`); a person reads the set's name or its alias
+  it('names the base set by the plan\'s alias in each part\'s base choice, not Studio\'s kind-prefixed id', () => {
+    const html = renderToStaticMarkup(createElement(AnatomyView, { anatomy: LTX_PLAN, width: 1180, choose: { keep: [], base: 'video:ltx-2.5-distilled', onChoose: () => {} } }))
+    expect(html).toContain('Keeps ltx-2.5-distilled’s own file')
+    expect(html).not.toContain('video:ltx-2.5-distilled')
+  })
+})
+
+describe('asking for a plan', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('posts the base, the repo, the variant once chosen, and the parts kept', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify(LTX_PLAN)))
+    vi.stubGlobal('fetch', fetch)
+    await planFinetune(ASK)
+    await planFinetune({ ...ASK, variant: 'q4_k_m', keep: ['vae'] })
+    const bodies = fetch.mock.calls.map(c => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)))
+    expect(bodies).toEqual([{ base: 'ltx-2.5-distilled', repo: 'someone/ltx-2.5-tune', keep: [] }, { base: 'ltx-2.5-distilled', repo: 'someone/ltx-2.5-tune', variant: 'q4_k_m', keep: ['vae'] }])
+  })
+
+  it('throws the backend\'s words when it can\'t plan at all', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'No repo someone/none' }), { status: 404 })))
+    await expect(planFinetune(ASK)).rejects.toThrow('No repo someone/none')
+  })
+})
+
+describe('offering a fine-tune', () => {
+  it('is for a catalogue set, where models can be got', () => {
+    expect(offersFinetune(LTX_SET, { on: localDownloads })).toBe(true)
+    expect([offersFinetune(LTX_TUNE, { on: localDownloads }), offersFinetune(QWEN, { on: localDownloads })]).toEqual([false, false])
+  })
+
+  it('is not where Get models is off (hosted, or a server that manages its own models), or not yet known', () => {
+    expect(offersFinetune(LTX_SET, { off: null })).toBe(false)
+    expect(offersFinetune(LTX_SET, { off: 'The server manages its own models' })).toBe(false)
+    expect(offersFinetune(LTX_SET, null)).toBe(false)
+  })
+})
+
+describe('a pull', () => {
+  const idle: Pull = { state: 'idle' }
+  it('follows the stream\'s progress, error and done, and ignores other events', () => {
+    const progress = { bytesDone: 1, bytesTotal: 2 }
+    const going = pullAfter(idle, { event: 'progress', data: progress })
+    expect(going).toEqual({ state: 'pulling', progress })
+    expect(pullAfter(going, { event: 'ping', data: {} })).toBe(going)
+    expect(pullAfter(going, { event: 'error', data: { message: 'disk full' } })).toEqual({ state: 'failed', why: 'disk full' })
+    expect(pullAfter(going, { event: 'done', data: {} })).toEqual({ state: 'done' })
+  })
+
+  it('fails when the stream ends with it still going, and leaves a finished pull as it was', () => {
+    expect(pullEnded({ state: 'pulling', progress: null })).toMatchObject({ state: 'failed' })
+    const done: Pull = { state: 'done' }
+    expect(pullEnded(done)).toBe(done)
+  })
+})
+
+describe('under a plan', () => {
+  const foot = (plan: typeof LTX_PLAN) => renderToStaticMarkup(createElement(PlanFooter, { plan, stale: false, onBack: () => {} }))
+  const pull = (html: string) => html.match(/<button[^>]*>Pull<\/button>/)?.[0] ?? ''
+
+  it('asks for the fine-tune\'s licence as its card states it, and holds Pull until it is accepted', () => {
+    const html = foot(LTX_PLAN)
+    expect(html).toContain('I accept this fine-tune’s licence')
+    expect(html).toContain('LTX-2 Community License, as its card states it. Studio accepts nothing for you.')
+    expect(html).not.toContain('gated')
+    expect(pull(html)).toContain('disabled')
+  })
+
+  it('says where the card states no licence, and where the repo is gated', () => {
+    const html = foot({ ...LTX_PLAN, license: null, gated: true })
+    expect(html).toContain('Its card states no licence: ticking this says you have read the card and accept its terms. Studio accepts nothing for you.')
+    expect(html).toContain('Its repo is gated: the Hugging Face token it is downloaded with (on a server, the server’s) must be able to read it.')
+  })
+
+  it('offers no licence and no Pull for a refused plan, only the way back', () => {
+    const html = foot({ ...LTX_PLAN, reference: null, keep: null, refusal: { reason: 'SEVERAL_VARIANTS', message: 'Choose one' } })
+    expect(html).not.toContain('I accept')
+    expect(pull(html)).toContain('disabled')
+    expect(html).toMatch(/<button[^>]*>Back to the set<\/button>/)
+  })
+})
+
+describe('the plan on the plate, as the choices change', () => {
+  it('holds Pull while the last plan stands in for one being read, or one that failed to be read', () => {
+    expect(shownPlan({ state: 'read', plan: LTX_PLAN, ask: ASK }, ASK)).toEqual({ plan: LTX_PLAN, current: true })
+    expect(shownPlan({ state: 'reading', last: LTX_PLAN }, ASK)).toEqual({ plan: LTX_PLAN, current: false })
+    expect(shownPlan({ state: 'failed', why: 'gone', last: LTX_PLAN }, ASK)).toEqual({ plan: LTX_PLAN, current: false })
+    const html = renderToStaticMarkup(createElement(PlanFooter, { plan: LTX_PLAN, stale: true, onBack: () => {} }))
+    expect(html.match(/<button[^>]*>Pull<\/button>/)?.[0]).toContain('disabled')
+  })
+
+  it('holds Pull on a plan read for an earlier ask, before the read of the new one begins', () => {
+    // the render after a choice comes before the effect that starts reading it: the plan on hand answers the old ask
+    const chosen = choose(ASK, part('diffusion_model'), 'q4_k_m')
+    expect(shownPlan({ state: 'read', plan: LTX_PLAN, ask: ASK }, chosen)).toEqual({ plan: LTX_PLAN, current: false })
+  })
+
+  it('shows the variant chosen in its part\'s note while the plan for it is read, not the last plan\'s', () => {
+    const diffusion = part('diffusion_model')
+    expect(chosenValue(diffusion, [], null)).toBe('q8_0')
+    expect(chosenValue(diffusion, [], 'q4_k_m')).toBe('q4_k_m')
+    expect(chosenValue(diffusion, ['diffusion_model'], 'q4_k_m')).toBe(BASE_CHOICE)
+    // a part with no file of that variant shows what the plan chose
+    expect(chosenValue(part('upscaler'), [], 'q4_k_m')).toBe(BASE_CHOICE)
+  })
+
+  it('checks the variant asked for in the part\'s radios, not the one the plan on the plate chose', () => {
+    const html = renderToStaticMarkup(createElement(AnatomyView, { anatomy: LTX_PLAN, width: 1180, choose: { keep: [], variant: 'q4_k_m', base: 'ltx-2.5-distilled', onChoose: () => {} } }))
+    expect(html.match(/<input[^>]*checked=""[^>]*>/)?.[0]).toContain('value="q4_k_m"')
+  })
+
+  it('offers the way back while the first plan is read', () => {
+    const html = renderToStaticMarkup(createElement(FinetunePlan, { ask: ASK, setAsk: () => {}, onBack: () => {} }))
+    expect(html).toContain('Reading someone/ltx-2.5-tune’s files…')
+    expect(html).toMatch(/<button[^>]*>Back to the set<\/button>/)
+  })
+
+  it('agrees with the backend: a settled plan chooses, in each part not kept, the file of the variant it was asked for', () => {
+    for (const f of ['plan-settled-by-variant-q8_0.json', 'plan-settled-by-variant-and-keep-llm.json']) {
+      const plan = JSON.parse(readFileSync(join(__dirname, 'anatomy-real', f), 'utf8')) as typeof LTX_PLAN
+      const variant = plan.reference?.split(':').pop() ?? null
+      expect(variant).toBe('q8_0')
+      for (const p of plan.parts.filter(x => (x.choices?.length ?? 0) > 0)) expect(chosenValue(p, plan.keep ?? [], variant), `${f} ${p.id}`).toBe(chosenValue(p, plan.keep ?? []))
+    }
+  })
+
+  it('starts the footer again when a part is kept from the base set, though the reference is the same', () => {
+    const real = (f: string) => JSON.parse(readFileSync(join(__dirname, 'anatomy-real', f), 'utf8')) as typeof LTX_PLAN
+    const all = real('plan-settled-by-variant-q8_0.json')
+    const kept = real('plan-settled-by-variant-and-keep-llm.json')
+    expect(kept.reference).toBe(all.reference)
+    expect(planKey(kept)).not.toBe(planKey(all))
+  })
+})

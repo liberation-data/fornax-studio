@@ -1,0 +1,89 @@
+{
+  "id": "qwen3-asr-0.6b",
+  "name": "Qwen3-ASR 0.6B",
+  "kind": "transcription",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "audio",
+      "label": "Recording"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Transcript"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Writes down what the recording says",
+      "of": null,
+      "file": "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "revision": "b98bf4381df3b400b929dcaff0dc83b6dafe221b",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 804749536,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3vl",
+        "parameters": 751632384,
+        "layers": 28,
+        "width": 1024,
+        "contextLength": 65536,
+        "vocabSize": 151936,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Audio encoder",
+      "about": "Turns the recording into tokens the model reads",
+      "of": null,
+      "file": "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+      "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "revision": "b98bf4381df3b400b929dcaff0dc83b6dafe221b",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 214392544,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 187720192,
+        "quantization": "Q8_0"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "audio",
+      "to": "mmproj",
+      "label": "sound"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "audio tokens"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

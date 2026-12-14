@@ -1,0 +1,64 @@
+{
+  "id": "qwen3-coder-30b",
+  "name": "Qwen3-Coder 30B-A3B Instruct",
+  "kind": "chat",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the conversation and writes the reply",
+      "of": null,
+      "file": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+      "repo": "ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF",
+      "revision": "ef85c7f175f00be8af4e1de0c14e59ce7e5d0db3",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 17988419552,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3moe",
+        "parameters": 30532122624,
+        "layers": 48,
+        "width": 2048,
+        "contextLength": 262144,
+        "vocabSize": 151936,
+        "quantization": "Q4_K_M",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

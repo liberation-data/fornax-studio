@@ -37,6 +37,9 @@ const { kinds, getModels } = vi.hoisted(() => ({
 }))
 /** The props "Add any model…"'s sheet was last drawn with (a Sheet draws nothing outside a browser). */
 const { addSheet } = vi.hoisted(() => ({ addSheet: { current: null as { initial?: string } | null } }))
+/** The anatomies the detail opened, as (id, name). */
+const anatomies = vi.hoisted(() => [] as [string, string][])
+vi.mock('./Anatomy', async original => ({ ...(await original<typeof import('./Anatomy')>()), useOpenAnatomy: () => (id: string, name: string) => void anatomies.push([id, name]) }))
 vi.mock('./AddModel', async original => {
   const real = await original<typeof import('./AddModel')>()
   return { ...real, AddModel: (props: Parameters<typeof real.AddModel>[0]) => {
@@ -955,8 +958,8 @@ describe('a context size, for a model that takes one (#103)', () => {
     expect(renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, actions: THERE, getModels: null })))
       .toMatch(/<button[^>]*>Load…<\/button>/)
     const opened = vi.fn(), load = vi.fn(async () => {}), unload = vi.fn(async () => {}), pin = vi.fn(async () => {})
-    const asked = vi.fn()
-    const act = detailActions({ load, unload, pin }, opened, asked)
+    const asked = vi.fn(), anatomy = vi.fn()
+    const act = detailActions({ load, unload, pin }, opened, asked, anatomy)
     act.size('chat:qwen3-0.6b', 'load')
     expect(opened).toHaveBeenCalledWith({ id: 'chat:qwen3-0.6b', action: 'load' })
     act.size('chat:qwen3-0.6b', 'pin')
@@ -967,6 +970,8 @@ describe('a context size, for a model that takes one (#103)', () => {
     expect([load.mock.calls, unload.mock.calls, pin.mock.calls]).toEqual([[['a']], [['b']], [['c', false]]])
     act.ask('d', 'unpin')
     expect(asked).toHaveBeenCalledWith({ id: 'd', what: 'unpin' })
+    act.anatomy('e', 'E')
+    expect(anatomy).toHaveBeenCalledWith('e', 'E')
   })
 
   it('loads or pins with the size chosen', async () => {

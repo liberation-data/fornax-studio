@@ -1,0 +1,94 @@
+{
+  "id": "yue2",
+  "name": "YuE2 3B",
+  "kind": "song",
+  "form": "set",
+  "engine": "yue2.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "style",
+      "label": "Style"
+    },
+    {
+      "id": "lyrics",
+      "label": "Lyrics"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "song",
+      "label": "Song"
+    }
+  ],
+  "parts": [
+    {
+      "id": "model",
+      "role": "model",
+      "label": "Language model",
+      "about": "Writes the song as audio tokens from style and lyrics",
+      "of": null,
+      "file": "YuE2-3B-Q8_0.gguf",
+      "repo": "Serveurperso/YuE2-GGUF",
+      "revision": "e630f2b8f6aedf8254c3186438633c1b5eeaf80a",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 3810232064,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "yue2",
+        "parameters": 3580352576,
+        "layers": 28,
+        "vocabSize": 151851,
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "vae",
+      "role": "audio-vae",
+      "label": "Audio decoder",
+      "about": "Turns the audio tokens into sound",
+      "of": null,
+      "file": "YuE2-Vae-F32.gguf",
+      "repo": "Serveurperso/YuE2-GGUF",
+      "revision": "e630f2b8f6aedf8254c3186438633c1b5eeaf80a",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "F32",
+      "sizeBytes": 530497344,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "yue2-vae",
+        "parameters": 132616130
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "style",
+      "to": "model",
+      "label": null
+    },
+    {
+      "from": "lyrics",
+      "to": "model",
+      "label": null
+    },
+    {
+      "from": "model",
+      "to": "vae",
+      "label": "audio tokens"
+    },
+    {
+      "from": "vae",
+      "to": "song",
+      "label": null
+    }
+  ]
+}

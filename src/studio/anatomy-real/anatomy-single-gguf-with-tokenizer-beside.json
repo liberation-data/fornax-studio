@@ -1,0 +1,64 @@
+{
+  "id": "acme/Tokenized-GGUF:Q8_0",
+  "name": "Acme Tokenized",
+  "kind": "chat",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the conversation and writes the reply",
+      "of": null,
+      "file": "tokenized-Q8_0.gguf",
+      "repo": "acme/Tokenized-GGUF",
+      "revision": "main",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 457,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "llama",
+        "parameters": 2,
+        "layers": 16,
+        "width": 2048,
+        "contextLength": 8192,
+        "vocabSize": 2,
+        "quantization": "Q8_0",
+        "tokenizer": "llama"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

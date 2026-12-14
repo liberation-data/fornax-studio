@@ -140,6 +140,17 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   can't read is pinned to the revision shown. The model then downloads like a catalogue one (to the server,
   with one) and shows in the list as any GGUF chat model does. **Added by you** lists what you added, with each
   licence and card; Remove forgets one there and leaves its files.
+- **Anatomy** (fornax-studio#290): **Show anatomy** in a model's detail opens what it is made of in a window of its own,
+  drawn as a plate after Leonardo's anatomical notebooks: ink lines, light hatching, notes on thin leaders. A set (LTX-2.5,
+  FLUX, Qwen-Image…) is its pipeline, its parts in the order the data flows from the prompt to the frames or the image, each
+  part's note saying what it does, its file, precision, size, and for a fine-tune whether it came from the fine-tune or the
+  base set; a supporting file (a tokenizer, a config) is named in its part's note. A single file is its stack of layers,
+  with its architecture, layers, context and tokenizer. It is the backend's GET /api/models/anatomy (fornax4j#899), read
+  again as the model loads and unloads. On a catalogue set, where Get models is on, **Use a fine-tune…** reads a Hugging Face repo against the set's
+  parts (fornax4j#890): each part's note then lists the repo's files for it, one that doesn't fit held back with why, and
+  the base set's; **Pull** downloads what is chosen, once you have accepted the fine-tune's licence. The same plate is drawn
+  without a browser, as a standalone SVG in light or dark, for the docs (fornax4j#901):
+  `npm run --silent anatomy-svg -- anatomy.json [--scheme dark] [--width 1216] > plate.svg`, or `--alt` for its alt text.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
   A conversation longer than the model's context says so, with its size; where the model takes a larger one,
   **Unload and choose a larger context…** unloads it and opens the Models window's picker on the next size up (to pin it again, where it was pinned).

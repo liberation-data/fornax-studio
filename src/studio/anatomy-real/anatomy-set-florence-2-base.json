@@ -1,0 +1,184 @@
+{
+  "id": "florence-2-base",
+  "name": "Florence-2 base",
+  "kind": "detection",
+  "form": "set",
+  "engine": "onnxruntime",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "image",
+      "label": "Image"
+    },
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "boxes",
+      "label": "Boxes"
+    },
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "parts": [
+    {
+      "id": "vision",
+      "role": "model",
+      "label": "Vision encoder",
+      "about": "Turns the image into features",
+      "of": null,
+      "file": "onnx/vision_encoder.onnx",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 366591558,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "embed",
+      "role": "model",
+      "label": "Token embeddings",
+      "about": "Turns the prompt's tokens into vectors",
+      "of": null,
+      "file": "onnx/embed_tokens.onnx",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 157560107,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "encoder",
+      "role": "model",
+      "label": "Encoder",
+      "about": "Reads the image's features and the prompt together",
+      "of": null,
+      "file": "onnx/encoder_model.onnx",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 173380723,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "decoder",
+      "role": "model",
+      "label": "Decoder",
+      "about": "Writes the answer: boxes, a caption or the text read",
+      "of": null,
+      "file": "onnx/decoder_model_merged.onnx",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 388421910,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "tokenizer",
+      "role": "config",
+      "label": "Tokenizer",
+      "about": "Splits the prompt into the tokens the model reads",
+      "of": "embed",
+      "file": "tokenizer.json",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 2297961,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "preprocessor",
+      "role": "config",
+      "label": "Image settings",
+      "about": "How the image is resized and scaled first",
+      "of": "vision",
+      "file": "preprocessor_config.json",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 2673,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "generation",
+      "role": "config",
+      "label": "Generation settings",
+      "about": "How the decoder picks each next word",
+      "of": "decoder",
+      "file": "generation_config.json",
+      "repo": "onnx-community/Florence-2-base",
+      "revision": "d59e079711c57174f29265539fb4cc9f0f335916",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 297,
+      "memoryBytes": null,
+      "facts": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "vision",
+      "label": "pixels"
+    },
+    {
+      "from": "prompt",
+      "to": "embed",
+      "label": "text"
+    },
+    {
+      "from": "vision",
+      "to": "encoder",
+      "label": "image features"
+    },
+    {
+      "from": "embed",
+      "to": "encoder",
+      "label": "token vectors"
+    },
+    {
+      "from": "encoder",
+      "to": "decoder",
+      "label": "encoding"
+    },
+    {
+      "from": "decoder",
+      "to": "boxes",
+      "label": null
+    },
+    {
+      "from": "decoder",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

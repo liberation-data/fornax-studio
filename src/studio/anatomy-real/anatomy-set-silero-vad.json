@@ -1,0 +1,55 @@
+{
+  "id": "silero-vad",
+  "name": "Silero VAD v6.2.0",
+  "kind": "vad",
+  "form": "single",
+  "engine": "whisper.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "audio",
+      "label": "Recording"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "segments",
+      "label": "Speech segments"
+    }
+  ],
+  "parts": [
+    {
+      "id": "model",
+      "role": "model",
+      "label": "Voice activity detector",
+      "about": "Finds the parts of the recording that have speech",
+      "of": null,
+      "file": "ggml-silero-v6.2.0.bin",
+      "repo": "ggml-org/whisper-vad",
+      "revision": "9ffd54a1e1ee413ddf265af9913beaf518d1639b",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 885098,
+      "memoryBytes": null,
+      "facts": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "audio",
+      "to": "model",
+      "label": "sound"
+    },
+    {
+      "from": "model",
+      "to": "segments",
+      "label": null
+    }
+  ]
+}

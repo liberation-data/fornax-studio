@@ -1,0 +1,212 @@
+{
+  "id": "ltx-2.5-distilled+acme/Tune:bf16",
+  "name": "LTX-2.5 22B distilled, acme/Tune BF16 (fine-tune)",
+  "kind": "video",
+  "form": "set",
+  "engine": "stable-diffusion.cpp",
+  "base": {
+    "set": "ltx-2.5-distilled",
+    "repo": "Lightricks/LTX-2.5"
+  },
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "frames",
+      "label": "Frames"
+    },
+    {
+      "id": "soundtrack",
+      "label": "Soundtrack"
+    }
+  ],
+  "parts": [
+    {
+      "id": "diffusion_model",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Makes the video and its sound from noise, step by step",
+      "of": null,
+      "file": null,
+      "repo": "acme/Tune",
+      "revision": "0c01b91b528813f11ed369e78938b4e1cb394eac",
+      "from": "fine-tune",
+      "onDisk": "no",
+      "precision": null,
+      "sizeBytes": null,
+      "memoryBytes": null,
+      "facts": {},
+      "choices": [
+        {
+          "repo": "acme/Tune",
+          "file": "split/diffusion_models/tune-Q4_K_M.gguf",
+          "precision": "Q4_K_M",
+          "sizeBytes": 271,
+          "fits": true,
+          "why": null,
+          "variant": "q4_k_m"
+        },
+        {
+          "repo": "acme/Tune",
+          "file": "split/diffusion_models/tune-Q8_0.gguf",
+          "precision": "Q8_0",
+          "sizeBytes": 269,
+          "fits": true,
+          "why": null,
+          "variant": "q8_0"
+        }
+      ],
+      "chosen": null
+    },
+    {
+      "id": "llm",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns your prompt into what the diffusion model reads",
+      "of": null,
+      "file": "split/text_encoders/tune-encoder-fp8.safetensors",
+      "repo": "acme/Tune",
+      "revision": "0c01b91b528813f11ed369e78938b4e1cb394eac",
+      "from": "fine-tune",
+      "onDisk": "no",
+      "precision": "fp8",
+      "sizeBytes": 1330,
+      "memoryBytes": null,
+      "facts": {},
+      "choices": [
+        {
+          "repo": "acme/Tune",
+          "file": "split/text_encoders/tune-encoder-fp8.safetensors",
+          "precision": "fp8",
+          "sizeBytes": 1330,
+          "fits": true,
+          "why": null,
+          "variant": "fp8"
+        }
+      ],
+      "chosen": "split/text_encoders/tune-encoder-fp8.safetensors"
+    },
+    {
+      "id": "vae",
+      "role": "video-vae",
+      "label": "Video VAE",
+      "about": "Turns the finished video latents into frames",
+      "of": null,
+      "file": "split/vae/tune-video-vae.safetensors",
+      "repo": "acme/Tune",
+      "revision": "0c01b91b528813f11ed369e78938b4e1cb394eac",
+      "from": "fine-tune",
+      "onDisk": "no",
+      "precision": null,
+      "sizeBytes": 1068,
+      "memoryBytes": null,
+      "facts": {},
+      "choices": [
+        {
+          "repo": "acme/Tune",
+          "file": "split/vae/tune-video-vae.safetensors",
+          "precision": null,
+          "sizeBytes": 1068,
+          "fits": true,
+          "why": null,
+          "variant": null
+        }
+      ],
+      "chosen": "split/vae/tune-video-vae.safetensors"
+    },
+    {
+      "id": "audio_vae",
+      "role": "audio-vae",
+      "label": "Audio VAE",
+      "about": "Turns the finished sound latents into a soundtrack",
+      "of": null,
+      "file": "vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": "base",
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 139,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 12
+      },
+      "choices": [],
+      "chosen": null
+    },
+    {
+      "id": "upscaler",
+      "role": "upscaler",
+      "label": "Upscaler",
+      "about": "Doubles the video's size before its final steps",
+      "of": null,
+      "file": "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": "base",
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 137,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 16
+      },
+      "choices": [],
+      "chosen": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "llm",
+      "label": "text"
+    },
+    {
+      "from": "llm",
+      "to": "diffusion_model",
+      "label": "embeddings"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "upscaler",
+      "label": "video latents"
+    },
+    {
+      "from": "upscaler",
+      "to": "vae",
+      "label": "larger latents"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "audio_vae",
+      "label": "sound latents"
+    },
+    {
+      "from": "vae",
+      "to": "frames",
+      "label": null
+    },
+    {
+      "from": "audio_vae",
+      "to": "soundtrack",
+      "label": null
+    }
+  ],
+  "refusal": {
+    "reason": "NO_VARIANT",
+    "message": "No part of acme/Tune is bf16. Its parts:\n  diffusion_model  from acme/Tune:\n                     q4_k_m  271 B  split/diffusion_models/tune-Q4_K_M.gguf\n                     q8_0  269 B  split/diffusion_models/tune-Q8_0.gguf\n  llm              from acme/Tune:\n                     fp8  1.3 KB  split/text_encoders/tune-encoder-fp8.safetensors\n  vae              from acme/Tune:\n                     (no variant in its name)  1.1 KB  split/vae/tune-video-vae.safetensors\n  audio_vae        from ltx-2.5-distilled (the base): ltx-2.5-audio-vae-bf16.safetensors\n  upscaler         from ltx-2.5-distilled (the base): ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors\n  Variants: q4_k_m, q8_0, fp8"
+  },
+  "reference": null,
+  "keep": null,
+  "license": "ltx-2-community-license",
+  "gated": false
+}

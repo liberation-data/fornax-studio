@@ -1,0 +1,64 @@
+{
+  "id": "bge-small-en-v1.5",
+  "name": "BGE small (English) v1.5",
+  "kind": "embedding",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vector",
+      "label": "Embedding"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Embedding model",
+      "about": "Turns text into a vector that captures its meaning",
+      "of": null,
+      "file": "bge-small-en-v1.5-q8_0.gguf",
+      "repo": "ggml-org/bge-small-en-v1.5-Q8_0-GGUF",
+      "revision": "f2068edd9b54f2a369549ccc71f70ed273a2a801",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 36685152,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "bert",
+        "parameters": 33212160,
+        "layers": 12,
+        "width": 384,
+        "contextLength": 512,
+        "vocabSize": 30522,
+        "quantization": "Q8_0",
+        "tokenizer": "bert"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "vector",
+      "label": null
+    }
+  ]
+}

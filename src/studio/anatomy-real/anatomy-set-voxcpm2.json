@@ -1,0 +1,89 @@
+{
+  "id": "voxcpm2",
+  "name": "VoxCPM2 2B",
+  "kind": "speech",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "speech",
+      "label": "Speech"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Speech model",
+      "about": "Turns text into the codes of spoken words",
+      "of": null,
+      "file": "VoxCPM2-Q8_0.gguf",
+      "repo": "ggml-org/VoxCPM2-GGUF",
+      "revision": "7ea3060b0878d56dc14325b24daadd18de7a943c",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 1565764064,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "minicpm",
+        "parameters": 1471744128,
+        "layers": 28,
+        "width": 2048,
+        "contextLength": 32768,
+        "vocabSize": 73448,
+        "quantization": "Q8_0",
+        "tokenizer": "llama"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Audio decoder",
+      "about": "Turns the speech codes into sound",
+      "of": null,
+      "file": "mmproj-VoxCPM2-BF16.gguf",
+      "repo": "ggml-org/VoxCPM2-GGUF",
+      "revision": "7ea3060b0878d56dc14325b24daadd18de7a943c",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "BF16",
+      "sizeBytes": 2007741504,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 909953633,
+        "quantization": "BF16"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "mmproj",
+      "label": "speech codes"
+    },
+    {
+      "from": "mmproj",
+      "to": "speech",
+      "label": null
+    }
+  ]
+}

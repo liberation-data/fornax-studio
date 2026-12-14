@@ -1,0 +1,64 @@
+{
+  "id": "nomic-embed-text-v1.5",
+  "name": "nomic-embed-text v1.5",
+  "kind": "embedding",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vector",
+      "label": "Embedding"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Embedding model",
+      "about": "Turns text into a vector that captures its meaning",
+      "of": null,
+      "file": "nomic-embed-text-v1.5.Q8_0.gguf",
+      "repo": "nomic-ai/nomic-embed-text-v1.5-GGUF",
+      "revision": "0188c9bf409793f810680a5a431e7b899c46104c",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 146146432,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "nomic-bert",
+        "parameters": 136727040,
+        "layers": 12,
+        "width": 768,
+        "contextLength": 2048,
+        "vocabSize": 30522,
+        "quantization": "Q8_0",
+        "tokenizer": "bert"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "vector",
+      "label": null
+    }
+  ]
+}

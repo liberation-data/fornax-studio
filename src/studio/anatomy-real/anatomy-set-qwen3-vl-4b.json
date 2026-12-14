@@ -1,0 +1,98 @@
+{
+  "id": "vision:qwen3-vl-4b",
+  "name": "Qwen3-VL 4B",
+  "kind": "vision",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the prompt and the image, and answers",
+      "of": null,
+      "file": "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+      "repo": "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+      "revision": "1cd86afb9a95c410a6038ab3b40d8b578c892266",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 2497281664,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3vl",
+        "parameters": 4022468096,
+        "layers": 36,
+        "width": 2560,
+        "contextLength": 262144,
+        "vocabSize": 151936,
+        "quantization": "Q4_K_M",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Vision projector",
+      "about": "Turns the image into tokens the language model reads",
+      "of": null,
+      "file": "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf",
+      "repo": "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+      "revision": "1cd86afb9a95c410a6038ab3b40d8b578c892266",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 453974304,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 415347712,
+        "quantization": "Q8_0"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "mmproj",
+      "label": "pixels"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "image tokens"
+    },
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

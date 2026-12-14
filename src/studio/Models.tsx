@@ -4,6 +4,7 @@ import { Button, Pane, SegmentedControl, Tabs, TextField, useCommand, useWindowN
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
+import { useOpenAnatomy } from './Anatomy'
 import { ContextSheet } from './ContextSheet'
 import type { ContextAction } from './ContextSheet'
 import { PinnedConfirm, stillAsking } from './PinnedConfirm'
@@ -204,7 +205,8 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   // One row a model, whatever kinds it does: grouped from every model listed, so a set with one kind in the segment or
   // the search shows whole.
   const groups = useMemo(() => groupsShown(installed ?? [], cached), [installed, cached])
-  const act = useMemo(() => detailActions({ load, unload, pin }, setSizing, setAsking), [load, unload, pin])
+  const openAnatomy = useOpenAnatomy()
+  const act = useMemo(() => detailActions({ load, unload, pin }, setSizing, setAsking, openAnatomy), [load, unload, pin, openAnatomy])
   // The tab row is there where models can be got; Installed is chosen at first, and Get models when nothing is installed.
   // Chosen once both the status and Get models are known: hosted, Get models is off until the placement is read.
   const tabbed = getting
@@ -355,12 +357,14 @@ export const detailActions = (
   studio: { load: (id: string) => Promise<unknown>; unload: (id: string) => Promise<unknown>; pin: (id: string, pinned: boolean) => Promise<unknown> },
   size: (sizing: { id: string; action: ContextAction }) => void,
   ask: (asking: PinnedAsking) => void,
+  anatomy: (id: string, name: string) => void,
 ): DetailActions => ({
   load: id => void studio.load(id),
   unload: id => void studio.unload(id),
   pin: (id, on) => void studio.pin(id, on),
   size: (id, action) => size({ id, action }),
   ask: (id, what) => ask({ id, what }),
+  anatomy,
 })
 
 /** What the list says when it has no models: what is read, and where; with Get models on, to get one there. */

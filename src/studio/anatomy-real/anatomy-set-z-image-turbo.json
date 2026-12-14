@@ -1,0 +1,106 @@
+{
+  "id": "z-image-turbo",
+  "name": "Z-Image Turbo",
+  "kind": "image",
+  "form": "set",
+  "engine": "stable-diffusion.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "picture",
+      "label": "Image"
+    }
+  ],
+  "parts": [
+    {
+      "id": "diffusion_model",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Draws the picture from noise, step by step",
+      "of": null,
+      "file": "split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+      "repo": "Comfy-Org/z_image_turbo",
+      "revision": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 12309866400,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 6154908736
+      }
+    },
+    {
+      "id": "vae",
+      "role": "image-vae",
+      "label": "Image VAE",
+      "about": "Turns the finished latents into pixels",
+      "of": null,
+      "file": "split_files/vae/ae.safetensors",
+      "repo": "Comfy-Org/z_image_turbo",
+      "revision": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "fp32",
+      "sizeBytes": 335304388,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 83819683
+      }
+    },
+    {
+      "id": "llm",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns your prompt into what the diffusion model reads",
+      "of": null,
+      "file": "split_files/text_encoders/qwen_3_4b.safetensors",
+      "repo": "Comfy-Org/z_image_turbo",
+      "revision": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 8044982048,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3",
+        "parameters": 4022468096,
+        "layers": 36,
+        "width": 2560
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "llm",
+      "label": "text"
+    },
+    {
+      "from": "llm",
+      "to": "diffusion_model",
+      "label": "embeddings"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "vae",
+      "label": "latents"
+    },
+    {
+      "from": "vae",
+      "to": "picture",
+      "label": null
+    }
+  ]
+}

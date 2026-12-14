@@ -1,6 +1,6 @@
 'use client'
 
-import { createDesk, hostLogs } from '@liberation-data/desk'
+import { createDesk, hostLogs, windowType } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { version } from '../../package.json'
 import { useAbout, useStudioFacts } from './About'
+import { ANATOMY, AnatomyWindow, anatomyTitle } from './Anatomy'
 import { Chat } from './Chat'
 import { Colours, usePalette, useWall } from './Colours'
 import { ImageWindow } from './Image'
@@ -40,7 +41,8 @@ import type { Palette } from './theme'
 import { badged } from './unseen'
 
 const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', logs: 'Logs', memory: 'Memory' }
-const title = (id: string) => TITLES[id] ?? id
+/** A window's title: its kind's, or for a model's anatomy, the model's (`anatomy#2` is another model's). */
+const title = (id: string) => (windowType(id) === ANATOMY ? anatomyTitle(id) : TITLES[id] ?? id)
 
 const LIMITS: Record<string, WindowLimits> = {
   models: { minWidth: 720, minHeight: 360 },
@@ -52,6 +54,7 @@ const LIMITS: Record<string, WindowLimits> = {
   transcribe: { minWidth: 720, minHeight: 440 },
   logs: { minWidth: 480, minHeight: 320 },
   memory: { minWidth: 480, minHeight: 320 },
+  anatomy: { minWidth: 760, minHeight: 480 },
 }
 
 /** A window's limits, a second one's too (`chat#2` is a chat). */
@@ -105,6 +108,7 @@ function infoOf(id: string): ReactNode {
   if (id === 'image') return 'stable-diffusion.cpp through Fornax’s DiffusionModel: FLUX.2 [klein] and Qwen-Image. Each step is reported as it finishes.'
   if (id === 'song') return 'ACE-Step 1.5 through Fornax’s AceStepModel, or YuE2 through its Yue2Model: a style and lyrics in, a 48 kHz stereo song out. YuE2’s weights are CC BY-NC 4.0: no commercial use.'
   if (id === 'video') return 'LTX-2.5 through Fornax’s DiffusionModel.generateVideo, with the two-stage recipe: a draft, the x2 latent upscaler, then a refine. Picture and sound are made together; ffmpeg makes the .mp4.'
+  if (windowType(id) === ANATOMY) return 'What a model is made of, from the catalogue and its files’ headers: a set’s parts and how data flows through them, or a single file’s architecture, layers, context and tokenizer.'
   if (id === 'logs') return isHosted()
     ? 'The logs the host shares, its Fornax4j server’s first, as they say it, and their earlier lines. The host takes out the secrets it can recognise before a line reaches Studio.'
     : 'What Fornax4j Studio, its backend and its server say, as they say it, and the log file’s earlier lines. Tokens are taken out before a line is kept.'
@@ -124,6 +128,7 @@ function renderWindow(id: string): ReactNode {
   if (id === 'transcribe') return <TranscribeWindow />
   if (id === 'logs') return <Logs />
   if (id === 'memory') return <Memory />
+  if (windowType(id) === ANATOMY) return <AnatomyWindow />
   return null
 }
 

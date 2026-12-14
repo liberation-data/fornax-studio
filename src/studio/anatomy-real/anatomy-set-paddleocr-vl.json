@@ -1,0 +1,98 @@
+{
+  "id": "paddleocr-vl",
+  "name": "PaddleOCR-VL 1.6",
+  "kind": "vision",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the prompt and the image, and answers",
+      "of": null,
+      "file": "PaddleOCR-VL-1.6-GGUF.gguf",
+      "repo": "PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
+      "revision": "511b09642bb324401f15f97cc23bc67e8f0a291d",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "BF16",
+      "sizeBytes": 935769056,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "paddleocr",
+        "parameters": 466654208,
+        "layers": 18,
+        "width": 1024,
+        "contextLength": 131072,
+        "vocabSize": 103424,
+        "quantization": "BF16",
+        "tokenizer": "llama"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Vision projector",
+      "about": "Turns the image into tokens the language model reads",
+      "of": null,
+      "file": "PaddleOCR-VL-1.6-GGUF-mmproj.gguf",
+      "repo": "PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
+      "revision": "511b09642bb324401f15f97cc23bc67e8f0a291d",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "BF16",
+      "sizeBytes": 881770560,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 438947440,
+        "quantization": "BF16"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "mmproj",
+      "label": "pixels"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "image tokens"
+    },
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

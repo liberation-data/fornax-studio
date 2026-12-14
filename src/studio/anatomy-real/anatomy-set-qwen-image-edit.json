@@ -1,0 +1,115 @@
+{
+  "id": "qwen-image-edit",
+  "name": "Qwen-Image-Edit 2511",
+  "kind": "image",
+  "form": "set",
+  "engine": "stable-diffusion.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Reference image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "picture",
+      "label": "Image"
+    }
+  ],
+  "parts": [
+    {
+      "id": "diffusion_model",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Draws the picture from noise, step by step",
+      "of": null,
+      "file": "split_files/diffusion_models/qwen_image_edit_2511_bf16.safetensors",
+      "repo": "Comfy-Org/Qwen-Image-Edit_ComfyUI",
+      "revision": "f68ace85e60b4a02a323e394253731947657b7d2",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 40861031560,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 20430401088
+      }
+    },
+    {
+      "id": "vae",
+      "role": "image-vae",
+      "label": "Image VAE",
+      "about": "Turns the finished latents into pixels",
+      "of": null,
+      "file": "split_files/vae/qwen_image_vae.safetensors",
+      "repo": "Comfy-Org/Qwen-Image_ComfyUI",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 253806246,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 126892531
+      }
+    },
+    {
+      "id": "llm",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns your prompt into what the diffusion model reads",
+      "of": null,
+      "file": "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "repo": "Comfy-Org/Qwen-Image_ComfyUI",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "fp8",
+      "sizeBytes": 9384670680,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen2vl",
+        "parameters": 8292166656,
+        "layers": 28,
+        "width": 3584
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "llm",
+      "label": "text"
+    },
+    {
+      "from": "llm",
+      "to": "diffusion_model",
+      "label": "embeddings"
+    },
+    {
+      "from": "image",
+      "to": "diffusion_model",
+      "label": "reference"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "vae",
+      "label": "latents"
+    },
+    {
+      "from": "vae",
+      "to": "picture",
+      "label": null
+    }
+  ]
+}

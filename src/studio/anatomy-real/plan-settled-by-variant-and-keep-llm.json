@@ -1,0 +1,215 @@
+{
+  "id": "ltx-2.5-distilled+acme/Tune:q8_0",
+  "name": "LTX-2.5 22B distilled, acme/Tune Q8_0 (fine-tune)",
+  "kind": "video",
+  "form": "set",
+  "engine": "stable-diffusion.cpp",
+  "base": {
+    "set": "ltx-2.5-distilled",
+    "repo": "Lightricks/LTX-2.5"
+  },
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "frames",
+      "label": "Frames"
+    },
+    {
+      "id": "soundtrack",
+      "label": "Soundtrack"
+    }
+  ],
+  "parts": [
+    {
+      "id": "diffusion_model",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Makes the video and its sound from noise, step by step",
+      "of": null,
+      "file": "split/diffusion_models/tune-Q8_0.gguf",
+      "repo": "acme/Tune",
+      "revision": "0c01b91b528813f11ed369e78938b4e1cb394eac",
+      "from": "fine-tune",
+      "onDisk": "no",
+      "precision": "Q8_0",
+      "sizeBytes": 269,
+      "memoryBytes": null,
+      "facts": {},
+      "choices": [
+        {
+          "repo": "acme/Tune",
+          "file": "split/diffusion_models/tune-Q4_K_M.gguf",
+          "precision": "Q4_K_M",
+          "sizeBytes": 271,
+          "fits": true,
+          "why": null,
+          "variant": "q4_k_m"
+        },
+        {
+          "repo": "acme/Tune",
+          "file": "split/diffusion_models/tune-Q8_0.gguf",
+          "precision": "Q8_0",
+          "sizeBytes": 269,
+          "fits": true,
+          "why": null,
+          "variant": "q8_0"
+        }
+      ],
+      "chosen": "split/diffusion_models/tune-Q8_0.gguf"
+    },
+    {
+      "id": "llm",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns your prompt into what the diffusion model reads",
+      "of": null,
+      "file": "text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": "base",
+      "onDisk": "yes",
+      "precision": "int8",
+      "sizeBytes": 1315,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 1024,
+        "layers": 2,
+        "width": 16
+      },
+      "choices": [
+        {
+          "repo": "acme/Tune",
+          "file": "split/text_encoders/tune-encoder-fp8.safetensors",
+          "precision": "fp8",
+          "sizeBytes": 1330,
+          "fits": true,
+          "why": null,
+          "variant": "fp8"
+        }
+      ],
+      "chosen": null
+    },
+    {
+      "id": "vae",
+      "role": "video-vae",
+      "label": "Video VAE",
+      "about": "Turns the finished video latents into frames",
+      "of": null,
+      "file": "split/vae/tune-video-vae.safetensors",
+      "repo": "acme/Tune",
+      "revision": "0c01b91b528813f11ed369e78938b4e1cb394eac",
+      "from": "fine-tune",
+      "onDisk": "no",
+      "precision": null,
+      "sizeBytes": 1068,
+      "memoryBytes": null,
+      "facts": {},
+      "choices": [
+        {
+          "repo": "acme/Tune",
+          "file": "split/vae/tune-video-vae.safetensors",
+          "precision": null,
+          "sizeBytes": 1068,
+          "fits": true,
+          "why": null,
+          "variant": null
+        }
+      ],
+      "chosen": "split/vae/tune-video-vae.safetensors"
+    },
+    {
+      "id": "audio_vae",
+      "role": "audio-vae",
+      "label": "Audio VAE",
+      "about": "Turns the finished sound latents into a soundtrack",
+      "of": null,
+      "file": "vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": "base",
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 139,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 12
+      },
+      "choices": [],
+      "chosen": null
+    },
+    {
+      "id": "upscaler",
+      "role": "upscaler",
+      "label": "Upscaler",
+      "about": "Doubles the video's size before its final steps",
+      "of": null,
+      "file": "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": "base",
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 137,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 16
+      },
+      "choices": [],
+      "chosen": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "llm",
+      "label": "text"
+    },
+    {
+      "from": "llm",
+      "to": "diffusion_model",
+      "label": "embeddings"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "upscaler",
+      "label": "video latents"
+    },
+    {
+      "from": "upscaler",
+      "to": "vae",
+      "label": "larger latents"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "audio_vae",
+      "label": "sound latents"
+    },
+    {
+      "from": "vae",
+      "to": "frames",
+      "label": null
+    },
+    {
+      "from": "audio_vae",
+      "to": "soundtrack",
+      "label": null
+    }
+  ],
+  "refusal": null,
+  "reference": "ltx-2.5-distilled+acme/Tune@0c01b91b528813f11ed369e78938b4e1cb394eac:q8_0",
+  "keep": [
+    "llm"
+  ],
+  "license": "ltx-2-community-license",
+  "gated": false
+}

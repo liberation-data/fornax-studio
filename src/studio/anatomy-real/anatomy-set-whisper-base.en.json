@@ -1,0 +1,55 @@
+{
+  "id": "whisper-base.en",
+  "name": "Whisper base.en",
+  "kind": "transcription",
+  "form": "single",
+  "engine": "whisper.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "audio",
+      "label": "Recording"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Transcript"
+    }
+  ],
+  "parts": [
+    {
+      "id": "model",
+      "role": "model",
+      "label": "Speech-to-text model",
+      "about": "Listens to the recording and writes down what is said",
+      "of": null,
+      "file": "ggml-base.en.bin",
+      "repo": "ggerganov/whisper.cpp",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 147964211,
+      "memoryBytes": null,
+      "facts": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "audio",
+      "to": "model",
+      "label": "sound"
+    },
+    {
+      "from": "model",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

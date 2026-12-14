@@ -1,0 +1,64 @@
+{
+  "id": "deepseek-r1-14b",
+  "name": "DeepSeek-R1-Distill-Qwen-14B",
+  "kind": "chat",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the conversation and writes the reply",
+      "of": null,
+      "file": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+      "repo": "unsloth/DeepSeek-R1-Distill-Qwen-14B-GGUF",
+      "revision": "7b05b58b41f623e66fc74cd27b35475267b2f3e3",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 8988109984,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen2",
+        "parameters": 14770033664,
+        "layers": 48,
+        "width": 5120,
+        "contextLength": 131072,
+        "vocabSize": 152064,
+        "quantization": "Q4_K_M",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

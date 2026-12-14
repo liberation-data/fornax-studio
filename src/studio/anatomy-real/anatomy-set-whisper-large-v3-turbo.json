@@ -1,0 +1,55 @@
+{
+  "id": "whisper-large-v3-turbo",
+  "name": "Whisper large-v3-turbo (5-bit)",
+  "kind": "transcription",
+  "form": "single",
+  "engine": "whisper.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "audio",
+      "label": "Recording"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Transcript"
+    }
+  ],
+  "parts": [
+    {
+      "id": "model",
+      "role": "model",
+      "label": "Speech-to-text model",
+      "about": "Listens to the recording and writes down what is said",
+      "of": null,
+      "file": "ggml-large-v3-turbo-q5_0.bin",
+      "repo": "ggerganov/whisper.cpp",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "q5_0",
+      "sizeBytes": 574041195,
+      "memoryBytes": null,
+      "facts": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "audio",
+      "to": "model",
+      "label": "sound"
+    },
+    {
+      "from": "model",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

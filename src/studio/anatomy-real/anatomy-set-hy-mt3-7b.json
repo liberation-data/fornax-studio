@@ -1,0 +1,64 @@
+{
+  "id": "hy-mt3-7b",
+  "name": "Hy-MT3 7B (translation)",
+  "kind": "chat",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the conversation and writes the reply",
+      "of": null,
+      "file": "Hy-MT3-7B-Q4_K_M.gguf",
+      "repo": "tencent/Hy-MT3-7B-GGUF",
+      "revision": "4447cb3fa166b0a9b7219fe942a7fa979ac46423",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 5145531232,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "hunyuan-dense",
+        "parameters": 7504568320,
+        "layers": 32,
+        "width": 4096,
+        "contextLength": 262144,
+        "vocabSize": 128167,
+        "quantization": "Q4_K_M",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

@@ -13,7 +13,7 @@ import type { Desk, DeskOptions, DeskState, Frame, LayoutStore, OpenOptions, Win
 /** The largest area windows open in. */
 export const OPENING = { width: 1600, height: 1000 }
 const HEIGHT = 820
-export const WIDTHS: Readonly<Record<string, number>> = { models: 1080, chat: 860, image: 1240, song: 1240, video: 1280, inspect: 1320, transcribe: 1080, logs: 1120, memory: 760 }
+export const WIDTHS: Readonly<Record<string, number>> = { models: 1080, chat: 860, image: 1240, song: 1240, video: 1280, inspect: 1320, transcribe: 1080, logs: 1120, memory: 760, anatomy: 1240 }
 
 // Desk's cascade.
 const STEP = { x: 32, y: 28 }
