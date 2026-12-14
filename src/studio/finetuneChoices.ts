@@ -3,8 +3,9 @@
  * The backend's plan (POST /api/models/finetune/plan) reads the repo and says which of its files can stand for each part;
  * Studio only asks again with the person's choices, and pulls what the plan says to.
  */
-import type { AnatomyChoice, AnatomyPart } from './anatomy'
+import type { Anatomy, AnatomyChoice, AnatomyPart } from './anatomyLayout'
 import { bytes } from './format'
+import type { GetModelsMode } from './modelDownloads'
 
 /** What is asked of the plan: the base set, the fine-tune's repo, its variant once chosen, and the parts kept from the base. */
 export interface FinetuneAsk {
@@ -13,6 +14,13 @@ export interface FinetuneAsk {
   readonly variant: string | null
   readonly keep: readonly string[]
 }
+
+/**
+ * Whether a model's anatomy offers "Use a fine-tune…": a catalogue set, not a fine-tune of one, and only where Get models
+ * is on, since its Pull is a download (not hosted, nor on a server that manages its own models; not while that is unknown).
+ */
+export const offersFinetune = (a: Pick<Anatomy, 'form' | 'base'>, mode: GetModelsMode | null): boolean =>
+  a.form === 'set' && a.base === null && mode !== null && 'on' in mode
 
 /** The choice that keeps the base set's own file for a part. */
 export const BASE_CHOICE = '@base'

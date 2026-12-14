@@ -204,7 +204,7 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
   const a = { ...whole, parts: drawn(whole) }
   const place = cells(a, Math.min(PLATE.columns, Math.max(1, spine(a).length)))
   // a band is as tall as its tallest note: a plan's notes carry their choices, a row each and one for the base set's
-  const tallest = (above: boolean) => Math.max(0, ...a.parts.filter(p => (place.get(p.id)?.row === 0) === above).map(p => (p.choices ? p.choices.length + 1 : 0)))
+  const tallest = (above: boolean) => Math.max(0, ...a.parts.filter(p => (place.get(p.id)?.row === 0) === above).map(p => (p.choices?.length ? p.choices.length + 1 : 0)))
   const bandOf = (above: boolean) => Math.round((PLATE.noteBand + PLATE.choiceHeight * tallest(above)) * textScale)
   const band = bandOf(true)
   const cols = Math.max(1, ...[...place.values()].map(c => c.col + 1))
@@ -213,20 +213,27 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
   const boxW = Math.min(PLATE.boxWidth, colWidth - 2 * PLATE.endGap)
   const rowTop = (row: number) => band + row * (PLATE.boxHeight + PLATE.rowGap)
   const belowTop = rowTop(rows - 1) + PLATE.boxHeight + 72
+  // the notes below share one band, so where two rows below the first have a part in one column, theirs stack in it
+  const slotHeight = bandOf(false)
+  const slotOf = (c: { row: number; col: number }) => [...place.values()].filter(o => o.col === c.col && o.row > 0 && o.row < c.row).length
+  const slots = Math.max(1, ...[...place.values()].filter(c => c.row > 0).map(c => slotOf(c) + 1))
   const parts = a.parts.flatMap(part => {
     const c = place.get(part.id)
     if (!c) return []
     const box = { x: PLATE.gutter + colWidth * (c.col + 0.5) - boxW / 2, y: rowTop(c.row), w: boxW, h: PLATE.boxHeight }
-    return [{ part, box, row: c.row, col: c.col, note: noteOf(box, c, cols, colWidth, width, band - 24, belowTop) }]
+    return [{ part, box, row: c.row, col: c.col, note: noteOf(box, c, cols, colWidth, width, band - 24, belowTop + slotOf(c) * slotHeight) }]
   })
   const boxes = new Map(parts.map(p => [p.part.id, p.box]))
   const ends = endsOf(a, boxes)
   const at = new Map<string, Box>([...boxes, ...ends.map(e => [e.end.id, { x: e.at.x, y: e.at.y, w: 0, h: 0 }] as const)])
   const flows = a.edges.flatMap(e => flowOf(e, at.get(e.from), at.get(e.to)))
-  return { width, height: belowTop + bandOf(false), parts, ends, flows, bands: { aboveBottom: band - 24, belowTop } }
+  return { width, height: belowTop + slots * slotHeight, parts, ends, flows, bands: { aboveBottom: band - 24, belowTop } }
 }
 
-/** A part's note: on the first row above it, otherwise below the last; in its column, the last column's set flush right. */
+/**
+ * A part's note: on the first row above it, otherwise below the last (at `belowTop`, its place in its column's stack there);
+ * in its column, the last column's set flush right. A below note's top is its anchor's y.
+ */
 function noteOf(box: Box, c: { row: number; col: number }, cols: number, colWidth: number, width: number, aboveBottom: number, belowTop: number): PlacedPart['note'] {
   const band = c.row === 0 ? 'above' : 'below'
   const last = cols > 1 && c.col === cols - 1

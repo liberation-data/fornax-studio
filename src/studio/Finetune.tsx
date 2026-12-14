@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { planFinetune } from './api'
 import type { PullFailure, PullProgress } from './api'
-import type { Anatomy } from './anatomy'
+import type { Anatomy } from './anatomyLayout'
 import { progressWords } from './downloads'
-import { choose, repoOf } from './finetune'
-import type { FinetuneAsk } from './finetune'
+import { choose, repoOf } from './finetuneChoices'
+import type { FinetuneAsk } from './finetuneChoices'
 import { postStream } from './sse'
 
 /** Asks for the fine-tune's repo, to read its parts against a catalogue set's. */
@@ -35,14 +35,14 @@ export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'i
 
 type Planned = { state: 'reading'; last: Anatomy | null } | { state: 'read'; plan: Anatomy } | { state: 'failed'; why: string; last: Anatomy | null }
 
-/** The plan for an ask, read again whenever the ask changes, the last one shown meanwhile. */
+/** The plan for an ask, read again whenever the ask changes, the last one shown meanwhile; an answer to an earlier ask is dropped. */
 export function usePlan(ask: FinetuneAsk): Planned {
   const [planned, setPlanned] = useState<Planned>({ state: 'reading', last: null })
   useEffect(() => {
     const stop = new AbortController()
     setPlanned(p => ({ state: 'reading', last: p.state === 'read' ? p.plan : p.last }))
     planFinetune(ask, stop.signal).then(
-      plan => setPlanned({ state: 'read', plan }),
+      plan => { if (!stop.signal.aborted) setPlanned({ state: 'read', plan }) },
       (e: unknown) => { if (!stop.signal.aborted) setPlanned(p => ({ state: 'failed', why: e instanceof Error ? e.message : String(e), last: p.state === 'read' ? p.plan : p.last })) },
     )
     return () => stop.abort()
@@ -57,14 +57,14 @@ type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | nul
 
 /**
  * Under a plan: the refusal or the licence to accept, then Back and Pull. Pull downloads what the plan names, with its
- * progress here; the download goes on in the backend if the window closes, and Get models lists it.
+ * progress here; the download goes on in the backend if the window closes, and Get models lists it. Keyed by the plan's
+ * reference, so another choice starts again unaccepted and unpulled (watching an earlier pull stops; it goes on).
  */
 export function PlanFooter({ plan, reading, onBack }: { plan: Anatomy; reading: boolean; onBack: () => void }): ReactElement {
   const [accepted, setAccepted] = useState(false)
   const [pull, setPull] = useState<Pull>({ state: 'idle' })
   const stop = useRef<AbortController | null>(null)
   useEffect(() => () => stop.current?.abort(), [])
-  useEffect(() => setAccepted(false), [plan.reference])
   const start = () => {
     if (!plan.reference) return
     const abort = new AbortController()

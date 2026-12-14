@@ -1,8 +1,8 @@
-import { createElement } from 'react'
+import { Fragment, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, subtitle, tokenizerWords } from './anatomy'
-import type { Box } from './anatomy'
+import { PLATE, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, subtitle, tokenizerWords } from './anatomyLayout'
+import type { Box } from './anatomyLayout'
 import { AnatomyView, openAnatomy, anatomyTitle } from './Anatomy'
 import { loadAnatomy } from './api'
 import { LTX_TUNE, QWEN } from './anatomyFixtures'
@@ -47,6 +47,19 @@ describe('a set\'s plate', () => {
     const note = (id: string) => plate.parts.find(p => p.part.id === id)?.note
     expect([note('llm')?.band, note('upscaler')?.band, note('vae')?.band]).toEqual(['above', 'above', 'below'])
     expect([note('llm')?.align, note('upscaler')?.align]).toEqual(['start', 'end'])
+  })
+
+  it('stacks the notes of two lower rows in one column, rather than over each other', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    const chain = { ...LTX_TUNE, parts: ids.map(id => ({ ...LTX_TUNE.parts[0]!, id, label: id })),
+      edges: [{ from: 'prompt', to: 'a' }, ...ids.slice(1).map((id, i) => ({ from: ids[i]!, to: id })), { from: 'g', to: 'frames' }] }
+    const plate = layout(chain, 1180)
+    const below = plate.parts.filter(p => p.note.band === 'below')
+    const column = below.filter(p => p.col === 0).sort((x, y) => x.row - y.row)
+    expect(column.map(p => p.part.id)).toEqual(['f', 'g'])
+    const [upper, lower] = column.map(p => p.note.anchor.y) as [number, number]
+    expect(lower - upper).toBeGreaterThanOrEqual(PLATE.noteBand)
+    expect(plate.height).toBeGreaterThanOrEqual(lower + PLATE.noteBand)
   })
 
   it('makes room for its notes as Desk\'s text grows', () => {
@@ -97,6 +110,16 @@ describe('the view', () => {
     expect(html).toContain('Loaded · 38.4')
     expect(html).toContain('<span class="studio-anatomy-mirror" aria-hidden="true">')
     expect(html).toMatch(/<svg class="studio-anatomy-lines"[^>]*aria-hidden="true"/)
+  })
+
+  it('gives each plate\'s arrowheads and hatching ids of its own, so two windows\' plates never share one', () => {
+    for (const a of [LTX_TUNE, QWEN]) {
+      const html = renderToStaticMarkup(createElement(Fragment, null, createElement(AnatomyView, { anatomy: a, width: 1180 }), createElement(AnatomyView, { anatomy: a, width: 1180 })))
+      const ids = [...html.matchAll(/<(?:marker|pattern) id="([^"]+)"/g)].map(m => m[1])
+      expect(ids.length).toBeGreaterThanOrEqual(2)
+      expect(new Set(ids).size).toBe(ids.length)
+      for (const [, ref] of html.matchAll(/url\(#([^)]+)\)/g)) expect(ids).toContain(ref)
+    }
   })
 
   it('draws a single file as its study: its facts, and its file beneath', () => {

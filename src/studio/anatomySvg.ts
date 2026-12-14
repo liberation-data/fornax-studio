@@ -1,10 +1,10 @@
 /**
  * The Anatomy plate as one standalone SVG, drawn without a browser (fornax4j#901): the docs show each catalogue model's
- * plate, drawn by this renderer from the same anatomy document and the same layout as the window (anatomy.ts), in light
+ * plate, drawn by this renderer from the same anatomy document and the same layout as the window (anatomyLayout.ts), in light
  * or dark. Text can't be measured without a browser, so notes wrap by an estimate of their width, a little generously.
  */
-import type { Anatomy, AnatomyPart, Box, Plate } from './anatomy'
-import { STACK_DEPTH, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomy'
+import type { Anatomy, AnatomyPart, Box, Plate } from './anatomyLayout'
+import { STACK_DEPTH, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
 
 /** The colours a plate is drawn in: Studio's Fornax palette, as its tokens resolve in light and in dark. */
 export interface PlateColours {
@@ -127,7 +127,7 @@ function noteSvg(a: Anatomy, p: Plate['parts'][number], bands: Plate['bands'], c
     { text: [w.figures, tail].filter(Boolean).join(' · '), fill: c.muted, accent: p.part.from === 'fine-tune' ? w.origin ?? undefined : undefined },
     ...(also.length ? wrap(`With ${also.join(', ')}`, n.width, 12).map(t => ({ text: t, fill: c.muted })) : []),
   ]
-  const first = n.band === 'above' ? bands.aboveBottom - 4 - (lines.length - 1) * LINE : bands.belowTop + 4 + 12
+  const first = n.band === 'above' ? bands.aboveBottom - 4 - (lines.length - 1) * LINE : n.anchor.y + 4 + 12
   const x = n.align === 'start' ? n.x : n.x + n.width
   const reach = n.align === 'start' ? 8 : -8
   const text = lines.map((l, i) => {

@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnatomyView } from './Anatomy'
 import { planFinetune } from './api'
-import { layout } from './anatomy'
-import { LTX_PLAN, LTX_TUNE } from './anatomyFixtures'
-import { BASE_CHOICE, choiceOptions, choose, chosenValue, repoOf } from './finetune'
+import { layout } from './anatomyLayout'
+import { LTX_PLAN, LTX_SET, LTX_TUNE, QWEN } from './anatomyFixtures'
+import { BASE_CHOICE, choiceOptions, choose, chosenValue, offersFinetune, repoOf } from './finetuneChoices'
+import { localDownloads } from './modelDownloads'
 
 const part = (id: string) => LTX_PLAN.parts.find(p => p.id === id)!
 const ASK = { base: 'ltx-2.5-distilled', repo: 'someone/ltx-2.5-tune', variant: null, keep: [] as string[] }
@@ -65,6 +66,10 @@ describe('a plan on the plate', () => {
   it('makes its notes\' bands tall enough for the choices', () => {
     expect(layout(LTX_PLAN, 1180).height).toBeGreaterThan(layout(LTX_TUNE, 1180).height + 3 * 40)
   })
+
+  it('makes no room for choices where the repo has none for any part', () => {
+    expect(layout({ ...LTX_TUNE, parts: LTX_TUNE.parts.map(p => ({ ...p, choices: [] })) }, 1180).height).toBe(layout(LTX_TUNE, 1180).height)
+  })
 })
 
 describe('asking for a plan', () => {
@@ -82,5 +87,18 @@ describe('asking for a plan', () => {
   it('throws the backend\'s words when it can\'t plan at all', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'No repo someone/none' }), { status: 404 })))
     await expect(planFinetune(ASK)).rejects.toThrow('No repo someone/none')
+  })
+})
+
+describe('offering a fine-tune', () => {
+  it('is for a catalogue set, where models can be got', () => {
+    expect(offersFinetune(LTX_SET, { on: localDownloads })).toBe(true)
+    expect([offersFinetune(LTX_TUNE, { on: localDownloads }), offersFinetune(QWEN, { on: localDownloads })]).toEqual([false, false])
+  })
+
+  it('is not where Get models is off (hosted, or a server that manages its own models), or not yet known', () => {
+    expect(offersFinetune(LTX_SET, { off: null })).toBe(false)
+    expect(offersFinetune(LTX_SET, { off: 'The server manages its own models' })).toBe(false)
+    expect(offersFinetune(LTX_SET, null)).toBe(false)
   })
 })

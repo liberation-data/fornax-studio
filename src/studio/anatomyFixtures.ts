@@ -1,4 +1,4 @@
-import type { Anatomy, AnatomyPart } from './anatomy'
+import type { Anatomy, AnatomyPart } from './anatomyLayout'
 
 /** Documents as fornax4j#899 gives them, for tests and screenshots: a fine-tune of LTX-2.5, and Qwen3 4B in one GGUF. */
 const GB = 1e9

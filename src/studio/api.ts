@@ -1,7 +1,7 @@
 /** What the studio's page asks of Fornax's backend, through the studio's own server (/api/* is passed on as it is). */
 
-import type { Anatomy } from './anatomy'
-import type { FinetuneAsk } from './finetune'
+import type { Anatomy } from './anatomyLayout'
+import type { FinetuneAsk } from './finetuneChoices'
 
 /**
  * A model's kind. An `embedding`, `speech`, `stems` or `rerank` model is only ever a server's (SERVER_ONLY): listed to load,

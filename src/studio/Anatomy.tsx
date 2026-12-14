@@ -2,16 +2,19 @@
 
 import { Button, RadioGroup, useDesk, useWindowId } from '@liberation-data/desk/react'
 import type { Desk } from '@liberation-data/desk'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { loadAnatomy } from './api'
-import { STACK_DEPTH, corner, drawn, fileName, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomy'
-import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomy'
+import { STACK_DEPTH, corner, drawn, fileName, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
+import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomyLayout'
 import { bytes } from './format'
 import { FinetuneSheet, PlanFooter, choosing, usePlan } from './Finetune'
-import { choiceOptions, chosenValue } from './finetune'
-import type { FinetuneAsk } from './finetune'
+import { choiceOptions, chosenValue, offersFinetune } from './finetuneChoices'
+import type { FinetuneAsk } from './finetuneChoices'
+import { isHosted } from './hosted'
+import { getModelsIn } from './modelDownloads'
 import { useStudio } from './state'
+import { usePlacement } from './usePlacement'
 
 /** The window kind; each model's anatomy is a window of its own (`anatomy`, `anatomy#2`, …). */
 export const ANATOMY = 'anatomy'
@@ -57,6 +60,7 @@ export function AnatomyWindow(): ReactElement {
   const [read, setRead] = useState<Read>({ state: 'reading' })
   const [asking, setAsking] = useState(false)
   const [ask, setAsk] = useState<FinetuneAsk | null>(null)
+  const placement = usePlacement()
   useEffect(() => {
     if (!target) return
     const ask = new AbortController()
@@ -72,8 +76,8 @@ export function AnatomyWindow(): ReactElement {
   if (read.state === 'failed') return <p className="studio-anatomy-say studio-failure" role="alert">Studio couldn’t read {target.name}’s parts: {read.why}</p>
   const set = read.anatomy
   if (ask) return <FinetunePlan ask={ask} setAsk={setAsk} onBack={() => setAsk(null)} />
-  // a catalogue set, not a fine-tune of one, can take a fine-tune's parts (#890 b)
-  const tunable = set.form === 'set' && set.base === null
+  // a catalogue set, not a fine-tune of one, can take a fine-tune's parts (#890 b), where Get models can download them
+  const tunable = offersFinetune(set, placement === undefined ? null : getModelsIn(placement, isHosted()))
   return (
     <>
       <AnatomyView anatomy={set} action={tunable ? <Button size="small" onClick={() => setAsking(true)}>Use a fine-tune…</Button> : undefined} />
@@ -97,7 +101,7 @@ function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: F
         {planned.state === 'failed' && <p className="studio-failure" role="alert">Studio couldn’t read {ask.repo} again: {planned.why}</p>}
         {plan.refusal && <p className="studio-anatomy-refusal" role="alert">{plan.refusal.message}</p>}
       </>}
-      foot={<PlanFooter plan={plan} reading={planned.state === 'reading'} onBack={onBack} />} />
+      foot={<PlanFooter key={plan.reference ?? ''} plan={plan} reading={planned.state === 'reading'} onBack={onBack} />} />
   )
 }
 
@@ -166,7 +170,10 @@ function LoadedState({ loaded }: { loaded: Anatomy['loaded'] }) {
   return <p className="studio-anatomy-state" data-state={loaded.state}>{words}</p>
 }
 
-/** The hatching the parts are shaded with, and the flows' arrowhead; drawn once per plate. */
+/** The ids a plate's defs go by: its own, so two windows' plates (or a set's and its plan's) never answer for each other. */
+const usePlateId = (): string => `anatomy-${useId().replace(/[^\w-]/g, '')}`
+
+/** The flows' arrowhead; drawn once per plate. */
 function PlateDefs({ id }: { id: string }) {
   return (
     <defs>
@@ -177,7 +184,6 @@ function PlateDefs({ id }: { id: string }) {
   )
 }
 
-/** A set: its parts in a flow, inputs on the left and outputs beyond the parts that make them, each part's note on a leader. */
 /** In a plan, what a part's note needs to offer its choices. */
 interface Choose {
   readonly keep: readonly string[]
@@ -185,9 +191,10 @@ interface Choose {
   readonly onChoose: (partId: string, value: string) => void
 }
 
+/** A set: its parts in a flow, inputs on the left and outputs beyond the parts that make them, each part's note on a leader. */
 function SetPlate({ anatomy, width, scale, choose }: { anatomy: Anatomy; width: number; scale: number; choose?: Choose }) {
   const plate = layout(anatomy, width, scale)
-  const id = `anatomy-${anatomy.id.replace(/[^a-z0-9]/gi, '')}`
+  const id = usePlateId()
   return (
     <div className="studio-anatomy-plate" style={{ height: plate.height }}>
       <PlateLines plate={plate} id={id} />
@@ -256,7 +263,7 @@ function PartNote({ part, note, bands, flows, also, choose }: {
   also: readonly AnatomyPart[]
   choose?: Choose
 }) {
-  const place = note.band === 'above' ? { bottom: `calc(100% - ${bands.aboveBottom}px)` } : { top: bands.belowTop + 4 }
+  const place = note.band === 'above' ? { bottom: `calc(100% - ${bands.aboveBottom}px)` } : { top: note.anchor.y + 4 }
   const { about, file, figures, origin, disk } = noteWords(part)
   return (
     <div className="studio-anatomy-note" data-align={note.align} style={{ left: note.x, width: note.width, ...place }}>
@@ -279,6 +286,7 @@ function PartNote({ part, note, bands, flows, also, choose }: {
 
 /** A single file: its layers drawn as a stack of leaves, its facts on leaders at its corners, its file beneath as a legend. */
 function SinglePlate({ anatomy, width }: { anatomy: Anatomy; width: number }) {
+  const id = usePlateId()
   const part = drawn(anatomy)[0]
   if (!part) return null
   const f = part.facts
@@ -288,10 +296,10 @@ function SinglePlate({ anatomy, width }: { anatomy: Anatomy; width: number }) {
   return (
     <div className="studio-anatomy-plate" style={{ height: s.height }}>
       <svg className="studio-anatomy-lines" width={width} height={s.height} aria-hidden="true">
-        <PlateDefs id="anatomy-single" />
-        <g transform={`translate(${s.x} ${s.y})`}><LayerStack facts={f} width={s.w} /></g>
-        <line x1={s.inAt} y1={s.mid} x2={s.x - 6} y2={s.mid} className="studio-anatomy-flow" markerEnd="url(#anatomy-single-arrow)" />
-        <line x1={s.right + 6} y1={s.mid} x2={s.outAt - 6} y2={s.mid} className="studio-anatomy-flow" markerEnd="url(#anatomy-single-arrow)" />
+        <PlateDefs id={id} />
+        <g transform={`translate(${s.x} ${s.y})`}><LayerStack facts={f} width={s.w} id={id} /></g>
+        <line x1={s.inAt} y1={s.mid} x2={s.x - 6} y2={s.mid} className="studio-anatomy-flow" markerEnd={`url(#${id}-arrow)`} />
+        <line x1={s.right + 6} y1={s.mid} x2={s.outAt - 6} y2={s.mid} className="studio-anatomy-flow" markerEnd={`url(#${id}-arrow)`} />
         <circle cx={s.inAt - 5} cy={s.mid} r="5" className="studio-anatomy-ring" />
         <circle cx={s.outAt} cy={s.mid} r="5" className="studio-anatomy-ring" />
         {shown.map(x => {
@@ -331,14 +339,14 @@ function SinglePlate({ anatomy, width }: { anatomy: Anatomy; width: number }) {
 }
 
 /** The specimen: a leaf per layer, thinner the more there are, each hatched. Drawn in the plate's lines, so decorative. */
-function LayerStack({ facts, width }: { facts: AnatomyFacts; width: number }) {
+function LayerStack({ facts, width, id }: { facts: AnatomyFacts; width: number; id: string }) {
   const layers = Math.max(1, facts.layers ?? 12)
   const leaf = leafOf(facts.layers)
   const depth = STACK_DEPTH
   return (
     <g className="studio-anatomy-stack">
       <defs>
-        <pattern id="anatomy-leaf" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+        <pattern id={`${id}-leaf`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
           <line x1="0" y1="0" x2="0" y2="7" className="studio-anatomy-hatch" />
         </pattern>
       </defs>
@@ -348,7 +356,7 @@ function LayerStack({ facts, width }: { facts: AnatomyFacts; width: number }) {
           <g key={i}>
             <path d={`M1 ${y} l${depth} -10 h${width} l${-depth} 10 z`} className="studio-anatomy-leaf" />
             <rect x="1" y={y} width={width} height={leaf} className="studio-anatomy-leaf" />
-            <rect x="1" y={y} width={width} height={leaf} fill="url(#anatomy-leaf)" className="studio-anatomy-shade" />
+            <rect x="1" y={y} width={width} height={leaf} fill={`url(#${id}-leaf)`} className="studio-anatomy-shade" />
             <path d={`M${width + 1} ${y} l${depth} -10 v${leaf} l${-depth} 10 z`} className="studio-anatomy-leaf" />
           </g>
         )

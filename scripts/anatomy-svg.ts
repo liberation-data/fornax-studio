@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { altText, anatomySvg } from '../src/studio/anatomySvg'
-import type { Anatomy } from '../src/studio/anatomy'
+import type { Anatomy } from '../src/studio/anatomyLayout'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
