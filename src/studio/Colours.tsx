@@ -1,6 +1,7 @@
 'use client'
 
-import { RadioGroup } from '@liberation-data/desk/react'
+import { ChoiceGroup, RadioGroup } from '@liberation-data/desk/react'
+import type { ChoiceOption } from '@liberation-data/desk/react'
 import { useSyncExternalStore } from 'react'
 import { useOnHostWallpaper } from './hosted'
 import { choosePalette, chooseWall, currentPalette, currentWall, DEFAULT_PALETTE, DEFAULT_WALL, subscribePalette } from './theme'
@@ -18,6 +19,15 @@ export const useWall = (): Wall => useSyncExternalStore(subscribePalette, curren
  */
 export const offersWall = (palette: Palette, onHostWallpaper: boolean): boolean => palette === 'fornax' && !onHostWallpaper
 
+/**
+ * Each wall as Background offers it, with a thumbnail of its picture beside its name: each is a glow, not a scene, and
+ * its name says so, so the choice shows what it gives (#286). The thumbnail is the picture's foot, where the glow is.
+ */
+export const WALL_CHOICES: readonly ChoiceOption<Wall>[] = [
+  { value: 'embers', label: 'Ember glow', description: 'Soot, with a glow low down', icon: <img className="studio-wall-thumb" src="/walls/embers.webp" alt="" /> },
+  { value: 'clay', label: 'Clay glow', description: 'Cream and clay, with a warm edge', icon: <img className="studio-wall-thumb" src="/walls/clay.webp" alt="" /> },
+]
+
 /** The Palette and Background rows of Settings' Appearance, after Desk's colour scheme. Each applies at once and is kept. */
 export function Colours() {
   const palette = usePalette()
@@ -34,17 +44,7 @@ export function Colours() {
           { value: 'neutral', label: 'Neutral', description: 'Greys and a blue' },
         ]}
       />
-      {offersWall(palette, onHostWallpaper) && (
-        <RadioGroup
-          label="Background"
-          value={wall}
-          onChange={chooseWall}
-          options={[
-            { value: 'embers', label: 'Embers', description: 'Soot, with a glow low down' },
-            { value: 'clay', label: 'Clay', description: 'Cream and clay, with a warm edge' },
-          ]}
-        />
-      )}
+      {offersWall(palette, onHostWallpaper) && <ChoiceGroup label="Background" value={wall} onChange={chooseWall} options={WALL_CHOICES} />}
     </>
   )
 }

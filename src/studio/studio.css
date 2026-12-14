@@ -261,6 +261,9 @@ html, body { height: 100%; margin: 0; }
 .studio-get-sheet { display: flex; flex-direction: column; gap: var(--desk-space-3); max-width: 36rem; }
 .studio-get-token { display: flex; flex-direction: column; gap: var(--desk-space-2); }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
+/* A wall's thumbnail in Settings' Background (#286): it fills the card's icon box, its foot showing, where the glow is. */
+.desk-choice-icon:has(> .studio-wall-thumb) { overflow: hidden; }
+.studio-wall-thumb { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
 
 /*
  * The primary action in a place is Desk's default intent, filled in the accent (fornax-studio#262), and a destructive one
