@@ -94,7 +94,7 @@ export function AnatomyWindow(): ReactElement {
 }
 
 /** A fine-tune's plan on the set's plate: each part's note gains the repo's files for it, then Pull. */
-function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: FinetuneAsk) => void; onBack: () => void }) {
+export function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: FinetuneAsk) => void; onBack: () => void }) {
   const planned = usePlan(ask)
   const { plan, current } = shownPlan(planned, ask)
   if (!plan) {

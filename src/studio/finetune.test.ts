@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AnatomyView } from './Anatomy'
+import { AnatomyView, FinetunePlan } from './Anatomy'
 import { PlanFooter, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
 import type { Pull } from './Finetune'
 import { planFinetune } from './api'
@@ -191,6 +191,17 @@ describe('the plan on the plate, as the choices change', () => {
     expect(chosenValue(diffusion, ['diffusion_model'], 'q4_k_m')).toBe(BASE_CHOICE)
     // a part with no file of that variant shows what the plan chose
     expect(chosenValue(part('upscaler'), [], 'q4_k_m')).toBe(BASE_CHOICE)
+  })
+
+  it('checks the variant asked for in the part\'s radios, not the one the plan on the plate chose', () => {
+    const html = renderToStaticMarkup(createElement(AnatomyView, { anatomy: LTX_PLAN, width: 1180, choose: { keep: [], variant: 'q4_k_m', base: 'ltx-2.5-distilled', onChoose: () => {} } }))
+    expect(html.match(/<input[^>]*checked=""[^>]*>/)?.[0]).toContain('value="q4_k_m"')
+  })
+
+  it('offers the way back while the first plan is read', () => {
+    const html = renderToStaticMarkup(createElement(FinetunePlan, { ask: ASK, setAsk: () => {}, onBack: () => {} }))
+    expect(html).toContain('Reading someone/ltx-2.5-tune’s files…')
+    expect(html).toMatch(/<button[^>]*>Back to the set<\/button>/)
   })
 
   it('agrees with the backend: a settled plan chooses, in each part not kept, the file of the variant it was asked for', () => {
