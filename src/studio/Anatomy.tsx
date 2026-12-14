@@ -96,14 +96,14 @@ export function AnatomyWindow(): ReactElement {
 /** A fine-tune's plan on the set's plate: each part's note gains the repo's files for it, then Pull. */
 function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: FinetuneAsk) => void; onBack: () => void }) {
   const planned = usePlan(ask)
-  const { plan, current } = shownPlan(planned)
+  const { plan, current } = shownPlan(planned, ask)
   if (!plan) {
     return planned.state === 'failed'
       ? <div className="studio-anatomy-say"><p className="studio-failure" role="alert">Studio couldn’t read {ask.repo}: {planned.why}</p><Button onClick={onBack}>Back to the set</Button></div>
-      : <p className="studio-anatomy-say desk-text-muted" role="status">Reading {ask.repo}’s files…</p>
+      : <div className="studio-anatomy-say"><p className="desk-text-muted" role="status">Reading {ask.repo}’s files…</p><Button onClick={onBack}>Back to the set</Button></div>
   }
   return (
-    <AnatomyView anatomy={plan} choose={{ keep: ask.keep, base: ask.base, onChoose: choosing(ask, setAsk) }}
+    <AnatomyView anatomy={plan} choose={{ keep: ask.keep, variant: ask.variant, base: ask.base, onChoose: choosing(ask, setAsk) }}
       notice={<>
         {planned.state === 'failed' && <p className="studio-failure" role="alert">Studio couldn’t read {ask.repo} again: {planned.why}</p>}
         {plan.refusal && <p className="studio-anatomy-refusal" role="alert">{refusalWords(plan.refusal, ask.repo, plan.base?.set ?? ask.base)}</p>}
@@ -194,6 +194,8 @@ function PlateDefs({ id }: { id: string }) {
 /** In a plan, what a part's note needs to offer its choices. */
 interface Choose {
   readonly keep: readonly string[]
+  /** The variant asked for, so a part's choice shows what was chosen while the plan for it is read. */
+  readonly variant?: string | null
   /** The base set, as the ask names it; the plan's own name for it (its alias, not Studio's `kind:` id) is said where it has one. */
   readonly base: string
   readonly onChoose: (part: AnatomyPart, value: string) => void
@@ -285,7 +287,7 @@ function PartNote({ part, note, bands, flows, also, choose }: {
       {also.length > 0 && <p className="desk-text-muted">{alsoWords(also)}</p>}
       <p className="studio-sr">{flows}</p>
       {choose && part.choices && part.choices.length > 0 && (
-        <RadioGroup label={`${part.label} file`} labelHidden options={choiceOptions(part, choose.base)} value={chosenValue(part, choose.keep)}
+        <RadioGroup label={`${part.label} file`} labelHidden options={choiceOptions(part, choose.base)} value={chosenValue(part, choose.keep, choose.variant)}
           onChange={v => choose.onChoose(part, v)} />
       )}
     </div>

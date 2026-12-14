@@ -171,11 +171,35 @@ describe('under a plan', () => {
 
 describe('the plan on the plate, as the choices change', () => {
   it('holds Pull while the last plan stands in for one being read, or one that failed to be read', () => {
-    expect(shownPlan({ state: 'read', plan: LTX_PLAN })).toEqual({ plan: LTX_PLAN, current: true })
-    expect(shownPlan({ state: 'reading', last: LTX_PLAN })).toEqual({ plan: LTX_PLAN, current: false })
-    expect(shownPlan({ state: 'failed', why: 'gone', last: LTX_PLAN })).toEqual({ plan: LTX_PLAN, current: false })
+    expect(shownPlan({ state: 'read', plan: LTX_PLAN, ask: ASK }, ASK)).toEqual({ plan: LTX_PLAN, current: true })
+    expect(shownPlan({ state: 'reading', last: LTX_PLAN }, ASK)).toEqual({ plan: LTX_PLAN, current: false })
+    expect(shownPlan({ state: 'failed', why: 'gone', last: LTX_PLAN }, ASK)).toEqual({ plan: LTX_PLAN, current: false })
     const html = renderToStaticMarkup(createElement(PlanFooter, { plan: LTX_PLAN, stale: true, onBack: () => {} }))
     expect(html.match(/<button[^>]*>Pull<\/button>/)?.[0]).toContain('disabled')
+  })
+
+  it('holds Pull on a plan read for an earlier ask, before the read of the new one begins', () => {
+    // the render after a choice comes before the effect that starts reading it: the plan on hand answers the old ask
+    const chosen = choose(ASK, part('diffusion_model'), 'q4_k_m')
+    expect(shownPlan({ state: 'read', plan: LTX_PLAN, ask: ASK }, chosen)).toEqual({ plan: LTX_PLAN, current: false })
+  })
+
+  it('shows the variant chosen in its part\'s note while the plan for it is read, not the last plan\'s', () => {
+    const diffusion = part('diffusion_model')
+    expect(chosenValue(diffusion, [], null)).toBe('q8_0')
+    expect(chosenValue(diffusion, [], 'q4_k_m')).toBe('q4_k_m')
+    expect(chosenValue(diffusion, ['diffusion_model'], 'q4_k_m')).toBe(BASE_CHOICE)
+    // a part with no file of that variant shows what the plan chose
+    expect(chosenValue(part('upscaler'), [], 'q4_k_m')).toBe(BASE_CHOICE)
+  })
+
+  it('agrees with the backend: a settled plan chooses, in each part not kept, the file of the variant it was asked for', () => {
+    for (const f of ['plan-settled-by-variant-q8_0.json', 'plan-settled-by-variant-and-keep-llm.json']) {
+      const plan = JSON.parse(readFileSync(join(__dirname, 'anatomy-real', f), 'utf8')) as typeof LTX_PLAN
+      const variant = plan.reference?.split(':').pop() ?? null
+      expect(variant).toBe('q8_0')
+      for (const p of plan.parts.filter(x => (x.choices?.length ?? 0) > 0)) expect(chosenValue(p, plan.keep ?? [], variant), `${f} ${p.id}`).toBe(chosenValue(p, plan.keep ?? []))
+    }
   })
 
   it('starts the footer again when a part is kept from the base set, though the reference is the same', () => {

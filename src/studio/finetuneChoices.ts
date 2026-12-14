@@ -44,12 +44,16 @@ export function choiceOptions(part: Pick<AnatomyPart, 'choices' | 'chosen'>, bas
 }
 
 /**
- * Which of a part's choices is chosen: the base set's where it is kept, or where the plan takes it from the base set
- * having chosen none of the repo's; else the plan's chosen file; else none yet.
+ * Which of a part's choices is chosen: the base set's where it is kept; else the file of the variant asked for, which the
+ * plan for that ask chooses (so the choice shows while that plan is read); else the base set's where the plan takes it
+ * from the base set having chosen none of the repo's; else the plan's chosen file; else none yet.
  */
-export function chosenValue(part: Pick<AnatomyPart, 'id' | 'choices' | 'chosen' | 'from'>, keep: readonly string[]): string | null {
+export function chosenValue(part: Pick<AnatomyPart, 'id' | 'choices' | 'chosen' | 'from'>, keep: readonly string[], variant: string | null = null): string | null {
+  if (keep.includes(part.id)) return BASE_CHOICE
+  const asked = variant ? (part.choices ?? []).find(x => x.variant === variant) : undefined
+  if (asked) return choiceValue(asked)
   const c = (part.choices ?? []).find(x => x.file === part.chosen)
-  if (keep.includes(part.id) || (!c && part.from === 'base')) return BASE_CHOICE
+  if (!c && part.from === 'base') return BASE_CHOICE
   return c ? choiceValue(c) : null
 }
 

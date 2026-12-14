@@ -34,17 +34,20 @@ export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'i
   )
 }
 
-type Planned = { state: 'reading'; last: Anatomy | null } | { state: 'read'; plan: Anatomy } | { state: 'failed'; why: string; last: Anatomy | null }
+/** A plan read is kept with the ask it answers, so whether it is current is read off the ask, not off when an effect ran. */
+export type Planned = { state: 'reading'; last: Anatomy | null } | { state: 'read'; plan: Anatomy; ask: FinetuneAsk } | { state: 'failed'; why: string; last: Anatomy | null }
+
+const lastOf = (p: Planned): Anatomy | null => (p.state === 'read' ? p.plan : p.last)
 
 /** The plan for an ask, read again whenever the ask changes, the last one shown meanwhile; an answer to an earlier ask is dropped. */
 export function usePlan(ask: FinetuneAsk): Planned {
   const [planned, setPlanned] = useState<Planned>({ state: 'reading', last: null })
   useEffect(() => {
     const stop = new AbortController()
-    setPlanned(p => ({ state: 'reading', last: p.state === 'read' ? p.plan : p.last }))
+    setPlanned(p => ({ state: 'reading', last: lastOf(p) }))
     planFinetune(ask, stop.signal).then(
-      plan => { if (!stop.signal.aborted) setPlanned({ state: 'read', plan }) },
-      (e: unknown) => { if (!stop.signal.aborted) setPlanned(p => ({ state: 'failed', why: e instanceof Error ? e.message : String(e), last: p.state === 'read' ? p.plan : p.last })) },
+      plan => { if (!stop.signal.aborted) setPlanned({ state: 'read', plan, ask }) },
+      (e: unknown) => { if (!stop.signal.aborted) setPlanned(p => ({ state: 'failed', why: e instanceof Error ? e.message : String(e), last: lastOf(p) })) },
     )
     return () => stop.abort()
   }, [ask])
@@ -53,10 +56,11 @@ export function usePlan(ask: FinetuneAsk): Planned {
 
 /**
  * The plan to draw, and whether it answers the ask as it is now. While a new ask is read, or after reading it failed, the
- * last plan stays on the plate, but it is not what the choices now say, so it can't be pulled.
+ * last plan stays on the plate, but it is not what the choices now say, so it can't be pulled; nor can a plan read for an
+ * earlier ask, in the render after a choice and before its read begins.
  */
-export const shownPlan = (planned: Planned): { plan: Anatomy | null; current: boolean } =>
-  planned.state === 'read' ? { plan: planned.plan, current: true } : { plan: planned.last, current: false }
+export const shownPlan = (planned: Planned, ask: FinetuneAsk): { plan: Anatomy | null; current: boolean } =>
+  ({ plan: lastOf(planned), current: planned.state === 'read' && planned.ask === ask })
 
 /**
  * What PlanFooter is keyed by, so another choice starts again unaccepted and unpulled: the reference and the parts kept,
