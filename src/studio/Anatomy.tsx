@@ -9,7 +9,7 @@ import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, l
 import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomyLayout'
 import { bytes } from './format'
 import { FinetuneSheet, PlanFooter, choosing, usePlan } from './Finetune'
-import { choiceOptions, chosenValue, offersFinetune } from './finetuneChoices'
+import { choiceOptions, chosenValue, offersFinetune, refusalWords } from './finetuneChoices'
 import type { FinetuneAsk } from './finetuneChoices'
 import { isHosted } from './hosted'
 import { getModelsIn } from './modelDownloads'
@@ -106,7 +106,7 @@ function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: F
     <AnatomyView anatomy={plan} choose={{ keep: ask.keep, base: ask.base, onChoose: choosing(ask, setAsk) }}
       notice={<>
         {planned.state === 'failed' && <p className="studio-failure" role="alert">Studio couldn’t read {ask.repo} again: {planned.why}</p>}
-        {plan.refusal && <p className="studio-anatomy-refusal" role="alert">{plan.refusal.message}</p>}
+        {plan.refusal && <p className="studio-anatomy-refusal" role="alert">{refusalWords(plan.refusal, ask.repo, plan.base?.set ?? ask.base)}</p>}
       </>}
       foot={<PlanFooter key={plan.reference ?? ''} plan={plan} reading={planned.state === 'reading'} onBack={onBack} />} />
   )

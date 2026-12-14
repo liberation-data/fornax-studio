@@ -393,7 +393,7 @@ html, body { height: 100%; margin: 0; }
 .studio-anatomy-action { margin-top: var(--desk-space-3); }
 .studio-anatomy-note .desk-radiogroup { margin-top: var(--desk-space-2); text-align: start; }
 .studio-anatomy-note[data-align="end"] .desk-radiogroup { margin-left: auto; width: fit-content; max-width: 100%; }
-.studio-anatomy-refusal { margin: var(--desk-space-3) 0 0; padding: var(--desk-space-2) var(--desk-space-3); border-radius: 8px; border: 1px solid var(--desk-rule); background: var(--desk-surface); font-size: var(--desk-text-small); }
+.studio-anatomy-refusal { white-space: pre-line; margin: var(--desk-space-3) 0 0; padding: var(--desk-space-2) var(--desk-space-3); border-radius: 8px; border: 1px solid var(--desk-rule); background: var(--desk-surface); font-size: var(--desk-text-small); }
 .studio-anatomy-foot { display: grid; gap: var(--desk-space-3); margin-top: var(--desk-space-4); padding-top: var(--desk-space-4); border-top: 1px solid var(--desk-rule); }
 .studio-anatomy-foot p { margin: 0; }
 .studio-anatomy-actions { display: flex; justify-content: flex-end; gap: var(--desk-space-2); }

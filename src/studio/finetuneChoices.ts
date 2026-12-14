@@ -63,6 +63,26 @@ export function choose(ask: FinetuneAsk, part: Pick<AnatomyPart, 'id' | 'choices
   return { ...ask, ...(variant ? { variant } : {}), keep: ask.keep.filter(k => k !== part.id) }
 }
 
+/**
+ * A refused plan's words. The backend's message is written for its command line (a column-aligned list of the parts, a
+ * `--keep` flag, the reference to type), and here the parts' notes already list the files and the base set's choice, so
+ * each known reason says what to do in the window; another says the backend's message.
+ */
+export function refusalWords(refusal: NonNullable<Anatomy['refusal']>, repo: string, baseSet: string): string {
+  switch (refusal.reason) {
+    case 'NO_VARIANT':
+      return `None of ${repo}’s files is the variant asked for. Choose a file in a part’s note below.`
+    case 'SEVERAL_VARIANTS':
+      return `${repo} has more than one file for a part, and Studio can’t tell which to take. Choose one in that part’s note below.`
+    case 'MISFIT':
+      return `A file of ${repo} doesn’t fit in place of ${baseSet}’s: its part’s note below says why. Choose another, or the base set’s.`
+    case 'NO_PARTS':
+      return `${repo} has no file that can stand in for a part of ${baseSet}.`
+    default:
+      return refusal.message
+  }
+}
+
 /** A repo as typed: owner/name, or its Hugging Face page; null when it is neither. */
 export function repoOf(typed: string): string | null {
   const t = typed.trim().replace(/^https?:\/\/(www\.)?huggingface\.co\//, '').replace(/\/(tree|blob)\/.*$/, '').replace(/\/+$/, '')

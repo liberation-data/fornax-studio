@@ -8,19 +8,20 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { type Anatomy, type Box, drawn, layout, noteWords, PLATE, studyFacts, subtitle } from './anatomyLayout'
 import { altText, anatomySvg } from './anatomySvg'
-import { BASE_CHOICE, choiceOptions, chosenValue } from './finetuneChoices'
+import { BASE_CHOICE, choiceOptions, chosenValue, refusalWords } from './finetuneChoices'
 
 const DIR = join(__dirname, 'anatomy-real')
 const docs = readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => [f, JSON.parse(readFileSync(join(DIR, f), 'utf8')) as Anatomy] as const)
 const anatomies = docs.filter(([f]) => f.startsWith('anatomy-'))
-const plans = docs.filter(([f]) => f.startsWith('plan-') && !f.startsWith('plan-refused'))
+// a refused plan is drawn too, its refusal above the plate and its choices the way to answer it
+const plans = docs.filter(([f]) => f.startsWith('plan-'))
 
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 describe('the real documents', () => {
   it('are all here: every catalogue set, the single files and the plans', () => {
     expect(anatomies.length).toBeGreaterThanOrEqual(62)
-    expect(plans.length).toBe(3)
+    expect(plans.length).toBe(6)
   })
 
   for (const [file, a] of [...anatomies, ...plans]) {
@@ -92,7 +93,19 @@ describe('the real documents', () => {
             if (chosen !== null) expect(options.map(o => o.value)).toContain(chosen)
             expect(options.at(-1)?.value).toBe(BASE_CHOICE)
             expect(new Set(options.map(o => o.value)).size).toBe(options.length)
+            // a part the plan could not choose a file for can be answered with one of the repo's
+            if (p.file === null) expect(options.some(o => o.value !== BASE_CHOICE && !o.disabled), p.id).toBe(true)
           }
+        })
+      }
+
+      if (a.refusal) {
+        it("says its refusal in the window's words, not the command line's", () => {
+          const refusal = a.refusal!
+          const words = refusalWords(refusal, 'acme/Tune', a.base?.set ?? '')
+          expect(words).not.toBe(refusal.message)
+          expect(words).toContain('acme/Tune')
+          expect(words).not.toMatch(/--keep|\n|<variant>/)
         })
       }
     })
