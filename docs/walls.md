@@ -1,7 +1,7 @@
 # Studio's walls (#153)
 
 The pictures behind Studio's windows when it runs on its own, in Fornax's palette. A host's wallpaper is drawn instead
-when Studio is hosted, and the neutral palette has a plain wall. **Embers** is the default in light and dark; **clay** is
+when Studio is hosted, and the neutral palette has a plain wall. **Ember glow** (`embers`) is the default in light and dark; **Clay glow** (`clay`) is
 the other choice, in Settings → Appearance → Background.
 
 Each was made with `fornax image` (Fornax4j 0.3.11), from z-image-turbo (Apache-2.0), at 2560x1600, 8 steps, CFG 1.0,

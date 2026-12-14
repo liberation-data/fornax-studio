@@ -196,7 +196,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub (not in a Desk host, where Studio promotes nothing), and reporting an issue.
 - **Settings** (Fornax4j Studio menu, the dock, Ctrl+, or ⌘,): Appearance. Light, dark or the system's, in Fornax's colours or neutral
-  ones, and in Fornax's, behind the windows, embers (the default) or clay ([docs/walls.md](docs/walls.md)); each applies at
+  ones, and in Fornax's, behind the windows, Ember glow (the default) or Clay glow ([docs/walls.md](docs/walls.md)); each applies at
   once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the
   models loaded here may hold together; empty is Automatic, the machine's as Fornax works it out, with its reason. It applies when Studio next starts, and `FORNAX_STUDIO_BUDGET_GB`
   wins over it. Load and Pin point here when a size is over it. **Other apps**, in the desktop app: **Let other apps use these models**,
