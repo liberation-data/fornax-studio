@@ -1,0 +1,98 @@
+{
+  "id": "medgemma-4b",
+  "name": "MedGemma 1.5 4B",
+  "kind": "vision",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the prompt and the image, and answers",
+      "of": null,
+      "file": "medgemma-1.5-4b-it-Q4_K_M.gguf",
+      "repo": "unsloth/medgemma-1.5-4b-it-GGUF",
+      "revision": "3855f948626b7ae42bccd082757f15078c53e758",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 2489894976,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "gemma3",
+        "parameters": 3880263168,
+        "layers": 34,
+        "width": 2560,
+        "contextLength": 131072,
+        "vocabSize": 262208,
+        "quantization": "Q4_K_M",
+        "tokenizer": "llama"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Vision projector",
+      "about": "Turns the image into tokens the language model reads",
+      "of": null,
+      "file": "mmproj-F16.gguf",
+      "repo": "unsloth/medgemma-1.5-4b-it-GGUF",
+      "revision": "3855f948626b7ae42bccd082757f15078c53e758",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "F16",
+      "sizeBytes": 851252224,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 419816304,
+        "quantization": "F16"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "mmproj",
+      "label": "pixels"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "image tokens"
+    },
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

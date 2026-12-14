@@ -1,0 +1,89 @@
+{
+  "id": "zonos3-mini",
+  "name": "ZONOS3-Mini",
+  "kind": "speech",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "speech",
+      "label": "Speech"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Speech model",
+      "about": "Turns text into the codes of spoken words",
+      "of": null,
+      "file": "ZONOS3-Mini-Q8_0.gguf",
+      "repo": "ggml-org/ZONOS3-Mini-GGUF",
+      "revision": "932e429e3c75b5eda8325bf9c21f6c3d2b3059e2",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 854726208,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "zonos3",
+        "parameters": 802038600,
+        "layers": 11,
+        "width": 1024,
+        "contextLength": 32768,
+        "vocabSize": 8250,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Audio decoder",
+      "about": "Turns the speech codes into sound",
+      "of": null,
+      "file": "mmproj-ZONOS3-Mini-F32.gguf",
+      "repo": "ggml-org/ZONOS3-Mini-GGUF",
+      "revision": "932e429e3c75b5eda8325bf9c21f6c3d2b3059e2",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "F32",
+      "sizeBytes": 1142502880,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 285606144,
+        "quantization": "F32"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "mmproj",
+      "label": "speech codes"
+    },
+    {
+      "from": "mmproj",
+      "to": "speech",
+      "label": null
+    }
+  ]
+}

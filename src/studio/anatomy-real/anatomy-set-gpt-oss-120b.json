@@ -1,0 +1,64 @@
+{
+  "id": "gpt-oss-120b",
+  "name": "gpt-oss-120b",
+  "kind": "chat",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the conversation and writes the reply",
+      "of": null,
+      "file": "gpt-oss-120b-MXFP4.gguf",
+      "repo": "ggml-org/gpt-oss-120b-GGUF",
+      "revision": "f59990363fbbb67f01bce03e5e7bf0929e3e320b",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "MXFP4",
+      "sizeBytes": 63387346208,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "gpt-oss",
+        "parameters": 116829156672,
+        "layers": 36,
+        "width": 2880,
+        "contextLength": 131072,
+        "vocabSize": 201088,
+        "quantization": "MXFP4",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

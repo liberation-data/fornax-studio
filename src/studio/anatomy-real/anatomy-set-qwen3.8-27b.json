@@ -1,0 +1,98 @@
+{
+  "id": "qwen3.8-27b",
+  "name": "Qwen3.8 27B",
+  "kind": "vision",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the prompt and the image, and answers",
+      "of": null,
+      "file": "Qwen3.8-27B-Q4_K_M.gguf",
+      "repo": "ggml-org/Qwen3.8-27B-GGUF",
+      "revision": "04022f64f79dd60cc01a1916a0021683f6bf5a06",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 19403678976,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen35",
+        "parameters": 26895998464,
+        "layers": 64,
+        "width": 5120,
+        "contextLength": 262144,
+        "vocabSize": 248320,
+        "quantization": "Q4_K_M",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Vision projector",
+      "about": "Turns the image into tokens the language model reads",
+      "of": null,
+      "file": "mmproj-Qwen3.8-27B-Q8_0.gguf",
+      "repo": "ggml-org/Qwen3.8-27B-GGUF",
+      "revision": "04022f64f79dd60cc01a1916a0021683f6bf5a06",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 629247008,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 460730096,
+        "quantization": "Q8_0"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "mmproj",
+      "label": "pixels"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "image tokens"
+    },
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "id": "ernie-image-turbo",
+  "name": "ERNIE-Image-Turbo",
+  "kind": "image",
+  "form": "set",
+  "engine": "stable-diffusion.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "picture",
+      "label": "Image"
+    }
+  ],
+  "parts": [
+    {
+      "id": "diffusion_model",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Draws the picture from noise, step by step",
+      "of": null,
+      "file": "ernie-image-turbo-Q8_0.gguf",
+      "repo": "unsloth/ERNIE-Image-Turbo-GGUF",
+      "revision": "a38270280633a5d318a9f51c18ef95eefb07c423",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 8694907584,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "wan",
+        "parameters": 8033490048,
+        "quantization": "Q8_0"
+      }
+    },
+    {
+      "id": "vae",
+      "role": "image-vae",
+      "label": "Image VAE",
+      "about": "Turns the finished latents into pixels",
+      "of": null,
+      "file": "split_files/vae/flux2-vae.safetensors",
+      "repo": "Comfy-Org/flux2-dev",
+      "revision": "9630c1b4b6e690497ae0c19bb6b1b35d4ebedcb7",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "fp32",
+      "sizeBytes": 336213556,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 84046372
+      }
+    },
+    {
+      "id": "llm",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns your prompt into what the diffusion model reads",
+      "of": null,
+      "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+      "repo": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+      "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 3651679520,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "mistral3",
+        "parameters": 3429006336,
+        "layers": 26,
+        "width": 3072,
+        "contextLength": 262144,
+        "vocabSize": 131072,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "llm",
+      "label": "text"
+    },
+    {
+      "from": "llm",
+      "to": "diffusion_model",
+      "label": "embeddings"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "vae",
+      "label": "latents"
+    },
+    {
+      "from": "vae",
+      "to": "picture",
+      "label": null
+    }
+  ]
+}

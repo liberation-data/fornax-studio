@@ -1,0 +1,73 @@
+{
+  "id": "qwen3-reranker-0.6b",
+  "name": "Qwen3 Reranker 0.6B",
+  "kind": "rerank",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "query",
+      "label": "Query"
+    },
+    {
+      "id": "documents",
+      "label": "Documents"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "scores",
+      "label": "Scores"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Reranker",
+      "about": "Scores how well each document answers the query",
+      "of": null,
+      "file": "qwen3-reranker-0.6b-q8_0.gguf",
+      "repo": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF",
+      "revision": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 639153184,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3",
+        "parameters": 595778560,
+        "layers": 28,
+        "width": 1024,
+        "contextLength": 40960,
+        "vocabSize": 151669,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "query",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "documents",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "scores",
+      "label": null
+    }
+  ]
+}

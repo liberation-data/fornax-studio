@@ -1,0 +1,98 @@
+{
+  "id": "inkling-2-mini",
+  "name": "Inkling-2-Mini",
+  "kind": "vision",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the prompt and the image, and answers",
+      "of": null,
+      "file": "Inkling-2-Mini-Q8_0.gguf",
+      "repo": "ggml-org/Inkling-2-Mini-GGUF",
+      "revision": "0bdc580634ceac4c4d921f452777bf44228de9af",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 27820099264,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "inkling2_loop",
+        "parameters": 26070385152,
+        "layers": 24,
+        "width": 2304,
+        "contextLength": 1048576,
+        "vocabSize": 200058,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Vision projector",
+      "about": "Turns the image into tokens the language model reads",
+      "of": null,
+      "file": "mmproj-Inkling-2-Mini-Q8_0.gguf",
+      "repo": "ggml-org/Inkling-2-Mini-GGUF",
+      "revision": "0bdc580634ceac4c4d921f452777bf44228de9af",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 345910944,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 318256128,
+        "quantization": "Q8_0"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "mmproj",
+      "label": "pixels"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "image tokens"
+    },
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": "text"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

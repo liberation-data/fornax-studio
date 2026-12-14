@@ -1,0 +1,73 @@
+{
+  "id": "PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
+  "name": "PaddleOCR VL 1.6",
+  "kind": "vision",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    },
+    {
+      "id": "image",
+      "label": "Image"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Vision-language model",
+      "about": "Reads the prompt and the image, and answers",
+      "of": null,
+      "file": "PaddleOCR-VL-1.6-GGUF.gguf",
+      "repo": "PaddlePaddle/PaddleOCR-VL-1.6-GGUF",
+      "revision": "main",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "BF16",
+      "sizeBytes": 935769056,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "paddleocr",
+        "parameters": 466654208,
+        "layers": 18,
+        "width": 1024,
+        "contextLength": 131072,
+        "vocabSize": 103424,
+        "quantization": "BF16",
+        "tokenizer": "llama"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "image",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

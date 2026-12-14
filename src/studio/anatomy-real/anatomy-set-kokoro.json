@@ -1,0 +1,89 @@
+{
+  "id": "kokoro",
+  "name": "Kokoro 82M",
+  "kind": "speech",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "speech",
+      "label": "Speech"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Speech model",
+      "about": "Turns text into the codes of spoken words",
+      "of": null,
+      "file": "Kokoro-82M-F32.gguf",
+      "repo": "ggml-org/Kokoro-82M-GGUF",
+      "revision": "ed4a98eab16351c7d803ff011e88267a5b036666",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "F32",
+      "sizeBytes": 61774240,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "kokoro",
+        "parameters": 5815552,
+        "layers": 12,
+        "width": 768,
+        "contextLength": 512,
+        "vocabSize": 178,
+        "quantization": "F32",
+        "tokenizer": "llama"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Audio decoder",
+      "about": "Turns the speech codes into sound",
+      "of": null,
+      "file": "mmproj-Kokoro-82M-F16.gguf",
+      "repo": "ggml-org/Kokoro-82M-GGUF",
+      "revision": "ed4a98eab16351c7d803ff011e88267a5b036666",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "F16",
+      "sizeBytes": 208456512,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 82476728,
+        "quantization": "F16"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "mmproj",
+      "label": "speech codes"
+    },
+    {
+      "from": "mmproj",
+      "to": "speech",
+      "label": null
+    }
+  ]
+}

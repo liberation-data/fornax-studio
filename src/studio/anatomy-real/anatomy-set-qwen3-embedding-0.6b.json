@@ -1,0 +1,64 @@
+{
+  "id": "qwen3-embedding-0.6b",
+  "name": "Qwen3 Embedding 0.6B",
+  "kind": "embedding",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vector",
+      "label": "Embedding"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Embedding model",
+      "about": "Turns text into a vector that captures its meaning",
+      "of": null,
+      "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "repo": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 639150592,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3",
+        "parameters": 595776512,
+        "layers": 28,
+        "width": 1024,
+        "contextLength": 32768,
+        "vocabSize": 151669,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "vector",
+      "label": null
+    }
+  ]
+}

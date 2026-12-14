@@ -1,0 +1,117 @@
+{
+  "id": "sam2.1-small",
+  "name": "SAM 2.1 small",
+  "kind": "segmentation",
+  "form": "set",
+  "engine": "onnxruntime",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "image",
+      "label": "Image"
+    },
+    {
+      "id": "box",
+      "label": "Box or point"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "mask",
+      "label": "Mask"
+    }
+  ],
+  "parts": [
+    {
+      "id": "encoder",
+      "role": "model",
+      "label": "Image encoder",
+      "about": "Turns the image into features, once for each image",
+      "of": null,
+      "file": "onnx/vision_encoder.onnx",
+      "repo": "onnx-community/sam2.1-hiera-small-ONNX",
+      "revision": "e0218acf80c8609ba2c7e53ef9666927653193fa",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 467440,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "encoder data",
+      "role": "data",
+      "label": "Image encoder's weights",
+      "about": "The image encoder's weights, kept in a file beside it",
+      "of": "encoder",
+      "file": "onnx/vision_encoder.onnx_data",
+      "repo": "onnx-community/sam2.1-hiera-small-ONNX",
+      "revision": "e0218acf80c8609ba2c7e53ef9666927653193fa",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 162476288,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "decoder",
+      "role": "model",
+      "label": "Mask decoder",
+      "about": "Outlines the thing the box marks, as a mask",
+      "of": null,
+      "file": "onnx/prompt_encoder_mask_decoder.onnx",
+      "repo": "onnx-community/sam2.1-hiera-small-ONNX",
+      "revision": "e0218acf80c8609ba2c7e53ef9666927653193fa",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 213114,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "decoder data",
+      "role": "data",
+      "label": "Mask decoder's weights",
+      "about": "The mask decoder's weights, kept in a file beside it",
+      "of": "decoder",
+      "file": "onnx/prompt_encoder_mask_decoder.onnx_data",
+      "repo": "onnx-community/sam2.1-hiera-small-ONNX",
+      "revision": "e0218acf80c8609ba2c7e53ef9666927653193fa",
+      "from": null,
+      "onDisk": "yes",
+      "precision": null,
+      "sizeBytes": 20958208,
+      "memoryBytes": null,
+      "facts": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "image",
+      "to": "encoder",
+      "label": "pixels"
+    },
+    {
+      "from": "encoder",
+      "to": "decoder",
+      "label": "image features"
+    },
+    {
+      "from": "box",
+      "to": "decoder",
+      "label": null
+    },
+    {
+      "from": "decoder",
+      "to": "mask",
+      "label": null
+    }
+  ]
+}

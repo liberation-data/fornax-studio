@@ -1,0 +1,117 @@
+{
+  "id": "ace-step-xl-turbo",
+  "name": "ACE-Step 1.5 XL turbo",
+  "kind": "song",
+  "form": "set",
+  "engine": "acestep.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "style",
+      "label": "Style"
+    },
+    {
+      "id": "lyrics",
+      "label": "Lyrics"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "song",
+      "label": "Song"
+    }
+  ],
+  "parts": [
+    {
+      "id": "text_encoder",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns style and lyrics into what the diffusion model reads",
+      "of": null,
+      "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+      "revision": "666ac70204440867d8c01ba4b119cc79c95b370a",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 784144960,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "acestep-text-enc",
+        "parameters": 595776512,
+        "layers": 28,
+        "width": 1024,
+        "contextLength": 32768,
+        "vocabSize": 151643,
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "dit",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Makes the song's sound from noise, step by step",
+      "of": null,
+      "file": "acestep-v15-xl-turbo-Q8_0.gguf",
+      "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+      "revision": "666ac70204440867d8c01ba4b119cc79c95b370a",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 5305828736,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "vae",
+      "role": "audio-vae",
+      "label": "Audio VAE",
+      "about": "Turns the finished latents into sound",
+      "of": null,
+      "file": "vae-BF16.gguf",
+      "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+      "revision": "666ac70204440867d8c01ba4b119cc79c95b370a",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "BF16",
+      "sizeBytes": 337420928,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "acestep-vae",
+        "parameters": 168695426
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "style",
+      "to": "text_encoder",
+      "label": null
+    },
+    {
+      "from": "lyrics",
+      "to": "text_encoder",
+      "label": null
+    },
+    {
+      "from": "text_encoder",
+      "to": "dit",
+      "label": "embeddings"
+    },
+    {
+      "from": "dit",
+      "to": "vae",
+      "label": "latents"
+    },
+    {
+      "from": "vae",
+      "to": "song",
+      "label": null
+    }
+  ]
+}

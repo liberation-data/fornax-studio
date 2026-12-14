@@ -227,7 +227,10 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
   const ends = endsOf(a, boxes)
   const at = new Map<string, Box>([...boxes, ...ends.map(e => [e.end.id, { x: e.at.x, y: e.at.y, w: 0, h: 0 }] as const)])
   const flows = a.edges.flatMap(e => flowOf(e, at.get(e.from), at.get(e.to)))
-  return { width, height: belowTop + slots * slotHeight, parts, ends, flows, bands: { aboveBottom: band - 24, belowTop } }
+  // with no row below the first there are no notes below: the plate ends under its lowest box or end
+  const lowest = Math.max(...parts.map(p => p.box.y + p.box.h), ...ends.map(e => e.at.y + 24))
+  const height = rows > 1 ? belowTop + slots * slotHeight : lowest + PLATE.endGap
+  return { width, height, parts, ends, flows, bands: { aboveBottom: band - 24, belowTop } }
 }
 
 /**
@@ -245,22 +248,55 @@ function noteOf(box: Box, c: { row: number; col: number }, cols: number, colWidt
   return { band, x: left, width: noteWidth, align: last ? 'end' : 'start', anchor, dot }
 }
 
-/** Each input on the left of the part it feeds; each output beyond the part that makes it, on its right. */
+/** How far apart two ends beside one part sit. */
+const END_STEP = 28
+
+/**
+ * Where a set's inputs and outputs go, so that none sits on a flow or on another end (fornax-studio#290, from the real
+ * catalogue: every vision set's prompt feeds its second part, Florence-2's decoder makes two outputs).
+ *
+ * An input sits on the left of the parts it feeds, level with the middle of those in the leftmost column it feeds, where
+ * nothing else arrives from the left; where something does (another part beside it on its row), it sits under the part,
+ * or over it where a part sits under. Ends beside one part are spread a step apart. An output sits on the right of the
+ * part that makes it where that is clear, else under it; two of one part's are spread a step apart.
+ */
 function endsOf(a: Pick<Anatomy, 'edges' | 'inputs' | 'outputs'>, boxes: ReadonlyMap<string, Box>): PlacedEnd[] {
-  const inputs = a.inputs.flatMap((end, i) => {
-    const target = a.edges.map(e => (e.from === end.id ? boxes.get(e.to) : undefined)).find(b => b !== undefined)
-    if (!target) return []
-    const y = target.y + target.h / 2 + i * 28 - ((a.inputs.length - 1) * 28) / 2
-    return [{ end, kind: 'input' as const, at: { x: target.x - PLATE.endGap * 2, y }, side: 'left' as const }]
+  const all = [...boxes.values()]
+  const besideLeft = (b: Box) => all.some(o => o !== b && Math.abs(o.y - b.y) < b.h && o.x + o.w <= b.x)
+  const under = (b: Box) => all.some(o => o !== b && Math.abs(o.x - b.x) < b.w && o.y >= b.y + b.h)
+  const spread = (i: number, n: number) => i * END_STEP - ((n - 1) * END_STEP) / 2
+  const fed = a.inputs.flatMap(end => {
+    const targets = a.edges.flatMap(e => (e.from === end.id ? [boxes.get(e.to)] : [])).filter((b): b is Box => b !== undefined)
+    if (targets.length === 0) return []
+    const left = Math.min(...targets.map(t => t.x))
+    const column = targets.filter(t => t.x === left)
+    const lead = column[0]
+    if (!lead) return []
+    const how: 'left' | 'under' | 'over' = !besideLeft(lead) ? 'left' : under(lead) ? 'over' : 'under'
+    return [{ end, lead, column, how }]
   })
-  const outputs = a.outputs.flatMap(end => {
+  const inputs = fed.map(({ end, lead, column, how }) => {
+    const mates = fed.filter(f => f.lead === lead && f.how === how)
+    const at = mates.indexOf(fed.find(f => f.end === end) as (typeof fed)[number])
+    const shift = spread(at, mates.length)
+    if (how === 'left') {
+      const middle = column.reduce((sum, t) => sum + t.y + t.h / 2, 0) / column.length
+      return { end, kind: 'input' as const, at: { x: lead.x - PLATE.endGap * 2, y: middle + shift }, side: 'left' as const }
+    }
+    const y = how === 'under' ? lead.y + lead.h + PLATE.endGap : lead.y - PLATE.endGap
+    return { end, kind: 'input' as const, at: { x: lead.x + lead.w / 2 + shift * 4, y }, side: 'left' as const }
+  })
+  const made = a.outputs.flatMap(end => {
     const source = a.edges.map(e => (e.to === end.id ? boxes.get(e.from) : undefined)).find(b => b !== undefined)
-    if (!source) return []
-    // beside the part where that's clear; where another part sits beside it, below it instead
+    return source ? [{ end, source }] : []
+  })
+  const outputs = made.map(({ end, source }) => {
+    const mates = made.filter(m => m.source === source)
+    const shift = spread(mates.findIndex(m => m.end === end), mates.length)
     const right = { x: source.x + source.w + PLATE.endGap, y: source.y + source.h / 2 }
-    const blocked = [...boxes.values()].some(b => b !== source && b.y < right.y && b.y + b.h > right.y && b.x > right.x && b.x < right.x + 140)
-    const at = blocked ? { x: source.x + source.w / 2, y: source.y + source.h + PLATE.endGap } : right
-    return [{ end, kind: 'output' as const, at, side: 'right' as const }]
+    const blocked = all.some(b => b !== source && b.y < right.y && b.y + b.h > right.y && b.x > right.x && b.x < right.x + 140)
+    const at = blocked ? { x: source.x + source.w / 2 + shift * 4, y: source.y + source.h + PLATE.endGap } : { x: right.x, y: right.y + shift }
+    return { end, kind: 'output' as const, at, side: 'right' as const }
   })
   return [...inputs, ...outputs]
 }

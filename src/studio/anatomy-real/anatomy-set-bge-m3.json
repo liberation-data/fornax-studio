@@ -1,0 +1,64 @@
+{
+  "id": "bge-m3",
+  "name": "BGE-M3",
+  "kind": "embedding",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vector",
+      "label": "Embedding"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Embedding model",
+      "about": "Turns text into a vector that captures its meaning",
+      "of": null,
+      "file": "bge-m3-q8_0.gguf",
+      "repo": "ggml-org/bge-m3-Q8_0-GGUF",
+      "revision": "9eba04c5d75ba5a1595e45de734d36bef4e5cb98",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 634553760,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "bert",
+        "parameters": 566703104,
+        "layers": 24,
+        "width": 1024,
+        "contextLength": 8192,
+        "vocabSize": 250002,
+        "quantization": "Q8_0",
+        "tokenizer": "t5"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "text",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "vector",
+      "label": null
+    }
+  ]
+}

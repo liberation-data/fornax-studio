@@ -1,0 +1,89 @@
+{
+  "id": "lfm3-audio-asr",
+  "name": "LFM3-Audio 2B (speech to text)",
+  "kind": "transcription",
+  "form": "set",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "audio",
+      "label": "Recording"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Transcript"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Writes down what the recording says",
+      "of": null,
+      "file": "LFM3-Audio-2B-Q8_0.gguf",
+      "repo": "LiquidAI/LFM3-Audio-2B-GGUF",
+      "revision": "39670cb5c42e9c4bfe046519ba7ffbe47f9552ad",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q8_0",
+      "sizeBytes": 1846236704,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "lfm3",
+        "parameters": 1728801600,
+        "layers": 24,
+        "width": 2048,
+        "contextLength": 128000,
+        "vocabSize": 128000,
+        "quantization": "Q8_0",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "mmproj",
+      "role": "projector",
+      "label": "Audio encoder",
+      "about": "Turns the recording into tokens the model reads",
+      "of": null,
+      "file": "mmproj-LFM3-Audio-2B-F16.gguf",
+      "repo": "LiquidAI/LFM3-Audio-2B-GGUF",
+      "revision": "39670cb5c42e9c4bfe046519ba7ffbe47f9552ad",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "F16",
+      "sizeBytes": 570846400,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "clip",
+        "parameters": 285124354,
+        "quantization": "F16"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "audio",
+      "to": "mmproj",
+      "label": "sound"
+    },
+    {
+      "from": "mmproj",
+      "to": "gguf",
+      "label": "audio tokens"
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

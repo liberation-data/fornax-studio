@@ -1,0 +1,96 @@
+{
+  "id": "acme/Split-GGUF:Q4_K_M",
+  "name": "Acme Split",
+  "kind": "chat",
+  "form": "single",
+  "engine": "llama.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "text",
+      "label": "Reply"
+    }
+  ],
+  "parts": [
+    {
+      "id": "gguf",
+      "role": "model",
+      "label": "Language model",
+      "about": "Reads the conversation and writes the reply",
+      "of": null,
+      "file": "split-Q4_K_M-00001-of-00003.gguf",
+      "repo": "acme/Split-GGUF",
+      "revision": "main",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 515,
+      "memoryBytes": null,
+      "facts": {
+        "architecture": "qwen3",
+        "parameters": 6,
+        "layers": 3,
+        "width": 2048,
+        "contextLength": 32768,
+        "vocabSize": 4,
+        "quantization": "Q4_K_M",
+        "tokenizer": "gpt2"
+      }
+    },
+    {
+      "id": "split-Q4_K_M-00002-of-00003.gguf",
+      "role": "data",
+      "label": "More of the model",
+      "about": "More of the model's weights, split across files",
+      "of": "gguf",
+      "file": "split-Q4_K_M-00002-of-00003.gguf",
+      "repo": "acme/Split-GGUF",
+      "revision": "main",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 153,
+      "memoryBytes": null,
+      "facts": {}
+    },
+    {
+      "id": "split-Q4_K_M-00003-of-00003.gguf",
+      "role": "data",
+      "label": "More of the model",
+      "about": "More of the model's weights, split across files",
+      "of": "gguf",
+      "file": "split-Q4_K_M-00003-of-00003.gguf",
+      "repo": "acme/Split-GGUF",
+      "revision": "main",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "Q4_K_M",
+      "sizeBytes": 170,
+      "memoryBytes": null,
+      "facts": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "gguf",
+      "label": null
+    },
+    {
+      "from": "gguf",
+      "to": "text",
+      "label": null
+    }
+  ]
+}

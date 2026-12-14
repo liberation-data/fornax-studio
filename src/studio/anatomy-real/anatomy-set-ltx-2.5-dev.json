@@ -1,0 +1,160 @@
+{
+  "id": "ltx-2.5-dev",
+  "name": "LTX-2.5 22B dev (experimental)",
+  "kind": "video",
+  "form": "set",
+  "engine": "stable-diffusion.cpp",
+  "base": null,
+  "loaded": {
+    "state": "unloaded",
+    "memoryBytes": null,
+    "device": null
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "label": "Prompt"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "frames",
+      "label": "Frames"
+    },
+    {
+      "id": "soundtrack",
+      "label": "Soundtrack"
+    }
+  ],
+  "parts": [
+    {
+      "id": "diffusion_model",
+      "role": "diffusion",
+      "label": "Diffusion model",
+      "about": "Makes the video and its sound from noise, step by step",
+      "of": null,
+      "file": "diffusion_models/ltx-2.5-22b-dev-transformer-comfy-int8-convrot.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "int8",
+      "sizeBytes": 21504034224,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 21004025600
+      }
+    },
+    {
+      "id": "llm",
+      "role": "text-encoder",
+      "label": "Text encoder",
+      "about": "Turns your prompt into what the diffusion model reads",
+      "of": null,
+      "file": "text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "int8",
+      "sizeBytes": 15372969374,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 13115791408,
+        "layers": 48,
+        "width": 3840
+      }
+    },
+    {
+      "id": "vae",
+      "role": "video-vae",
+      "label": "Video VAE",
+      "about": "Turns the finished video latents into frames",
+      "of": null,
+      "file": "vae/ltx-2.5-video-vae-conv-bf16.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 1452269922,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 726106225
+      }
+    },
+    {
+      "id": "audio_vae",
+      "role": "audio-vae",
+      "label": "Audio VAE",
+      "about": "Turns the finished sound latents into a soundtrack",
+      "of": null,
+      "file": "vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 364866540,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 182333434
+      }
+    },
+    {
+      "id": "upscaler",
+      "role": "upscaler",
+      "label": "Upscaler",
+      "about": "Doubles the video's size before its final steps",
+      "of": null,
+      "file": "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "repo": "Lightricks/LTX-2.5",
+      "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+      "from": null,
+      "onDisk": "yes",
+      "precision": "bf16",
+      "sizeBytes": 995778752,
+      "memoryBytes": null,
+      "facts": {
+        "parameters": 497867904
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "prompt",
+      "to": "llm",
+      "label": "text"
+    },
+    {
+      "from": "llm",
+      "to": "diffusion_model",
+      "label": "embeddings"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "upscaler",
+      "label": "video latents"
+    },
+    {
+      "from": "upscaler",
+      "to": "vae",
+      "label": "larger latents"
+    },
+    {
+      "from": "diffusion_model",
+      "to": "audio_vae",
+      "label": "sound latents"
+    },
+    {
+      "from": "vae",
+      "to": "frames",
+      "label": null
+    },
+    {
+      "from": "audio_vae",
+      "to": "soundtrack",
+      "label": null
+    }
+  ]
+}
