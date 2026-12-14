@@ -10,6 +10,7 @@ import { progressWords } from './downloads'
 import { choose, repoOf } from './finetuneChoices'
 import type { FinetuneAsk } from './finetuneChoices'
 import { postStream } from './sse'
+import type { StreamEvent } from './sse'
 
 /** Asks for the fine-tune's repo, to read its parts against a catalogue set's. */
 export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'id' | 'name'>; onCancel: () => void; onRead: (repo: string) => void }): ReactElement {
@@ -53,7 +54,18 @@ export function usePlan(ask: FinetuneAsk): Planned {
 /** A choice of a part, as the plate's notes make it: the ask with it. */
 export const choosing = (ask: FinetuneAsk, setAsk: (a: FinetuneAsk) => void) => (partId: string, value: string) => setAsk(choose(ask, partId, value))
 
-type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | null } | { state: 'failed'; why: string } | { state: 'done' }
+export type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | null } | { state: 'failed'; why: string } | { state: 'done' }
+
+/** What a pull event makes of the pull; an event that isn't progress, error or done leaves it as it was. */
+export const pullAfter = (pull: Pull, e: StreamEvent): Pull =>
+  e.event === 'progress' ? { state: 'pulling', progress: e.data as PullProgress }
+    : e.event === 'error' ? { state: 'failed', why: (e.data as PullFailure).message }
+      : e.event === 'done' ? { state: 'done' }
+        : pull
+
+/** A stream that ends with the pull still going said neither done nor error: say so, rather than showing progress for ever. */
+export const pullEnded = (pull: Pull): Pull =>
+  pull.state === 'pulling' ? { state: 'failed', why: 'the connection ended before it said it was done. The download may go on in the backend: Get models lists it.' } : pull
 
 /**
  * Under a plan: the refusal or the licence to accept, then Back and Pull. Pull downloads what the plan names, with its
@@ -70,11 +82,9 @@ export function PlanFooter({ plan, reading, onBack }: { plan: Anatomy; reading: 
     const abort = new AbortController()
     stop.current = abort
     setPull({ state: 'pulling', progress: null })
-    postStream('/api/models/pull', { id: plan.reference, keep: plan.keep ?? [] }, e => {
-      if (e.event === 'progress') setPull({ state: 'pulling', progress: e.data as PullProgress })
-      else if (e.event === 'error') setPull({ state: 'failed', why: (e.data as PullFailure).message })
-      else if (e.event === 'done') setPull({ state: 'done' })
-    }, abort.signal).catch((err: unknown) => { if (!abort.signal.aborted) setPull({ state: 'failed', why: err instanceof Error ? err.message : String(err) }) })
+    postStream('/api/models/pull', { id: plan.reference, keep: plan.keep ?? [] }, e => setPull(p => pullAfter(p, e)), abort.signal)
+      .then(() => { if (!abort.signal.aborted) setPull(pullEnded) })
+      .catch((err: unknown) => { if (!abort.signal.aborted) setPull({ state: 'failed', why: err instanceof Error ? err.message : String(err) }) })
   }
   const pulling = pull.state === 'pulling'
   return (

@@ -2,6 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnatomyView } from './Anatomy'
+import { pullAfter, pullEnded } from './Finetune'
+import type { Pull } from './Finetune'
 import { planFinetune } from './api'
 import { layout } from './anatomyLayout'
 import { LTX_PLAN, LTX_SET, LTX_TUNE, QWEN } from './anatomyFixtures'
@@ -100,5 +102,23 @@ describe('offering a fine-tune', () => {
     expect(offersFinetune(LTX_SET, { off: null })).toBe(false)
     expect(offersFinetune(LTX_SET, { off: 'The server manages its own models' })).toBe(false)
     expect(offersFinetune(LTX_SET, null)).toBe(false)
+  })
+})
+
+describe('a pull', () => {
+  const idle: Pull = { state: 'idle' }
+  it('follows the stream\'s progress, error and done, and ignores other events', () => {
+    const progress = { bytesDone: 1, bytesTotal: 2 }
+    const going = pullAfter(idle, { event: 'progress', data: progress })
+    expect(going).toEqual({ state: 'pulling', progress })
+    expect(pullAfter(going, { event: 'ping', data: {} })).toBe(going)
+    expect(pullAfter(going, { event: 'error', data: { message: 'disk full' } })).toEqual({ state: 'failed', why: 'disk full' })
+    expect(pullAfter(going, { event: 'done', data: {} })).toEqual({ state: 'done' })
+  })
+
+  it('fails when the stream ends with it still going, and leaves a finished pull as it was', () => {
+    expect(pullEnded({ state: 'pulling', progress: null })).toMatchObject({ state: 'failed' })
+    const done: Pull = { state: 'done' }
+    expect(pullEnded(done)).toBe(done)
   })
 })
