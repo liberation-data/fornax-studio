@@ -29,6 +29,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "dev": "next dev --port 5190",
+    "anatomy-svg": "vite-node scripts/anatomy-svg.ts --",
     "build": "next build && mkdir -p .next/standalone/.next/static && cp -R .next/static/. .next/standalone/.next/static/ && (test ! -d public || cp -R public/. .next/standalone/public/) && node scripts/hosted-standalone.mjs",
     "start": "PORT=${PORT:-5190} HOSTNAME=localhost node .next/standalone/server.js",
     "typecheck": "tsc --noEmit",

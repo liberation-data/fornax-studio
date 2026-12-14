@@ -25,6 +25,8 @@ export interface DetailActions {
   readonly size: (id: string, action: ContextAction) => void
   /** Ask the person first, before a pinned model is unloaded or unpinned (#97). */
   readonly ask: (id: string, what: PinnedAsk) => void
+  /** Open the model's anatomy, its parts and pipeline, in a window of its own (#290). */
+  readonly anatomy: (id: string, name: string) => void
 }
 
 /** The pin after a pinned model's name: a setting, not a state, so a mark and not a light. */
@@ -77,6 +79,9 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
         <Fact term="Size">{sizeWords(groupSize(group))}</Fact>
         {resident > 0 && <Fact term="Memory">{bytes(resident)}</Fact>}
       </dl>
+      <div className="studio-model-detail-more">
+        <Button size="small" onClick={() => act.anatomy(first.id, groupName(group))}>Show anatomy</Button>
+      </div>
       <ModelAboutPanel key={group.key} id={group.models[0].id} />
       {group.models.map(m => (
         <KindRow key={m.id} m={m} several={group.models.length > 1} primary={m.id === primary} server={server} can={can} busy={pending.has(m.id)}

@@ -1,0 +1,358 @@
+'use client'
+
+import { Button, RadioGroup, useDesk, useWindowId } from '@liberation-data/desk/react'
+import type { Desk } from '@liberation-data/desk'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import { loadAnatomy } from './api'
+import { STACK_DEPTH, corner, drawn, fileName, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomy'
+import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomy'
+import { bytes } from './format'
+import { FinetuneSheet, PlanFooter, choosing, usePlan } from './Finetune'
+import { choiceOptions, chosenValue } from './finetune'
+import type { FinetuneAsk } from './finetune'
+import { useStudio } from './state'
+
+/** The window kind; each model's anatomy is a window of its own (`anatomy`, `anatomy#2`, …). */
+export const ANATOMY = 'anatomy'
+
+/** The model each anatomy window shows, by window id, with the name its title says. */
+const targets = new Map<string, { id: string; name: string }>()
+
+/** The title of an anatomy window: the model's name, or the kind's alone before it is known. */
+export const anatomyTitle = (windowId: string): string => {
+  const t = targets.get(windowId)
+  return t ? `Anatomy of ${t.name}` : 'Anatomy'
+}
+
+/** Opens a model's anatomy, or brings its window forward where it is open already. */
+export function openAnatomy(desk: Pick<Desk, 'open' | 'openInstance' | 'getState'>, id: string, name: string): string {
+  const open = desk.getState().windows.map(w => w.id).find(w => targets.get(w)?.id === id)
+  if (open) {
+    desk.open(open)
+    return open
+  }
+  const windowId = desk.openInstance(ANATOMY)
+  targets.set(windowId, { id, name })
+  return windowId
+}
+
+/** The hook the Models window opens an anatomy with. */
+export function useOpenAnatomy(): (id: string, name: string) => void {
+  const desk = useDesk()
+  return useCallback((id, name) => void openAnatomy(desk, id, name), [desk])
+}
+
+type Read = { state: 'reading' } | { state: 'read'; anatomy: Anatomy } | { state: 'none' } | { state: 'failed'; why: string }
+
+/**
+ * An anatomy window (fornax-studio#290): the model's parts and how data flows through them, drawn as a plate in the manner
+ * of a notebook's anatomical study. Read again when the model loads or unloads, so its state and memory are current.
+ */
+export function AnatomyWindow(): ReactElement {
+  const target = targets.get(useWindowId() ?? '')
+  const { status } = useStudio()
+  const model = status?.models.find(m => m.id === target?.id)
+  const loadedKey = model ? `${model.loaded}:${model.loading}` : ''
+  const [read, setRead] = useState<Read>({ state: 'reading' })
+  const [asking, setAsking] = useState(false)
+  const [ask, setAsk] = useState<FinetuneAsk | null>(null)
+  useEffect(() => {
+    if (!target) return
+    const ask = new AbortController()
+    loadAnatomy(target.id, ask.signal).then(
+      anatomy => setRead(anatomy ? { state: 'read', anatomy } : { state: 'none' }),
+      (e: unknown) => { if (!ask.signal.aborted) setRead({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
+    )
+    return () => ask.abort()
+  }, [target, loadedKey])
+  if (!target) return <p className="studio-anatomy-say desk-text-muted">Choose a model in Models, then Anatomy.</p>
+  if (read.state === 'reading') return <p className="studio-anatomy-say desk-text-muted" role="status">Reading {target.name}…</p>
+  if (read.state === 'none') return <p className="studio-anatomy-say desk-text-muted">This Fornax4j backend can’t describe a model’s parts yet. Update Fornax4j to see them.</p>
+  if (read.state === 'failed') return <p className="studio-anatomy-say studio-failure" role="alert">Studio couldn’t read {target.name}’s parts: {read.why}</p>
+  const set = read.anatomy
+  if (ask) return <FinetunePlan ask={ask} setAsk={setAsk} onBack={() => setAsk(null)} />
+  // a catalogue set, not a fine-tune of one, can take a fine-tune's parts (#890 b)
+  const tunable = set.form === 'set' && set.base === null
+  return (
+    <>
+      <AnatomyView anatomy={set} action={tunable ? <Button size="small" onClick={() => setAsking(true)}>Use a fine-tune…</Button> : undefined} />
+      {asking && <FinetuneSheet set={set} onCancel={() => setAsking(false)} onRead={repo => { setAsking(false); setAsk({ base: set.id, repo, variant: null, keep: [] }) }} />}
+    </>
+  )
+}
+
+/** A fine-tune's plan on the set's plate: each part's note gains the repo's files for it, then Pull. */
+function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: FinetuneAsk) => void; onBack: () => void }) {
+  const planned = usePlan(ask)
+  const plan = planned.state === 'read' ? planned.plan : planned.last
+  if (!plan) {
+    return planned.state === 'failed'
+      ? <div className="studio-anatomy-say"><p className="studio-failure" role="alert">Studio couldn’t read {ask.repo}: {planned.why}</p><Button onClick={onBack}>Back to the set</Button></div>
+      : <p className="studio-anatomy-say desk-text-muted" role="status">Reading {ask.repo}’s files…</p>
+  }
+  return (
+    <AnatomyView anatomy={plan} choose={{ keep: ask.keep, base: ask.base, onChoose: choosing(ask, setAsk) }}
+      notice={<>
+        {planned.state === 'failed' && <p className="studio-failure" role="alert">Studio couldn’t read {ask.repo} again: {planned.why}</p>}
+        {plan.refusal && <p className="studio-anatomy-refusal" role="alert">{plan.refusal.message}</p>}
+      </>}
+      foot={<PlanFooter plan={plan} reading={planned.state === 'reading'} onBack={onBack} />} />
+  )
+}
+
+/** The plate for a document: its header, then a set's pipeline or a single file's study. */
+export function AnatomyView({ anatomy, width: fixed, action, choose, notice, foot }: {
+  anatomy: Anatomy
+  /** For tests and shots: the plate's width, instead of the window's. */
+  width?: number
+  /** A button beside the title. */
+  action?: ReactNode
+  /** In a plan: the parts' choices, and what choosing one does. */
+  choose?: Choose
+  /** Above the plate: a plan's refusal. */
+  notice?: ReactNode
+  /** Under the plate: a plan's licence and Pull. */
+  foot?: ReactNode
+}): ReactElement {
+  const [ref, width, scale] = useWidth(fixed)
+  return (
+    <div className="studio-anatomy" ref={ref}>
+      <header className="studio-anatomy-head">
+        <div>
+          <h2 className="studio-anatomy-title">{anatomy.name}</h2>
+          <p className="studio-anatomy-sub desk-text-muted">{subtitle(anatomy)}</p>
+          {action && <div className="studio-anatomy-action">{action}</div>}
+        </div>
+        <div className="studio-anatomy-aside">
+          {/* a plan is of a model not pulled yet, so it has no state to say */}
+          {!choose && <LoadedState loaded={anatomy.loaded} />}
+          {/* the wink: anatomy's name for itself, written backwards as Leonardo wrote his notes */}
+          <span className="studio-anatomy-mirror" aria-hidden="true">anatomia del modello</span>
+        </div>
+      </header>
+      {notice}
+      {width > 0 && (anatomy.form === 'single' ? <SinglePlate anatomy={anatomy} width={width} /> : <SetPlate anatomy={anatomy} width={width} scale={scale} choose={choose} />)}
+      {foot}
+    </div>
+  )
+}
+
+/** The plate's width as laid out, and Desk's text scale, read again as the window is resized. */
+function useWidth(fixed?: number): [React.RefObject<HTMLDivElement | null>, number, number] {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(fixed ?? 0)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || fixed !== undefined) return
+    const measure = () => {
+      const style = getComputedStyle(el)
+      setWidth(el.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0))
+      setScale(parseFloat(style.getPropertyValue('--desk-text-scale')) || 1)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [fixed])
+  return [ref, width, scale]
+}
+
+function LoadedState({ loaded }: { loaded: Anatomy['loaded'] }) {
+  const words = loaded.state === 'loaded'
+    ? `Loaded${loaded.memoryBytes != null ? ` · ${bytes(loaded.memoryBytes)}` : ''}${loaded.device ? ` on ${loaded.device}` : ''}`
+    : loaded.state === 'loading' ? 'Loading…' : 'Not loaded'
+  return <p className="studio-anatomy-state" data-state={loaded.state}>{words}</p>
+}
+
+/** The hatching the parts are shaded with, and the flows' arrowhead; drawn once per plate. */
+function PlateDefs({ id }: { id: string }) {
+  return (
+    <defs>
+      <marker id={`${id}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M1 1 L9 5 L1 9" className="studio-anatomy-ink" />
+      </marker>
+    </defs>
+  )
+}
+
+/** A set: its parts in a flow, inputs on the left and outputs beyond the parts that make them, each part's note on a leader. */
+/** In a plan, what a part's note needs to offer its choices. */
+interface Choose {
+  readonly keep: readonly string[]
+  readonly base: string
+  readonly onChoose: (partId: string, value: string) => void
+}
+
+function SetPlate({ anatomy, width, scale, choose }: { anatomy: Anatomy; width: number; scale: number; choose?: Choose }) {
+  const plate = layout(anatomy, width, scale)
+  const id = `anatomy-${anatomy.id.replace(/[^a-z0-9]/gi, '')}`
+  return (
+    <div className="studio-anatomy-plate" style={{ height: plate.height }}>
+      <PlateLines plate={plate} id={id} />
+      <ol className="studio-anatomy-parts" aria-label="Parts, in the order the data flows">
+        {plate.parts.map(p => (
+          <li key={p.part.id}>
+            <PartBox part={p.part} box={p.box} />
+            <PartNote part={p.part} note={p.note} bands={plate.bands} flows={flowWords(anatomy, p.part.id)} also={supporting(anatomy, p.part.id)}
+              choose={choose} />
+          </li>
+        ))}
+      </ol>
+      {plate.ends.map(e => (
+        <span key={e.end.id} className="studio-anatomy-end" data-kind={e.kind} aria-hidden="true"
+          style={e.kind === 'input' ? { right: width - e.at.x + 12, top: e.at.y } : { left: e.at.x + 12, top: e.at.y }}>{e.end.label}</span>
+      ))}
+    </div>
+  )
+}
+
+/** The lines: flows with their words, the ends' rings, and the notes' leaders. Decorative: the list says it all in words. */
+function PlateLines({ plate, id }: { plate: Plate; id: string }) {
+  return (
+    <svg className="studio-anatomy-lines" width={plate.width} height={plate.height} aria-hidden="true">
+      <PlateDefs id={id} />
+      {plate.flows.map((f, i) => (
+        <g key={i}>
+          <line x1={f.from.x} y1={f.from.y} x2={f.to.x} y2={f.to.y} className="studio-anatomy-flow" markerEnd={`url(#${id}-arrow)`} />
+          {f.label && <text x={f.labelAt.x} y={f.labelAt.y} className="studio-anatomy-flow-word"
+            textAnchor={Math.abs(f.to.x - f.from.x) < Math.abs(f.to.y - f.from.y) ? 'start' : 'middle'}>{f.label}</text>}
+        </g>
+      ))}
+      {plate.ends.map(e => <circle key={e.end.id} cx={e.at.x} cy={e.at.y} r="5" className="studio-anatomy-ring" />)}
+      {plate.parts.map(p => {
+        const n = p.note
+        const reach = n.align === 'start' ? 8 : -8
+        return (
+          <g key={p.part.id}>
+            <circle cx={n.dot.x} cy={n.dot.y} r="2.2" className="studio-anatomy-dot" />
+            <path d={`M${n.dot.x} ${n.dot.y} L${n.anchor.x + reach} ${n.anchor.y} h${-reach}`} className="studio-anatomy-leader" />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function PartBox({ part, box }: { part: AnatomyPart; box: { x: number; y: number; w: number; h: number } }) {
+  return (
+    <div className="studio-anatomy-part" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+      <span className="studio-anatomy-label">
+        <strong>{part.label}</strong>
+        {modelWords(part) && <span className="desk-text-muted">{modelWords(part)}</span>}
+      </span>
+    </div>
+  )
+}
+
+/** A part's note on its leader: what it does, its file, and its precision, size and origin. */
+function PartNote({ part, note, bands, flows, also, choose }: {
+  part: AnatomyPart
+  note: Plate['parts'][number]['note']
+  bands: Plate['bands']
+  flows: string
+  /** Its supporting files, named after its own. */
+  also: readonly AnatomyPart[]
+  choose?: Choose
+}) {
+  const place = note.band === 'above' ? { bottom: `calc(100% - ${bands.aboveBottom}px)` } : { top: bands.belowTop + 4 }
+  const { about, file, figures, origin, disk } = noteWords(part)
+  return (
+    <div className="studio-anatomy-note" data-align={note.align} style={{ left: note.x, width: note.width, ...place }}>
+      {about && <p>{about}</p>}
+      {file && <p className="studio-anatomy-file" title={`${part.repo}/${part.file ?? ''}`}>{file}</p>}
+      <p className="desk-text-muted">
+        {figures}
+        {origin && <>{figures && ' · '}<span className={part.from === 'fine-tune' ? 'studio-anatomy-tune' : undefined}>{origin}</span></>}
+        {disk && <> · {disk}</>}
+      </p>
+      {also.length > 0 && <p className="desk-text-muted">With {also.map(a => fileName(a.file) ?? a.label).join(', ')}</p>}
+      <p className="studio-sr">{flows}</p>
+      {choose && part.choices && part.choices.length > 0 && (
+        <RadioGroup label={`${part.label} file`} labelHidden options={choiceOptions(part, choose.base)} value={chosenValue(part, choose.keep)}
+          onChange={v => choose.onChoose(part.id, v)} />
+      )}
+    </div>
+  )
+}
+
+/** A single file: its layers drawn as a stack of leaves, its facts on leaders at its corners, its file beneath as a legend. */
+function SinglePlate({ anatomy, width }: { anatomy: Anatomy; width: number }) {
+  const part = drawn(anatomy)[0]
+  if (!part) return null
+  const f = part.facts
+  const s = study(width, f.layers)
+  const shown = studyFacts(f)
+  const legend = legendWords(part)
+  return (
+    <div className="studio-anatomy-plate" style={{ height: s.height }}>
+      <svg className="studio-anatomy-lines" width={width} height={s.height} aria-hidden="true">
+        <PlateDefs id="anatomy-single" />
+        <g transform={`translate(${s.x} ${s.y})`}><LayerStack facts={f} width={s.w} /></g>
+        <line x1={s.inAt} y1={s.mid} x2={s.x - 6} y2={s.mid} className="studio-anatomy-flow" markerEnd="url(#anatomy-single-arrow)" />
+        <line x1={s.right + 6} y1={s.mid} x2={s.outAt - 6} y2={s.mid} className="studio-anatomy-flow" markerEnd="url(#anatomy-single-arrow)" />
+        <circle cx={s.inAt - 5} cy={s.mid} r="5" className="studio-anatomy-ring" />
+        <circle cx={s.outAt} cy={s.mid} r="5" className="studio-anatomy-ring" />
+        {shown.map(x => {
+          const c = corner(s, x.corner)
+          return (
+            <g key={x.term}>
+              <circle cx={c.dot.x} cy={c.dot.y} r="2.2" className="studio-anatomy-dot" />
+              <line x1={c.dot.x} y1={c.dot.y} x2={c.anchor.x} y2={c.anchor.y} className="studio-anatomy-leader" />
+            </g>
+          )
+        })}
+      </svg>
+      {anatomy.inputs[0] && <span className="studio-anatomy-end" aria-hidden="true" style={{ right: width - s.inAt + 18, top: s.mid }}>{anatomy.inputs[0].label}</span>}
+      {anatomy.outputs[0] && <span className="studio-anatomy-end" aria-hidden="true" style={{ left: s.outAt + 12, top: s.mid }}>{anatomy.outputs[0].label}</span>}
+      <span className="studio-anatomy-label studio-anatomy-specimen" style={{ left: s.x + s.w / 2, top: s.mid }}>
+        <strong>{part.label}</strong><span className="desk-text-muted">{layerWords(part)}</span>
+      </span>
+      <dl className="studio-anatomy-facts">
+        {shown.map(x => {
+          const c = corner(s, x.corner)
+          const left = x.corner.endsWith('left')
+          return (
+            <div key={x.term} className="studio-anatomy-fact" data-align={left ? 'end' : 'start'}
+              style={{ top: c.anchor.y, ...(left ? { right: width - c.anchor.x + 8 } : { left: c.anchor.x + 8 }) }}>
+              <dt>{x.term}</dt><dd className="desk-text-muted">{x.words}</dd>
+            </div>
+          )
+        })}
+      </dl>
+      <div className="studio-anatomy-legend" style={{ top: s.y + s.h + 32 }}>
+        {legend.about && <p>{legend.about}</p>}
+        <p className="studio-anatomy-file">{legend.file}</p>
+        <p className="desk-text-muted">{legend.figures}</p>
+      </div>
+    </div>
+  )
+}
+
+/** The specimen: a leaf per layer, thinner the more there are, each hatched. Drawn in the plate's lines, so decorative. */
+function LayerStack({ facts, width }: { facts: AnatomyFacts; width: number }) {
+  const layers = Math.max(1, facts.layers ?? 12)
+  const leaf = leafOf(facts.layers)
+  const depth = STACK_DEPTH
+  return (
+    <g className="studio-anatomy-stack">
+      <defs>
+        <pattern id="anatomy-leaf" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+          <line x1="0" y1="0" x2="0" y2="7" className="studio-anatomy-hatch" />
+        </pattern>
+      </defs>
+      {Array.from({ length: layers }, (_, k) => layers - 1 - k).map(i => {
+        const y = 10 + i * leaf
+        return (
+          <g key={i}>
+            <path d={`M1 ${y} l${depth} -10 h${width} l${-depth} 10 z`} className="studio-anatomy-leaf" />
+            <rect x="1" y={y} width={width} height={leaf} className="studio-anatomy-leaf" />
+            <rect x="1" y={y} width={width} height={leaf} fill="url(#anatomy-leaf)" className="studio-anatomy-shade" />
+            <path d={`M${width + 1} ${y} l${depth} -10 v${leaf} l${-depth} 10 z`} className="studio-anatomy-leaf" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}

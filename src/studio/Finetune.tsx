@@ -1,0 +1,100 @@
+'use client'
+
+import { Button, Checkbox, Sheet, TextField } from '@liberation-data/desk/react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactElement } from 'react'
+import { planFinetune } from './api'
+import type { PullFailure, PullProgress } from './api'
+import type { Anatomy } from './anatomy'
+import { progressWords } from './downloads'
+import { choose, repoOf } from './finetune'
+import type { FinetuneAsk } from './finetune'
+import { postStream } from './sse'
+
+/** Asks for the fine-tune's repo, to read its parts against a catalogue set's. */
+export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'id' | 'name'>; onCancel: () => void; onRead: (repo: string) => void }): ReactElement {
+  const [typed, setTyped] = useState('')
+  const repo = repoOf(typed)
+  return (
+    <Sheet
+      open
+      onDismiss={onCancel}
+      title={`Use a fine-tune of ${set.name}`}
+      description={`Studio reads the repo’s files and matches them to ${set.name}’s parts. Parts it doesn’t have come from ${set.id}. Nothing downloads until you pull.`}
+      actions={<>
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button intent="default" disabled={repo === null} onClick={() => repo && onRead(repo)}>Read its parts</Button>
+      </>}
+    >
+      <TextField label="Repo on Hugging Face" placeholder="owner/name" autoComplete="off" spellCheck={false} value={typed}
+        onChange={e => setTyped(e.target.value)} help="owner/name, or its page on huggingface.co"
+        onKeyDown={e => { if (e.key === 'Enter' && repo) onRead(repo) }} />
+    </Sheet>
+  )
+}
+
+type Planned = { state: 'reading'; last: Anatomy | null } | { state: 'read'; plan: Anatomy } | { state: 'failed'; why: string; last: Anatomy | null }
+
+/** The plan for an ask, read again whenever the ask changes, the last one shown meanwhile. */
+export function usePlan(ask: FinetuneAsk): Planned {
+  const [planned, setPlanned] = useState<Planned>({ state: 'reading', last: null })
+  useEffect(() => {
+    const stop = new AbortController()
+    setPlanned(p => ({ state: 'reading', last: p.state === 'read' ? p.plan : p.last }))
+    planFinetune(ask, stop.signal).then(
+      plan => setPlanned({ state: 'read', plan }),
+      (e: unknown) => { if (!stop.signal.aborted) setPlanned(p => ({ state: 'failed', why: e instanceof Error ? e.message : String(e), last: p.state === 'read' ? p.plan : p.last })) },
+    )
+    return () => stop.abort()
+  }, [ask])
+  return planned
+}
+
+/** A choice of a part, as the plate's notes make it: the ask with it. */
+export const choosing = (ask: FinetuneAsk, setAsk: (a: FinetuneAsk) => void) => (partId: string, value: string) => setAsk(choose(ask, partId, value))
+
+type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | null } | { state: 'failed'; why: string } | { state: 'done' }
+
+/**
+ * Under a plan: the refusal or the licence to accept, then Back and Pull. Pull downloads what the plan names, with its
+ * progress here; the download goes on in the backend if the window closes, and Get models lists it.
+ */
+export function PlanFooter({ plan, reading, onBack }: { plan: Anatomy; reading: boolean; onBack: () => void }): ReactElement {
+  const [accepted, setAccepted] = useState(false)
+  const [pull, setPull] = useState<Pull>({ state: 'idle' })
+  const stop = useRef<AbortController | null>(null)
+  useEffect(() => () => stop.current?.abort(), [])
+  useEffect(() => setAccepted(false), [plan.reference])
+  const start = () => {
+    if (!plan.reference) return
+    const abort = new AbortController()
+    stop.current = abort
+    setPull({ state: 'pulling', progress: null })
+    postStream('/api/models/pull', { id: plan.reference, keep: plan.keep ?? [] }, e => {
+      if (e.event === 'progress') setPull({ state: 'pulling', progress: e.data as PullProgress })
+      else if (e.event === 'error') setPull({ state: 'failed', why: (e.data as PullFailure).message })
+      else if (e.event === 'done') setPull({ state: 'done' })
+    }, abort.signal).catch((err: unknown) => { if (!abort.signal.aborted) setPull({ state: 'failed', why: err instanceof Error ? err.message : String(err) }) })
+  }
+  const pulling = pull.state === 'pulling'
+  return (
+    <footer className="studio-anatomy-foot">
+      {plan.reference && (
+        <Checkbox checked={accepted} onChange={setAccepted} disabled={pulling || pull.state === 'done'} label="I accept this fine-tune’s licence"
+          description={`${plan.license ?? 'Its card states no licence: ticking this says you have read the card and accept its terms.'}${plan.license ? ', as its card states it.' : ''} Studio accepts nothing for you.${plan.gated ? ' Its repo is gated: your Hugging Face token must be able to read it.' : ''}`} />
+      )}
+      <PullWords pull={pull} />
+      <div className="studio-anatomy-actions">
+        <Button onClick={onBack} disabled={pulling}>Back to the set</Button>
+        <Button intent="default" disabled={!plan.reference || !accepted || reading || pulling || pull.state === 'done'} onClick={start}>Pull</Button>
+      </div>
+    </footer>
+  )
+}
+
+function PullWords({ pull }: { pull: Pull }) {
+  if (pull.state === 'pulling') return <p className="desk-text-small" role="status">{pull.progress ? progressWords(pull.progress) : 'Starting the download…'}</p>
+  if (pull.state === 'failed') return <p className="desk-text-small studio-failure" role="alert">Couldn’t pull it: {pull.why}</p>
+  if (pull.state === 'done') return <p className="desk-text-small" role="status">Pulled. It’s in Models under its own name.</p>
+  return null
+}

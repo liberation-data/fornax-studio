@@ -1,5 +1,8 @@
 /** What the studio's page asks of Fornax's backend, through the studio's own server (/api/* is passed on as it is). */
 
+import type { Anatomy } from './anatomy'
+import type { FinetuneAsk } from './finetune'
+
 /**
  * A model's kind. An `embedding`, `speech`, `stems` or `rerank` model is only ever a server's (SERVER_ONLY): listed to load,
  * unload and pin there for its other clients, as no window here runs one.
@@ -154,6 +157,27 @@ export const loadModelAbout = async (id: string, signal?: AbortSignal): Promise<
   const res = await fetch(`/api/models/about?id=${encodeURIComponent(id)}`, { cache: 'no-store', signal })
   return res.status === 404 ? null : json<ModelAbout>(res)
 }
+
+/**
+ * A model's anatomy, its parts and what feeds what (GET /api/models/anatomy, fornax4j#899), or null from a backend older
+ * than it (a 404 with no error said). A model the backend doesn't know is a 404 too, with its error, which is thrown.
+ */
+export const loadAnatomy = async (id: string, signal?: AbortSignal): Promise<Anatomy | null> => {
+  const res = await fetch(`/api/models/anatomy?id=${encodeURIComponent(id)}`, { cache: 'no-store', signal })
+  if (res.status !== 404) return json<Anatomy>(res)
+  const body = (await res.json().catch(() => ({}))) as { error?: string }
+  if (body.error) throw new Error(body.error)
+  return null
+}
+
+/**
+ * What pulling a fine-tune of a catalogue set as asked would take (POST /api/models/finetune/plan, fornax4j#890): the set's
+ * anatomy with each part's choices from the repo. A refusal (several variants, a misfit) comes back in the document,
+ * with nothing downloaded; a request the backend can't plan at all is thrown with its words.
+ */
+export const planFinetune = (ask: FinetuneAsk, signal?: AbortSignal): Promise<Anatomy> =>
+  fetch('/api/models/finetune/plan', { method: 'POST', body: JSON.stringify({ base: ask.base, repo: ask.repo, ...(ask.variant ? { variant: ask.variant } : {}), keep: ask.keep }), cache: 'no-store', signal })
+    .then(r => json<Anatomy>(r))
 
 /** Saves the person's notes on a model ('' removes them); the answer is what is kept about it now. */
 export const saveModelNotes = (id: string, notes: string) =>

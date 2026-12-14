@@ -1,0 +1,57 @@
+/**
+ * Picking a community fine-tune's parts for a catalogue set (fornax4j#890 b), on the set's anatomy (fornax-studio#290).
+ * The backend's plan (POST /api/models/finetune/plan) reads the repo and says which of its files can stand for each part;
+ * Studio only asks again with the person's choices, and pulls what the plan says to.
+ */
+import type { AnatomyChoice, AnatomyPart } from './anatomy'
+import { bytes } from './format'
+
+/** What is asked of the plan: the base set, the fine-tune's repo, its variant once chosen, and the parts kept from the base. */
+export interface FinetuneAsk {
+  readonly base: string
+  readonly repo: string
+  readonly variant: string | null
+  readonly keep: readonly string[]
+}
+
+/** The choice that keeps the base set's own file for a part. */
+export const BASE_CHOICE = '@base'
+
+/** A choice's value in a part's radio list: the variant it is, or its file where the plan names no variant. */
+export const choiceValue = (c: Pick<AnatomyChoice, 'variant' | 'file'>): string => c.variant ?? c.file
+
+/** A part's radio list in a plan: each file the repo has for it (one that doesn't fit can't be chosen, and says why), then the base set's. */
+export function choiceOptions(part: Pick<AnatomyPart, 'choices' | 'chosen'>, baseSet: string): { value: string; label: string; description: string; disabled?: boolean }[] {
+  // a file no variant names alone can't be asked for, unless the plan has chosen it already (a part's only file is)
+  const pickable = (c: AnatomyChoice) => c.fits && (c.variant != null || c.file === part.chosen)
+  const files = (part.choices ?? []).map(c => ({
+    value: choiceValue(c),
+    label: c.precision ?? c.file.split('/').pop() ?? c.file,
+    description: !c.fits ? c.why ?? 'Doesn’t fit the base set'
+      : [c.file.split('/').pop(), c.sizeBytes != null ? bytes(c.sizeBytes) : null, pickable(c) ? null : 'no variant names it alone, so it can’t be picked here'].filter(Boolean).join(' · '),
+    ...(pickable(c) ? {} : { disabled: true }),
+  }))
+  return [...files, { value: BASE_CHOICE, label: 'The base set’s', description: `Keeps ${baseSet}’s own file` }]
+}
+
+/**
+ * Which of a part's choices is chosen: the base set's where it is kept, or where the plan takes it from the base set
+ * having chosen none of the repo's; else the plan's chosen file; else none yet.
+ */
+export function chosenValue(part: Pick<AnatomyPart, 'id' | 'choices' | 'chosen' | 'from'>, keep: readonly string[]): string | null {
+  const c = (part.choices ?? []).find(x => x.file === part.chosen)
+  if (keep.includes(part.id) || (!c && part.from === 'base')) return BASE_CHOICE
+  return c ? choiceValue(c) : null
+}
+
+/** What to ask next when a part's choice changes: keep the base set's file, or take that variant for every part not kept. */
+export function choose(ask: FinetuneAsk, partId: string, value: string): FinetuneAsk {
+  if (value === BASE_CHOICE) return { ...ask, keep: ask.keep.includes(partId) ? ask.keep : [...ask.keep, partId] }
+  return { ...ask, variant: value, keep: ask.keep.filter(k => k !== partId) }
+}
+
+/** A repo as typed: owner/name, or its Hugging Face page; null when it is neither. */
+export function repoOf(typed: string): string | null {
+  const t = typed.trim().replace(/^https?:\/\/(www\.)?huggingface\.co\//, '').replace(/\/(tree|blob)\/.*$/, '').replace(/\/+$/, '')
+  return /^[\w.-]+\/[\w.-]+$/.test(t) ? t : null
+}

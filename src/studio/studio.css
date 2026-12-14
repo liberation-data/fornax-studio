@@ -315,3 +315,85 @@ html, body { height: 100%; margin: 0; }
 .studio-server-access { display: flex; flex-direction: column; gap: var(--desk-space-1); }
 .studio-command { display: inline-flex; align-items: center; gap: var(--desk-space-2); max-width: 100%; }
 .studio-command code { padding: 0.15rem 0.4rem; border: 1px solid var(--desk-rule); border-radius: var(--desk-control-radius); font-family: var(--desk-font-mono); overflow-wrap: anywhere; user-select: all; }
+
+/* ---- Anatomy (fornax-studio#290): a model's parts as a plate in the manner of a notebook's anatomical study ----
+   Ink lines, light hatching on the parts and notes on thin leaders; the words are the system font and the colours are
+   tokens, so it reads as the rest of Studio does, in light, dark and forced colours. */
+.studio-anatomy {
+  --studio-anatomy-hatch: color-mix(in srgb, var(--desk-ink) 16%, transparent);
+  --studio-anatomy-hatch-deep: color-mix(in srgb, var(--desk-ink) 30%, transparent);
+  position: relative; height: 100%; overflow: auto; box-sizing: border-box;
+  padding: var(--desk-space-5) var(--desk-space-6) var(--desk-space-4); background: var(--desk-page); color: var(--desk-ink);
+}
+.studio-anatomy-say { padding: var(--desk-space-5); margin: 0; }
+.studio-anatomy-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--desk-space-4); }
+.studio-anatomy-title { margin: 0; font-size: var(--desk-text-title); font-weight: 600; }
+.studio-anatomy-sub { margin: var(--desk-space-1) 0 0; font-size: var(--desk-text-small); }
+.studio-anatomy-state { margin: 0; display: inline-flex; align-items: center; gap: var(--desk-space-2); font-size: var(--desk-text-small); white-space: nowrap; }
+.studio-anatomy-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--desk-muted); box-sizing: border-box; }
+.studio-anatomy-state[data-state="loaded"]::before { background: var(--desk-accent); border-color: var(--desk-accent); }
+.studio-anatomy-state[data-state="loading"]::before { border-color: var(--desk-accent); }
+.studio-anatomy-aside { display: flex; flex-direction: column; align-items: flex-end; gap: var(--desk-space-2); }
+.studio-anatomy-mirror {
+  transform: scaleX(-1);
+  font-style: italic; font-size: var(--desk-text-lead); letter-spacing: 0.04em; color: color-mix(in srgb, var(--desk-ink) 34%, transparent);
+  pointer-events: none; user-select: none;
+}
+
+.studio-anatomy-plate { position: relative; margin-top: var(--desk-space-2); }
+.studio-anatomy-lines { position: absolute; inset: 0; overflow: visible; }
+.studio-anatomy-ink { stroke: var(--desk-ink); fill: none; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.studio-anatomy-flow { stroke: var(--desk-ink); stroke-width: 1.3; }
+.studio-anatomy-flow-word { fill: var(--desk-muted); font-size: var(--desk-text-caption); font-style: italic; paint-order: stroke; stroke: var(--desk-page); stroke-width: 4px; stroke-linejoin: round; }
+.studio-anatomy-ring { stroke: var(--desk-ink); stroke-width: 1.3; fill: var(--desk-page); }
+.studio-anatomy-dot { fill: var(--desk-ink); }
+.studio-anatomy-leader { stroke: var(--desk-muted); stroke-width: 0.8; fill: none; }
+.studio-anatomy-parts { list-style: none; margin: 0; padding: 0; }
+.studio-anatomy-part {
+  position: absolute; box-sizing: border-box; display: grid; place-items: center; padding: var(--desk-space-3);
+  border: 1.3px solid var(--desk-ink); border-radius: 8px;
+  /* light hatching on the body, cross-hatched shade along the foot */
+  background:
+    repeating-linear-gradient(-55deg, var(--studio-anatomy-hatch-deep) 0 1px, transparent 1px 4px) bottom / 100% 14px no-repeat,
+    repeating-linear-gradient(35deg, var(--studio-anatomy-hatch-deep) 0 1px, transparent 1px 4px) bottom / 100% 14px no-repeat,
+    repeating-linear-gradient(-55deg, var(--studio-anatomy-hatch) 0 1px, transparent 1px 7px),
+    var(--desk-surface);
+}
+/* each label on a small plate of paper, so the hatching never sits under words */
+.studio-anatomy-label { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--desk-space-1) var(--desk-space-3); border-radius: 4px; background: var(--desk-surface); text-align: center; }
+.studio-anatomy-label strong { font-size: var(--desk-text-body); font-weight: 600; }
+.studio-anatomy-label span { font-size: var(--desk-text-caption); }
+.studio-anatomy-end { position: absolute; transform: translateY(-50%); font-size: var(--desk-text-small); font-weight: 600; white-space: nowrap; }
+.studio-anatomy-note { position: absolute; box-sizing: border-box; font-size: var(--desk-text-caption); line-height: 1.35; }
+.studio-anatomy-note[data-align="end"] { text-align: right; }
+.studio-anatomy-note p, .studio-anatomy-legend p { margin: 0; }
+.studio-anatomy-note p:first-child, .studio-anatomy-legend p:first-child { color: var(--desk-ink); }
+.studio-anatomy-file { font-family: var(--desk-font-mono); color: var(--desk-muted); overflow-wrap: anywhere; }
+.studio-anatomy-tune { color: var(--desk-accent); font-weight: 600; }
+
+.studio-anatomy-specimen { position: absolute; transform: translate(-50%, -50%); }
+.studio-anatomy-facts { margin: 0; }
+.studio-anatomy-fact { position: absolute; transform: translateY(-50%); font-size: var(--desk-text-caption); line-height: 1.35; white-space: nowrap; }
+.studio-anatomy-fact[data-align="end"] { text-align: right; }
+.studio-anatomy-fact dt { font-weight: 600; }
+.studio-anatomy-fact dd { margin: 0; }
+.studio-anatomy-leaf { fill: var(--desk-surface); stroke: color-mix(in srgb, var(--desk-ink) 62%, transparent); stroke-width: 0.8; }
+.studio-anatomy-hatch { stroke: var(--studio-anatomy-hatch); stroke-width: 1; }
+.studio-anatomy-legend { position: absolute; left: 0; right: 0; text-align: center; font-size: var(--desk-text-caption); line-height: 1.5; }
+
+@media (forced-colors: active) {
+  .studio-anatomy-part { background: Canvas; border-color: CanvasText; }
+  .studio-anatomy-flow, .studio-anatomy-ink, .studio-anatomy-ring { stroke: CanvasText; }
+  .studio-anatomy-leader, .studio-anatomy-leaf { stroke: GrayText; }
+  .studio-anatomy-shade { display: none; }
+  .studio-anatomy-dot { fill: CanvasText; }
+  .studio-anatomy-flow-word { fill: CanvasText; stroke: Canvas; }
+  .studio-anatomy-state::before { forced-color-adjust: none; border-color: CanvasText; }
+}
+.studio-anatomy-action { margin-top: var(--desk-space-3); }
+.studio-anatomy-note .desk-radiogroup { margin-top: var(--desk-space-2); text-align: start; }
+.studio-anatomy-note[data-align="end"] .desk-radiogroup { margin-left: auto; width: fit-content; max-width: 100%; }
+.studio-anatomy-refusal { margin: var(--desk-space-3) 0 0; padding: var(--desk-space-2) var(--desk-space-3); border-radius: 8px; border: 1px solid var(--desk-rule); background: var(--desk-surface); font-size: var(--desk-text-small); }
+.studio-anatomy-foot { display: grid; gap: var(--desk-space-3); margin-top: var(--desk-space-4); padding-top: var(--desk-space-4); border-top: 1px solid var(--desk-rule); }
+.studio-anatomy-foot p { margin: 0; }
+.studio-anatomy-actions { display: flex; justify-content: flex-end; gap: var(--desk-space-2); }
