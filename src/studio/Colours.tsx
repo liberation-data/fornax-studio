@@ -1,7 +1,7 @@
 'use client'
 
-import { ChoiceGroup, RadioGroup } from '@liberation-data/desk/react'
-import type { ChoiceOption } from '@liberation-data/desk/react'
+import { RadioGroup } from '@liberation-data/desk/react'
+import type { RadioOption } from '@liberation-data/desk/react'
 import { useSyncExternalStore } from 'react'
 import { useOnHostWallpaper } from './hosted'
 import { choosePalette, chooseWall, currentPalette, currentWall, DEFAULT_PALETTE, DEFAULT_WALL, subscribePalette } from './theme'
@@ -21,11 +21,12 @@ export const offersWall = (palette: Palette, onHostWallpaper: boolean): boolean 
 
 /**
  * Each wall as Background offers it, with a thumbnail of its picture beside its name: each is a glow, not a scene, and
- * its name says so, so the choice shows what it gives (#286). The thumbnail is the picture's foot, where the glow is.
+ * its name says so, so the choice shows what it gives (#286). A radio option's picture, as Desk's HIG §6 has a choice
+ * between pictures (desk#263); the thumbnail is the picture's foot, where the glow is.
  */
-export const WALL_CHOICES: readonly ChoiceOption<Wall>[] = [
-  { value: 'embers', label: 'Ember glow', description: 'Soot, with a glow low down', icon: <img className="studio-wall-thumb" src="/walls/embers.webp" alt="" /> },
-  { value: 'clay', label: 'Clay glow', description: 'Cream and clay, with a warm edge', icon: <img className="studio-wall-thumb" src="/walls/clay.webp" alt="" /> },
+export const WALL_CHOICES: readonly RadioOption<Wall>[] = [
+  { value: 'embers', label: 'Ember glow', description: 'Soot, with a glow low down', picture: <img className="studio-wall-thumb" src="/walls/embers.webp" alt="" /> },
+  { value: 'clay', label: 'Clay glow', description: 'Cream and clay, with a warm edge', picture: <img className="studio-wall-thumb" src="/walls/clay.webp" alt="" /> },
 ]
 
 /** The Palette and Background rows of Settings' Appearance, after Desk's colour scheme. Each applies at once and is kept. */
@@ -44,7 +45,7 @@ export function Colours() {
           { value: 'neutral', label: 'Neutral', description: 'Greys and a blue' },
         ]}
       />
-      {offersWall(palette, onHostWallpaper) && <ChoiceGroup label="Background" value={wall} onChange={chooseWall} options={WALL_CHOICES} />}
+      {offersWall(palette, onHostWallpaper) && <RadioGroup label="Background" value={wall} onChange={chooseWall} options={WALL_CHOICES} />}
     </>
   )
 }
