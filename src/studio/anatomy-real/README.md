@@ -33,9 +33,11 @@ By shape:
   - `anatomy-set-grounding-dino-tiny.json`: `tokenizer`, role `config`, `of: model`.
   - `anatomy-set-florence-2-base.json`: `tokenizer`, `preprocessor` and `generation`, role `config`.
 
-The one optional group is FLUX 3 Klein's `pup`, and the route does not show it. `flux3-klein` lists only its 3 core parts. Asking for `flux3-klein+pup` is a 400, because the id is read as a fine-tune reference: see `error-400-optional-group-flux3-klein+pup.json`.
+The one optional group is FLUX 3 Klein's `pup`, and the route does not show it. `flux3-klein` lists only its 3 core parts. Asking for `flux3-klein+pup` is a 400, because the id is read as a fine-tune reference.
 
 ## GET /api/models/anatomy: single GGUFs and not-on-disk cases
+
+The error answers were taken too (404 for an unknown id `nonesuch`, and for a fine-tune not pulled, since a GET never plans; 400 for a malformed reference `a/b/c:d`, and for `flux3-klein+pup`), but are not kept here: they are the `{ "error": … }` of the other `/api/models` routes.
 
 | File | Source | Case |
 |---|---|---|
@@ -46,10 +48,6 @@ The one optional group is FLUX 3 Klein's `pup`, and the route does not show it. 
 | `anatomy-single-studio-chat-id.json` | real | A cached GGUF by Studio's `chat:org/repo/file` id. |
 | `anatomy-synthetic-set-partly-here-ltx-2.5-dev.json` | synthetic | `ltx-2.5-dev` with its transformer missing. `diffusion_model` is `onDisk: "no"`, with a name-only `precision`, null `sizeBytes` and empty `facts`; the other parts are `"yes"`. |
 | `anatomy-synthetic-set-not-downloaded-qwen3-4b.json` | synthetic | `chat:qwen3-4b` in a cache that lacks it. Its one part is `onDisk: "no"`. |
-| `error-404-unknown-id.json` | real | 404 for `nonesuch`. |
-| `error-404-finetune-not-pulled.json` | real | 404 for `ltx-2.5-distilled+acme/Tune:q8_0`: a GET never plans, it finds only a fine-tune that has been pulled. |
-| `error-400-malformed-reference.json` | real | 400 for `a/b/c:d`. |
-| `error-400-optional-group-flux3-klein+pup.json` | real | 400 for `flux3-klein+pup` (see above). |
 
 ## POST /api/models/finetune/plan (all synthetic, FakeHub)
 

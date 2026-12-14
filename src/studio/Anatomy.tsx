@@ -77,7 +77,7 @@ export function AnatomyWindow(): ReactElement {
     )
     return () => ask.abort()
   }, [target, loaded])
-  if (!target) return <p className="studio-anatomy-say desk-text-muted">Choose a model in Models, then Anatomy.</p>
+  if (!target) return <p className="studio-anatomy-say desk-text-muted">Choose a model in Models, then Show anatomy.</p>
   if (read.state === 'reading') return <p className="studio-anatomy-say desk-text-muted" role="status">Reading {target.name}…</p>
   if (read.state === 'none') return <p className="studio-anatomy-say desk-text-muted">This Fornax4j backend can’t describe a model’s parts yet. Update Fornax4j to see them.</p>
   if (read.state === 'failed') return <p className="studio-anatomy-say studio-failure" role="alert">Studio couldn’t read {target.name}’s parts: {read.why}</p>
@@ -194,6 +194,7 @@ function PlateDefs({ id }: { id: string }) {
 /** In a plan, what a part's note needs to offer its choices. */
 interface Choose {
   readonly keep: readonly string[]
+  /** The base set, as the ask names it; the plan's own name for it (its alias, not Studio's `kind:` id) is said where it has one. */
   readonly base: string
   readonly onChoose: (part: AnatomyPart, value: string) => void
 }
@@ -210,7 +211,7 @@ function SetPlate({ anatomy, width, scale, choose }: { anatomy: Anatomy; width: 
           <li key={p.part.id}>
             <PartBox part={p.part} box={p.box} />
             <PartNote part={p.part} note={p.note} bands={plate.bands} flows={flowWords(anatomy, p.part.id)} also={supporting(anatomy, p.part.id)}
-              choose={choose} />
+              choose={choose && { ...choose, base: anatomy.base?.set ?? choose.base }} />
           </li>
         ))}
       </ol>

@@ -21,7 +21,7 @@ export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'i
       open
       onDismiss={onCancel}
       title={`Use a fine-tune of ${set.name}`}
-      description={`Studio reads the repo’s files and matches them to ${set.name}’s parts. Parts it doesn’t have come from ${set.id}. Nothing downloads until you pull.`}
+      description={`Studio reads the repo’s files and matches them to ${set.name}’s parts. Parts it doesn’t have come from ${set.name}. Nothing downloads until you pull.`}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={repo === null} onClick={() => repo && onRead(repo)}>Read its parts</Button>

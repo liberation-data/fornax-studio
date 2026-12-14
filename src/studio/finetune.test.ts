@@ -83,6 +83,15 @@ describe('a plan on the plate', () => {
   })
 })
 
+describe('the base set, as a plan names it', () => {
+  // the window asks by Studio's id for the set (`video:ltx-2.5-distilled`); a person reads the set's name or its alias
+  it('names the base set by the plan\'s alias in each part\'s base choice, not Studio\'s kind-prefixed id', () => {
+    const html = renderToStaticMarkup(createElement(AnatomyView, { anatomy: LTX_PLAN, width: 1180, choose: { keep: [], base: 'video:ltx-2.5-distilled', onChoose: () => {} } }))
+    expect(html).toContain('Keeps ltx-2.5-distilled’s own file')
+    expect(html).not.toContain('video:ltx-2.5-distilled')
+  })
+})
+
 describe('asking for a plan', () => {
   afterEach(() => vi.unstubAllGlobals())
 
