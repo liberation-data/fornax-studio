@@ -337,10 +337,10 @@ export function count(n: number): string {
   return n.toLocaleString('en')
 }
 
-/** What the header line says: its kind and form, where it came from, and its engine. */
+/** What the header line says: its kind and form (the parts drawn, a supporting file being its part's), where it came from, and its engine. */
 export function subtitle(a: Pick<Anatomy, 'kind' | 'form' | 'parts' | 'base' | 'engine'>): string {
   const what = `${/^[aeiou]/i.test(a.kind) ? 'An' : 'A'} ${a.kind} model`
-  const shape = a.form === 'single' ? 'in one file' : `in ${a.parts.length} parts`
+  const shape = a.form === 'single' ? 'in one file' : `in ${drawn(a).length} parts`
   const origin = a.base ? ` · a fine-tune of ${a.base.set}` : ''
   return `${what} ${shape}${origin} · ${a.engine}`
 }

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnatomyView } from './Anatomy'
-import { pullAfter, pullEnded } from './Finetune'
+import { PlanFooter, pullAfter, pullEnded } from './Finetune'
 import type { Pull } from './Finetune'
 import { planFinetune } from './api'
 import { layout } from './anatomyLayout'
@@ -120,5 +120,31 @@ describe('a pull', () => {
     expect(pullEnded({ state: 'pulling', progress: null })).toMatchObject({ state: 'failed' })
     const done: Pull = { state: 'done' }
     expect(pullEnded(done)).toBe(done)
+  })
+})
+
+describe('under a plan', () => {
+  const foot = (plan: typeof LTX_PLAN) => renderToStaticMarkup(createElement(PlanFooter, { plan, reading: false, onBack: () => {} }))
+  const pull = (html: string) => html.match(/<button[^>]*>Pull<\/button>/)?.[0] ?? ''
+
+  it('asks for the fine-tune\'s licence as its card states it, and holds Pull until it is accepted', () => {
+    const html = foot(LTX_PLAN)
+    expect(html).toContain('I accept this fine-tune’s licence')
+    expect(html).toContain('LTX-2 Community License, as its card states it. Studio accepts nothing for you.')
+    expect(html).not.toContain('gated')
+    expect(pull(html)).toContain('disabled')
+  })
+
+  it('says where the card states no licence, and where the repo is gated', () => {
+    const html = foot({ ...LTX_PLAN, license: null, gated: true })
+    expect(html).toContain('Its card states no licence: ticking this says you have read the card and accept its terms. Studio accepts nothing for you.')
+    expect(html).toContain('Its repo is gated: your Hugging Face token must be able to read it.')
+  })
+
+  it('offers no licence and no Pull for a refused plan, only the way back', () => {
+    const html = foot({ ...LTX_PLAN, reference: null, keep: null, refusal: { reason: 'SEVERAL_VARIANTS', message: 'Choose one' } })
+    expect(html).not.toContain('I accept')
+    expect(pull(html)).toContain('disabled')
+    expect(html).toMatch(/<button[^>]*>Back to the set<\/button>/)
   })
 })

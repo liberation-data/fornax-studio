@@ -182,6 +182,11 @@ describe('supporting files', () => {
     expect(renderToStaticMarkup(createElement(AnatomyView, { anatomy: withTokenizer, width: 1180 }))).toContain('<strong>Language model</strong>')
   })
 
+  it('aren\'t counted among the set\'s parts in its subtitle', () => {
+    const set = { ...LTX_TUNE, parts: [...LTX_TUNE.parts, { ...LTX_TUNE.parts[0]!, id: 'tok', role: 'config', label: 'Tokenizer', file: 'text_encoders/tokenizer.json', of: 'llm' }] }
+    expect(subtitle(set)).toBe(subtitle(LTX_TUNE))
+  })
+
   it('are drawn after all when the part they name isn\'t there', () => {
     const stray = { ...LTX_TUNE, parts: [...LTX_TUNE.parts, { ...LTX_TUNE.parts[0]!, id: 'tok', label: 'Tokenizer', of: 'nothing' }] }
     expect(layout(stray, 1180).parts.map(p => p.part.id)).toContain('tok')

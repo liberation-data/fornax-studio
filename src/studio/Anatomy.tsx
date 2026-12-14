@@ -65,7 +65,7 @@ export function AnatomyWindow(): ReactElement {
     if (!target) return
     const ask = new AbortController()
     loadAnatomy(target.id, ask.signal).then(
-      anatomy => setRead(anatomy ? { state: 'read', anatomy } : { state: 'none' }),
+      anatomy => { if (!ask.signal.aborted) setRead(anatomy ? { state: 'read', anatomy } : { state: 'none' }) },
       (e: unknown) => { if (!ask.signal.aborted) setRead({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
     )
     return () => ask.abort()
