@@ -295,6 +295,10 @@ export const supporting = (a: Pick<Anatomy, 'parts'>, id: string): AnatomyPart[]
 /** A file's own name, without its folders. */
 export const fileName = (file: string | null): string | null => file?.split('/').pop() ?? null
 
+/** A part's supporting files as its note or legend names them (`With tokenizer.json, …`), or null where it has none. */
+export const alsoWords = (also: readonly AnatomyPart[]): string | null =>
+  also.length ? `With ${also.map(a => fileName(a.file) ?? a.label).join(', ')}` : null
+
 // ---- a single file's study ----
 
 export type Corner = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right'
@@ -382,9 +386,13 @@ export function studyFacts(f: AnatomyFacts): { term: string; words: string; corn
   return all.map(x => ({ term: x.term, words: x.value.filter(Boolean).join(' · '), corner: x.corner })).filter(x => x.words)
 }
 
-/** The legend under a single file's study: what it does, where its file is, and its quantization, size and whether it is here. */
-export function legendWords(part: AnatomyPart): { about: string | null; file: string; figures: string } {
+/**
+ * The legend under a single file's study: what it does, where its file is, its quantization, size and whether it is here,
+ * and its supporting files (a split GGUF's later files, a tokenizer), which have no box of their own to be named in.
+ */
+export function legendWords(part: AnatomyPart, also: readonly AnatomyPart[] = []): { about: string | null; file: string; figures: string; also: string | null } {
   return {
+    also: alsoWords(also),
     about: part.about,
     file: `${part.repo}${part.file ? ` / ${part.file}` : ''}`,
     figures: [part.facts.quantization ?? part.precision, part.sizeBytes != null ? bytes(part.sizeBytes) : null, onDiskWords(part) ?? 'on disk'].filter(Boolean).join(' · '),

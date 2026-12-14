@@ -4,7 +4,7 @@
  * or dark. Text can't be measured without a browser, so notes wrap by an estimate of their width, a little generously.
  */
 import type { Anatomy, AnatomyPart, Box, Plate } from './anatomyLayout'
-import { STACK_DEPTH, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
+import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
 
 /** The colours a plate is drawn in: Studio's Fornax palette, as its tokens resolve in light and in dark. */
 export interface PlateColours {
@@ -119,13 +119,13 @@ ${what ? `<text x="${cx}" y="${cy + 13}" font-size="12" fill="${c.muted}" text-a
 function noteSvg(a: Anatomy, p: Plate['parts'][number], bands: Plate['bands'], c: PlateColours): string {
   const n = p.note
   const w = noteWords(p.part)
-  const also = supporting(a, p.part.id).map(s => noteWords(s).file ?? s.label)
+  const also = alsoWords(supporting(a, p.part.id))
   const tail = [w.origin, w.disk].filter(Boolean).join(' · ')
   const lines: { text: string; fill: string; mono?: boolean; accent?: string }[] = [
     ...(w.about ? wrap(w.about, n.width, 12).map(t => ({ text: t, fill: c.ink })) : []),
     ...(w.file ? wrap(w.file, n.width, 12, true).map(t => ({ text: t, fill: c.muted, mono: true })) : []),
     { text: [w.figures, tail].filter(Boolean).join(' · '), fill: c.muted, accent: p.part.from === 'fine-tune' ? w.origin ?? undefined : undefined },
-    ...(also.length ? wrap(`With ${also.join(', ')}`, n.width, 12).map(t => ({ text: t, fill: c.muted })) : []),
+    ...(also ? wrap(also, n.width, 12).map(t => ({ text: t, fill: c.muted })) : []),
   ]
   const first = n.band === 'above' ? bands.aboveBottom - 4 - (lines.length - 1) * LINE : n.anchor.y + 4 + 12
   const x = n.align === 'start' ? n.x : n.x + n.width
@@ -163,9 +163,9 @@ function singleBody(a: Anatomy, width: number, c: PlateColours): { svg: string; 
     const x = left ? k.anchor.x - 8 : k.anchor.x + 8
     return `<circle cx="${k.dot.x}" cy="${k.dot.y}" r="2.2" fill="${c.ink}"/><line x1="${k.dot.x}" y1="${k.dot.y}" x2="${k.anchor.x}" y2="${k.anchor.y}" stroke="${c.muted}" stroke-width="0.8"/><text x="${x}" y="${k.anchor.y - 3}" font-size="12" font-weight="600" fill="${c.ink}" text-anchor="${left ? 'end' : 'start'}">${esc(f.term)}</text><text x="${x}" y="${k.anchor.y + 13}" font-size="12" fill="${c.muted}" text-anchor="${left ? 'end' : 'start'}">${esc(f.words)}</text>`
   })
-  const l = legendWords(part)
+  const l = legendWords(part, supporting(a, part.id))
   const top = s.y + s.h + 44
-  const legend = [l.about && [l.about, c.ink, false], [l.file, c.muted, true], [l.figures, c.muted, false]].filter((x): x is [string, string, boolean] => Array.isArray(x))
+  const legend = [l.about && [l.about, c.ink, false], [l.file, c.muted, true], [l.figures, c.muted, false], l.also && [l.also, c.muted, false]].filter((x): x is [string, string, boolean] => Array.isArray(x))
     .map(([t, fill, mono], i) => `<text x="${width / 2}" y="${top + i * 18}" font-size="12" fill="${fill}"${mono ? ` font-family="${MONO}"` : ''} text-anchor="middle">${esc(t)}</text>`)
   return { svg: [...leaves, label, flows, end(s.inAt - 5, a.inputs[0]?.label, 'end'), end(s.outAt, a.outputs[0]?.label, 'start'), ...facts, ...legend].join('\n'), height: s.height }
 }

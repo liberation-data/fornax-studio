@@ -5,6 +5,7 @@ import { PLATE, cells, count, edgeToward, flowWords, layout, onDiskWords, origin
 import type { Box } from './anatomyLayout'
 import { AnatomyView, loadedKey, openAnatomy, anatomyTitle } from './Anatomy'
 import { loadAnatomy } from './api'
+import { anatomySvg } from './anatomySvg'
 import { LTX_TUNE, QWEN } from './anatomyFixtures'
 
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -189,6 +190,11 @@ describe('supporting files', () => {
 
   it('leave a single file drawn as itself', () => {
     expect(renderToStaticMarkup(createElement(AnatomyView, { anatomy: withTokenizer, width: 1180 }))).toContain('<strong>Language model</strong>')
+  })
+
+  it('are named in a single file\'s legend, in the window and in the SVG', () => {
+    expect(renderToStaticMarkup(createElement(AnatomyView, { anatomy: withTokenizer, width: 1180 }))).toContain('With tokenizer.json')
+    expect(anatomySvg(withTokenizer)).toContain('With tokenizer.json')
   })
 
   it('aren\'t counted among the set\'s parts in its subtitle', () => {

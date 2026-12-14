@@ -5,7 +5,7 @@ import type { Desk } from '@liberation-data/desk'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { loadAnatomy } from './api'
-import { STACK_DEPTH, corner, drawn, fileName, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
+import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
 import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomyLayout'
 import { bytes } from './format'
 import { FinetuneSheet, PlanFooter, choosing, usePlan } from './Finetune'
@@ -281,7 +281,7 @@ function PartNote({ part, note, bands, flows, also, choose }: {
         {origin && <>{figures && ' · '}<span className={part.from === 'fine-tune' ? 'studio-anatomy-tune' : undefined}>{origin}</span></>}
         {disk && <> · {disk}</>}
       </p>
-      {also.length > 0 && <p className="desk-text-muted">With {also.map(a => fileName(a.file) ?? a.label).join(', ')}</p>}
+      {also.length > 0 && <p className="desk-text-muted">{alsoWords(also)}</p>}
       <p className="studio-sr">{flows}</p>
       {choose && part.choices && part.choices.length > 0 && (
         <RadioGroup label={`${part.label} file`} labelHidden options={choiceOptions(part, choose.base)} value={chosenValue(part, choose.keep)}
@@ -299,7 +299,7 @@ function SinglePlate({ anatomy, width }: { anatomy: Anatomy; width: number }) {
   const f = part.facts
   const s = study(width, f.layers)
   const shown = studyFacts(f)
-  const legend = legendWords(part)
+  const legend = legendWords(part, supporting(anatomy, part.id))
   return (
     <div className="studio-anatomy-plate" style={{ height: s.height }}>
       <svg className="studio-anatomy-lines" width={width} height={s.height} aria-hidden="true">
@@ -340,6 +340,7 @@ function SinglePlate({ anatomy, width }: { anatomy: Anatomy; width: number }) {
         {legend.about && <p>{legend.about}</p>}
         <p className="studio-anatomy-file">{legend.file}</p>
         <p className="desk-text-muted">{legend.figures}</p>
+        {legend.also && <p className="desk-text-muted">{legend.also}</p>}
       </div>
     </div>
   )
