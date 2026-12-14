@@ -51,6 +51,19 @@ export function usePlan(ask: FinetuneAsk): Planned {
   return planned
 }
 
+/**
+ * The plan to draw, and whether it answers the ask as it is now. While a new ask is read, or after reading it failed, the
+ * last plan stays on the plate, but it is not what the choices now say, so it can't be pulled.
+ */
+export const shownPlan = (planned: Planned): { plan: Anatomy | null; current: boolean } =>
+  planned.state === 'read' ? { plan: planned.plan, current: true } : { plan: planned.last, current: false }
+
+/**
+ * What PlanFooter is keyed by, so another choice starts again unaccepted and unpulled: the reference and the parts kept,
+ * as keeping a part from the base set changes what is pulled but not the reference.
+ */
+export const planKey = (plan: Pick<Anatomy, 'reference' | 'keep'>): string => `${plan.reference ?? ''} keep ${(plan.keep ?? []).join(',')}`
+
 /** A choice of a part, as the plate's notes make it: the ask with it. */
 export const choosing = (ask: FinetuneAsk, setAsk: (a: FinetuneAsk) => void) => (part: AnatomyPart, value: string) => setAsk(choose(ask, part, value))
 
@@ -69,10 +82,11 @@ export const pullEnded = (pull: Pull): Pull =>
 
 /**
  * Under a plan: the refusal or the licence to accept, then Back and Pull. Pull downloads what the plan names, with its
- * progress here; the download goes on in the backend if the window closes, and Get models lists it. Keyed by the plan's
- * reference, so another choice starts again unaccepted and unpulled (watching an earlier pull stops; it goes on).
+ * progress here; the download goes on in the backend if the window closes, and Get models lists it. Keyed by planKey, so
+ * another choice starts again unaccepted and unpulled (watching an earlier pull stops; it goes on). Pull waits while the
+ * plan is `stale`: being read again, or not read again for the latest choice.
  */
-export function PlanFooter({ plan, reading, onBack }: { plan: Anatomy; reading: boolean; onBack: () => void }): ReactElement {
+export function PlanFooter({ plan, stale, onBack }: { plan: Anatomy; stale: boolean; onBack: () => void }): ReactElement {
   const [accepted, setAccepted] = useState(false)
   const [pull, setPull] = useState<Pull>({ state: 'idle' })
   const stop = useRef<AbortController | null>(null)
@@ -96,7 +110,7 @@ export function PlanFooter({ plan, reading, onBack }: { plan: Anatomy; reading: 
       <PullWords pull={pull} />
       <div className="studio-anatomy-actions">
         <Button onClick={onBack} disabled={pulling}>Back to the set</Button>
-        <Button intent="default" disabled={!plan.reference || !accepted || reading || pulling || pull.state === 'done'} onClick={start}>Pull</Button>
+        <Button intent="default" disabled={!plan.reference || !accepted || stale || pulling || pull.state === 'done'} onClick={start}>Pull</Button>
       </div>
     </footer>
   )

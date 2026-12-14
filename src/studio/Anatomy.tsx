@@ -8,7 +8,7 @@ import { loadAnatomy } from './api'
 import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, study, studyFacts, subtitle, supporting } from './anatomyLayout'
 import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomyLayout'
 import { bytes } from './format'
-import { FinetuneSheet, PlanFooter, choosing, usePlan } from './Finetune'
+import { FinetuneSheet, PlanFooter, choosing, planKey, shownPlan, usePlan } from './Finetune'
 import { choiceOptions, chosenValue, offersFinetune, refusalWords } from './finetuneChoices'
 import type { FinetuneAsk } from './finetuneChoices'
 import { isHosted } from './hosted'
@@ -96,7 +96,7 @@ export function AnatomyWindow(): ReactElement {
 /** A fine-tune's plan on the set's plate: each part's note gains the repo's files for it, then Pull. */
 function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: FinetuneAsk) => void; onBack: () => void }) {
   const planned = usePlan(ask)
-  const plan = planned.state === 'read' ? planned.plan : planned.last
+  const { plan, current } = shownPlan(planned)
   if (!plan) {
     return planned.state === 'failed'
       ? <div className="studio-anatomy-say"><p className="studio-failure" role="alert">Studio couldn’t read {ask.repo}: {planned.why}</p><Button onClick={onBack}>Back to the set</Button></div>
@@ -108,7 +108,7 @@ function FinetunePlan({ ask, setAsk, onBack }: { ask: FinetuneAsk; setAsk: (a: F
         {planned.state === 'failed' && <p className="studio-failure" role="alert">Studio couldn’t read {ask.repo} again: {planned.why}</p>}
         {plan.refusal && <p className="studio-anatomy-refusal" role="alert">{refusalWords(plan.refusal, ask.repo, plan.base?.set ?? ask.base)}</p>}
       </>}
-      foot={<PlanFooter key={plan.reference ?? ''} plan={plan} reading={planned.state === 'reading'} onBack={onBack} />} />
+      foot={<PlanFooter key={planKey(plan)} plan={plan} stale={!current} onBack={onBack} />} />
   )
 }
 

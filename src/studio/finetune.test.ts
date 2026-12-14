@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnatomyView } from './Anatomy'
-import { PlanFooter, pullAfter, pullEnded } from './Finetune'
+import { PlanFooter, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
 import type { Pull } from './Finetune'
 import { planFinetune } from './api'
 import { layout } from './anatomyLayout'
@@ -142,7 +144,7 @@ describe('a pull', () => {
 })
 
 describe('under a plan', () => {
-  const foot = (plan: typeof LTX_PLAN) => renderToStaticMarkup(createElement(PlanFooter, { plan, reading: false, onBack: () => {} }))
+  const foot = (plan: typeof LTX_PLAN) => renderToStaticMarkup(createElement(PlanFooter, { plan, stale: false, onBack: () => {} }))
   const pull = (html: string) => html.match(/<button[^>]*>Pull<\/button>/)?.[0] ?? ''
 
   it('asks for the fine-tune\'s licence as its card states it, and holds Pull until it is accepted', () => {
@@ -164,5 +166,23 @@ describe('under a plan', () => {
     expect(html).not.toContain('I accept')
     expect(pull(html)).toContain('disabled')
     expect(html).toMatch(/<button[^>]*>Back to the set<\/button>/)
+  })
+})
+
+describe('the plan on the plate, as the choices change', () => {
+  it('holds Pull while the last plan stands in for one being read, or one that failed to be read', () => {
+    expect(shownPlan({ state: 'read', plan: LTX_PLAN })).toEqual({ plan: LTX_PLAN, current: true })
+    expect(shownPlan({ state: 'reading', last: LTX_PLAN })).toEqual({ plan: LTX_PLAN, current: false })
+    expect(shownPlan({ state: 'failed', why: 'gone', last: LTX_PLAN })).toEqual({ plan: LTX_PLAN, current: false })
+    const html = renderToStaticMarkup(createElement(PlanFooter, { plan: LTX_PLAN, stale: true, onBack: () => {} }))
+    expect(html.match(/<button[^>]*>Pull<\/button>/)?.[0]).toContain('disabled')
+  })
+
+  it('starts the footer again when a part is kept from the base set, though the reference is the same', () => {
+    const real = (f: string) => JSON.parse(readFileSync(join(__dirname, 'anatomy-real', f), 'utf8')) as typeof LTX_PLAN
+    const all = real('plan-settled-by-variant-q8_0.json')
+    const kept = real('plan-settled-by-variant-and-keep-llm.json')
+    expect(kept.reference).toBe(all.reference)
+    expect(planKey(kept)).not.toBe(planKey(all))
   })
 })
