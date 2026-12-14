@@ -13,6 +13,7 @@ import { choiceOptions, chosenValue, offersFinetune } from './finetuneChoices'
 import type { FinetuneAsk } from './finetuneChoices'
 import { isHosted } from './hosted'
 import { getModelsIn } from './modelDownloads'
+import { groupKey } from './modelGroups'
 import { useStudio } from './state'
 import { usePlacement } from './usePlacement'
 
@@ -46,6 +47,13 @@ export function useOpenAnatomy(): (id: string, name: string) => void {
   return useCallback((id, name) => void openAnatomy(desk, id, name), [desk])
 }
 
+/**
+ * What the window reads again on: the loaded and loading of every entry of the model's set, as the backend lists a set
+ * once per kind (`chat:x`, `vision:x`) and its anatomy's state is any of theirs.
+ */
+export const loadedKey = (models: readonly { id: string; loaded: boolean; loading: boolean }[], id: string): string =>
+  models.filter(m => groupKey(m.id) === groupKey(id)).map(m => `${m.id}=${m.loaded}:${m.loading}`).join(',')
+
 type Read = { state: 'reading' } | { state: 'read'; anatomy: Anatomy } | { state: 'none' } | { state: 'failed'; why: string }
 
 /**
@@ -55,8 +63,7 @@ type Read = { state: 'reading' } | { state: 'read'; anatomy: Anatomy } | { state
 export function AnatomyWindow(): ReactElement {
   const target = targets.get(useWindowId() ?? '')
   const { status } = useStudio()
-  const model = status?.models.find(m => m.id === target?.id)
-  const loadedKey = model ? `${model.loaded}:${model.loading}` : ''
+  const loaded = target ? loadedKey(status?.models ?? [], target.id) : ''
   const [read, setRead] = useState<Read>({ state: 'reading' })
   const [asking, setAsking] = useState(false)
   const [ask, setAsk] = useState<FinetuneAsk | null>(null)
@@ -69,7 +76,7 @@ export function AnatomyWindow(): ReactElement {
       (e: unknown) => { if (!ask.signal.aborted) setRead({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
     )
     return () => ask.abort()
-  }, [target, loadedKey])
+  }, [target, loaded])
   if (!target) return <p className="studio-anatomy-say desk-text-muted">Choose a model in Models, then Anatomy.</p>
   if (read.state === 'reading') return <p className="studio-anatomy-say desk-text-muted" role="status">Reading {target.name}…</p>
   if (read.state === 'none') return <p className="studio-anatomy-say desk-text-muted">This Fornax4j backend can’t describe a model’s parts yet. Update Fornax4j to see them.</p>
@@ -188,7 +195,7 @@ function PlateDefs({ id }: { id: string }) {
 interface Choose {
   readonly keep: readonly string[]
   readonly base: string
-  readonly onChoose: (partId: string, value: string) => void
+  readonly onChoose: (part: AnatomyPart, value: string) => void
 }
 
 /** A set: its parts in a flow, inputs on the left and outputs beyond the parts that make them, each part's note on a leader. */
@@ -278,7 +285,7 @@ function PartNote({ part, note, bands, flows, also, choose }: {
       <p className="studio-sr">{flows}</p>
       {choose && part.choices && part.choices.length > 0 && (
         <RadioGroup label={`${part.label} file`} labelHidden options={choiceOptions(part, choose.base)} value={chosenValue(part, choose.keep)}
-          onChange={v => choose.onChoose(part.id, v)} />
+          onChange={v => choose.onChoose(part, v)} />
       )}
     </div>
   )

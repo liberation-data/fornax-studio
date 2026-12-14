@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { planFinetune } from './api'
 import type { PullFailure, PullProgress } from './api'
-import type { Anatomy } from './anatomyLayout'
+import type { Anatomy, AnatomyPart } from './anatomyLayout'
 import { progressWords } from './downloads'
 import { choose, repoOf } from './finetuneChoices'
 import type { FinetuneAsk } from './finetuneChoices'
@@ -52,7 +52,7 @@ export function usePlan(ask: FinetuneAsk): Planned {
 }
 
 /** A choice of a part, as the plate's notes make it: the ask with it. */
-export const choosing = (ask: FinetuneAsk, setAsk: (a: FinetuneAsk) => void) => (partId: string, value: string) => setAsk(choose(ask, partId, value))
+export const choosing = (ask: FinetuneAsk, setAsk: (a: FinetuneAsk) => void) => (part: AnatomyPart, value: string) => setAsk(choose(ask, part, value))
 
 export type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | null } | { state: 'failed'; why: string } | { state: 'done' }
 
@@ -91,7 +91,7 @@ export function PlanFooter({ plan, reading, onBack }: { plan: Anatomy; reading: 
     <footer className="studio-anatomy-foot">
       {plan.reference && (
         <Checkbox checked={accepted} onChange={setAccepted} disabled={pulling || pull.state === 'done'} label="I accept this fine-tune’s licence"
-          description={`${plan.license ?? 'Its card states no licence: ticking this says you have read the card and accept its terms.'}${plan.license ? ', as its card states it.' : ''} Studio accepts nothing for you.${plan.gated ? ' Its repo is gated: your Hugging Face token must be able to read it.' : ''}`} />
+          description={`${plan.license ?? 'Its card states no licence: ticking this says you have read the card and accept its terms.'}${plan.license ? ', as its card states it.' : ''} Studio accepts nothing for you.${plan.gated ? ' Its repo is gated: the Hugging Face token it is downloaded with (on a server, the server’s) must be able to read it.' : ''}`} />
       )}
       <PullWords pull={pull} />
       <div className="studio-anatomy-actions">

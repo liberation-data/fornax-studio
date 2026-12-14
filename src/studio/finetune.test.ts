@@ -31,12 +31,21 @@ describe('a part\'s choices', () => {
   })
 
   it('asks for that variant when one is chosen, and keeps the base set\'s part when that is', () => {
-    expect(choose(ASK, 'diffusion_model', 'q4_k_m')).toEqual({ ...ASK, variant: 'q4_k_m' })
-    const kept = choose(ASK, 'vae', BASE_CHOICE)
+    expect(choose(ASK, part('diffusion_model'), 'q4_k_m')).toEqual({ ...ASK, variant: 'q4_k_m' })
+    const kept = choose(ASK, part('vae'), BASE_CHOICE)
     expect(kept.keep).toEqual(['vae'])
-    expect(choose(kept, 'vae', BASE_CHOICE).keep).toEqual(['vae'])
-    expect(choose(kept, 'vae', 'q8_0')).toEqual({ ...ASK, variant: 'q8_0', keep: [] })
+    expect(choose(kept, part('vae'), BASE_CHOICE).keep).toEqual(['vae'])
+    expect(choose(kept, part('vae'), 'q8_0')).toEqual({ ...ASK, variant: 'q8_0', keep: [] })
   })
+})
+
+it('lets a kept part with one file no variant names take that file again, without asking for it as a variant', () => {
+  // kept, the plan chooses none of the repo's files for the part (fornax4j#899): its only file must still be pickable
+  const only = { repo: 'r', file: 'a/tune.safetensors', variant: null, precision: 'bf16', sizeBytes: 1, fits: true, why: null }
+  const vae = { id: 'vae', choices: [only], chosen: null }
+  expect(choiceOptions(vae, 'set').map(o => o.disabled ?? false)).toEqual([false, false])
+  const kept = { ...ASK, variant: 'q8_0', keep: ['vae'] }
+  expect(choose(kept, vae, 'a/tune.safetensors')).toEqual({ ...kept, keep: [] })
 })
 
 it('holds back a file no variant names alone, unless it is the one chosen', () => {
@@ -138,7 +147,7 @@ describe('under a plan', () => {
   it('says where the card states no licence, and where the repo is gated', () => {
     const html = foot({ ...LTX_PLAN, license: null, gated: true })
     expect(html).toContain('Its card states no licence: ticking this says you have read the card and accept its terms. Studio accepts nothing for you.')
-    expect(html).toContain('Its repo is gated: your Hugging Face token must be able to read it.')
+    expect(html).toContain('Its repo is gated: the Hugging Face token it is downloaded with (on a server, the server’s) must be able to read it.')
   })
 
   it('offers no licence and no Pull for a refused plan, only the way back', () => {

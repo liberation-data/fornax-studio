@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PLATE, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, subtitle, tokenizerWords } from './anatomyLayout'
 import type { Box } from './anatomyLayout'
-import { AnatomyView, openAnatomy, anatomyTitle } from './Anatomy'
+import { AnatomyView, loadedKey, openAnatomy, anatomyTitle } from './Anatomy'
 import { loadAnatomy } from './api'
 import { LTX_TUNE, QWEN } from './anatomyFixtures'
 
@@ -145,6 +145,15 @@ describe('the window', () => {
     expect(openAnatomy(desk, 'video:ltx', 'LTX')).toBe(first)
     expect(desk.open).toHaveBeenCalledWith(first)
     expect([anatomyTitle(first), anatomyTitle(second), anatomyTitle('anatomy#9')]).toEqual(['Anatomy of LTX', 'Anatomy of Qwen', 'Anatomy'])
+  })
+})
+
+describe('reading it again', () => {
+  it('follows every kind of the model\'s set, so the set\'s vision entry loading reads it again', () => {
+    const entry = (id: string, loaded: boolean) => ({ id, loaded, loading: false })
+    const before = loadedKey([entry('chat:qwen3-vl-4b', false), entry('vision:qwen3-vl-4b', false), entry('chat:other', false)], 'chat:qwen3-vl-4b')
+    expect(loadedKey([entry('chat:qwen3-vl-4b', false), entry('vision:qwen3-vl-4b', true), entry('chat:other', false)], 'chat:qwen3-vl-4b')).not.toBe(before)
+    expect(loadedKey([entry('chat:qwen3-vl-4b', false), entry('vision:qwen3-vl-4b', false), entry('chat:other', true)], 'chat:qwen3-vl-4b')).toBe(before)
   })
 })
 

@@ -30,8 +30,9 @@ export const choiceValue = (c: Pick<AnatomyChoice, 'variant' | 'file'>): string 
 
 /** A part's radio list in a plan: each file the repo has for it (one that doesn't fit can't be chosen, and says why), then the base set's. */
 export function choiceOptions(part: Pick<AnatomyPart, 'choices' | 'chosen'>, baseSet: string): { value: string; label: string; description: string; disabled?: boolean }[] {
-  // a file no variant names alone can't be asked for, unless the plan has chosen it already (a part's only file is)
-  const pickable = (c: AnatomyChoice) => c.fits && (c.variant != null || c.file === part.chosen)
+  // a file no variant names alone can't be asked for, unless the plan has chosen it already or it is the part's only
+  // file, which the plan takes whatever the variant (so a kept part's can be taken again: kept, the plan chooses none)
+  const pickable = (c: AnatomyChoice) => c.fits && (c.variant != null || c.file === part.chosen || part.choices?.length === 1)
   const files = (part.choices ?? []).map(c => ({
     value: choiceValue(c),
     label: c.precision ?? c.file.split('/').pop() ?? c.file,
@@ -52,10 +53,14 @@ export function chosenValue(part: Pick<AnatomyPart, 'id' | 'choices' | 'chosen' 
   return c ? choiceValue(c) : null
 }
 
-/** What to ask next when a part's choice changes: keep the base set's file, or take that variant for every part not kept. */
-export function choose(ask: FinetuneAsk, partId: string, value: string): FinetuneAsk {
-  if (value === BASE_CHOICE) return { ...ask, keep: ask.keep.includes(partId) ? ask.keep : [...ask.keep, partId] }
-  return { ...ask, variant: value, keep: ask.keep.filter(k => k !== partId) }
+/**
+ * What to ask next when a part's choice changes: keep the base set's file, or take the repo's again, with that variant for
+ * every part not kept. A file no variant names (a part's only one) is taken whatever the variant, so the variant stays.
+ */
+export function choose(ask: FinetuneAsk, part: Pick<AnatomyPart, 'id' | 'choices'>, value: string): FinetuneAsk {
+  if (value === BASE_CHOICE) return { ...ask, keep: ask.keep.includes(part.id) ? ask.keep : [...ask.keep, part.id] }
+  const variant = (part.choices ?? []).find(c => choiceValue(c) === value)?.variant
+  return { ...ask, ...(variant ? { variant } : {}), keep: ask.keep.filter(k => k !== part.id) }
 }
 
 /** A repo as typed: owner/name, or its Hugging Face page; null when it is neither. */
