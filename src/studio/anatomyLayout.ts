@@ -364,13 +364,17 @@ export type Corner = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right'
 
 /** Where a single file's study sits for a width: the stack in the middle, its ends either side, room for its legend below. */
 export function study(width: number, layers?: number, small = false) {
-  const w = small ? Math.min(160, Math.max(96, width / 3)) : Math.min(240, Math.max(140, width / 5))
+  // the small plate's stack is narrower and its flows short, so its ends' words fit beside it at a panel's width
+  const w = small ? Math.min(160, Math.max(64, width / 5)) : Math.min(240, Math.max(140, width / 5))
   const h = Math.max(1, layers ?? 12) * leafOf(layers, small) + 12
   const x = (width - w - STACK_DEPTH) / 2
   const y = small ? 16 : 24
-  const reach = Math.min(160, x / 2)
-  // the small plate has no legend under it, nor facts beside it (fornax-studio#294)
-  return { x, y, w, h, right: x + w + STACK_DEPTH, mid: y + h / 2, inAt: x - reach / 1.5, outAt: x + w + STACK_DEPTH + reach / 1.5, reach, height: y + h + (small ? 16 : 112) }
+  const reach = small ? 36 : Math.min(160, x / 2)
+  const inAt = x - reach / 1.5
+  const outAt = x + w + STACK_DEPTH + reach / 1.5
+  // the small plate has no legend under it, nor facts beside it (fornax-studio#294); inRoom and outRoom are how wide the
+  // input's and output's words may be, from their ring to the plate's edge
+  return { x, y, w, h, right: x + w + STACK_DEPTH, mid: y + h / 2, inAt, outAt, reach, height: y + h + (small ? 16 : 112), inRoom: inAt - 18, outRoom: width - outAt - 12 }
 }
 
 /** A fact's leader: from a dot on the stack's corner out to where its words sit, past the ends. */
@@ -389,9 +393,12 @@ export const tokenizerWords = (f: AnatomyFacts): string | null => {
 }
 
 export const STACK_DEPTH = 26
-/** Each leaf's thickness: thinner the more layers, so a deep model's stack still fits the window. */
+/**
+ * Each leaf's thickness: thinner the more layers, so a deep model's stack still fits the window. The small plate's has no
+ * floor, so its stack is never taller than 128 px however deep the model (fornax-studio#294).
+ */
 export const leafOf = (layers?: number, small = false) =>
-  small ? Math.max(2, Math.min(5, 128 / Math.max(1, layers ?? 12))) : Math.max(3, Math.min(9, 320 / Math.max(1, layers ?? 12)))
+  small ? Math.min(5, 128 / Math.max(1, layers ?? 12)) : Math.max(3, Math.min(9, 320 / Math.max(1, layers ?? 12)))
 
 // ---- words ----
 

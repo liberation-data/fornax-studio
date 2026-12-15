@@ -57,6 +57,24 @@ export const loadedKey = (models: readonly { id: string; loaded: boolean; loadin
 type Read = { state: 'reading' } | { state: 'read'; anatomy: Anatomy } | { state: 'none' } | { state: 'failed'; why: string }
 
 /**
+ * Reads a model's anatomy, and again when `again` changes; none before there is a model. A read overtaken by the next is
+ * dropped, so a slow answer for the model before never replaces the current one's.
+ */
+function useAnatomy(id: string | undefined, again = ''): Read {
+  const [read, setRead] = useState<Read>({ state: 'reading' })
+  useEffect(() => {
+    if (!id) return
+    const ask = new AbortController()
+    loadAnatomy(id, ask.signal).then(
+      anatomy => { if (!ask.signal.aborted) setRead(anatomy ? { state: 'read', anatomy } : { state: 'none' }) },
+      (e: unknown) => { if (!ask.signal.aborted) setRead({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
+    )
+    return () => ask.abort()
+  }, [id, again])
+  return read
+}
+
+/**
  * An anatomy window (fornax-studio#290): the model's parts and how data flows through them, drawn as a plate in the manner
  * of a notebook's anatomical study. Read again when the model loads or unloads, so its state and memory are current.
  */
@@ -64,19 +82,10 @@ export function AnatomyWindow(): ReactElement {
   const target = targets.get(useWindowId() ?? '')
   const { status } = useStudio()
   const loaded = target ? loadedKey(status?.models ?? [], target.id) : ''
-  const [read, setRead] = useState<Read>({ state: 'reading' })
+  const read = useAnatomy(target?.id, loaded)
   const [asking, setAsking] = useState(false)
   const [ask, setAsk] = useState<FinetuneAsk | null>(null)
   const placement = usePlacement()
-  useEffect(() => {
-    if (!target) return
-    const ask = new AbortController()
-    loadAnatomy(target.id, ask.signal).then(
-      anatomy => { if (!ask.signal.aborted) setRead(anatomy ? { state: 'read', anatomy } : { state: 'none' }) },
-      (e: unknown) => { if (!ask.signal.aborted) setRead({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
-    )
-    return () => ask.abort()
-  }, [target, loaded])
   if (!target) return <p className="studio-anatomy-say desk-text-muted">Choose a model in Models, then click its anatomy.</p>
   if (read.state === 'reading') return <p className="studio-anatomy-say desk-text-muted" role="status">Reading {target.name}…</p>
   if (read.state === 'none') return <p className="studio-anatomy-say desk-text-muted">This Fornax4j backend can’t describe a model’s parts yet. Update Fornax4j to see them.</p>
@@ -100,16 +109,8 @@ export function AnatomyWindow(): ReactElement {
  * A backend that can't describe the model, or a read that fails, leaves the plain button, and the window says why.
  */
 export function AnatomySmall({ id, name, onOpen }: { id: string; name: string; onOpen: () => void }): ReactElement {
-  const [read, setRead] = useState<Read>({ state: 'reading' })
+  const read = useAnatomy(id)
   const [ref, width, scale] = useWidth()
-  useEffect(() => {
-    const ask = new AbortController()
-    loadAnatomy(id, ask.signal).then(
-      anatomy => { if (!ask.signal.aborted) setRead(anatomy ? { state: 'read', anatomy } : { state: 'none' }) },
-      (e: unknown) => { if (!ask.signal.aborted) setRead({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
-    )
-    return () => ask.abort()
-  }, [id])
   if (read.state === 'none' || read.state === 'failed') return <div><Button size="small" onClick={onOpen}>Show anatomy</Button></div>
   const anatomy = read.state === 'read' ? read.anatomy : null
   return (
@@ -379,8 +380,10 @@ function SinglePlate({ anatomy, width, small = false }: { anatomy: Anatomy; widt
           )
         })}
       </svg>
-      {anatomy.inputs[0] && <span className="studio-anatomy-end" aria-hidden="true" style={{ right: width - s.inAt + 18, top: s.mid }}>{anatomy.inputs[0].label}</span>}
-      {anatomy.outputs[0] && <span className="studio-anatomy-end" aria-hidden="true" style={{ left: s.outAt + 12, top: s.mid }}>{anatomy.outputs[0].label}</span>}
+      {anatomy.inputs[0] && <span className="studio-anatomy-end" data-kind="input" aria-hidden="true"
+        style={{ right: width - s.inAt + 18, top: s.mid, ...(small ? { maxWidth: s.inRoom } : {}) }}>{anatomy.inputs[0].label}</span>}
+      {anatomy.outputs[0] && <span className="studio-anatomy-end" data-kind="output" aria-hidden="true"
+        style={{ left: s.outAt + 12, top: s.mid, ...(small ? { maxWidth: s.outRoom } : {}) }}>{anatomy.outputs[0].label}</span>}
       <span className="studio-anatomy-label studio-anatomy-specimen" style={{ left: s.x + s.w / 2, top: s.mid }}>
         <strong>{part.label}</strong>{!small && <span className="desk-text-muted">{layerWords(part)}</span>}
       </span>

@@ -142,7 +142,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   licence and card; Remove forgets one there and leaves its files.
 - **Anatomy** (fornax-studio#290, #294): a model's detail shows a small plate of what it is made of, its parts and flows with
   each part's name (a single file's stack of layers), with an expand mark in its corner. Clicking it, or Enter or Space,
-  opens the full plate in a window of its own,
+  opens the full plate in a window of its own (where the backend can't describe the model, or the read fails, a **Show
+  anatomy** button opens it instead, and says why),
   drawn as a plate after Leonardo's anatomical notebooks: ink lines, light hatching, notes on thin leaders. A set (LTX-2.5,
   FLUX, Qwen-Image…) is its pipeline, its parts in the order the data flows from the prompt to the frames or the image, each
   part's note saying what it does, its file, precision, size, and for a fine-tune whether it came from the fine-tune or the

@@ -1,7 +1,7 @@
 import { Fragment, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PLATE, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, subtitle, tokenizerWords } from './anatomyLayout'
+import { PLATE, SMALL_LEAST, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, study, subtitle, tokenizerWords } from './anatomyLayout'
 import type { Box } from './anatomyLayout'
 import { AnatomySmall, AnatomyView, SmallPlate, loadedKey, openAnatomy, anatomyTitle } from './Anatomy'
 import { loadAnatomy } from './api'
@@ -119,6 +119,13 @@ describe('the small plate in a model\'s detail (#294)', () => {
     expect(html).toContain(`<strong>${QWEN.parts[0]?.label}</strong>`)
     expect(html).not.toContain('studio-anatomy-fact')
     expect(html).not.toContain('studio-anatomy-legend')
+    // its ends' words wrap to the plate's edge
+    expect(html).toMatch(/class="studio-anatomy-end" data-kind="input"[^>]*style="[^"]*max-width:\d/)
+    expect(html).toMatch(/class="studio-anatomy-end" data-kind="output"[^>]*style="[^"]*max-width:\d/)
+  })
+
+  it('keeps a deep model\'s small stack no taller than a panel shows at once, its leaves thinner', () => {
+    for (const layers of [1, 12, 80, 126]) expect(study(SMALL_LEAST, layers, true).height, `${layers} layers`).toBeLessThanOrEqual(200)
   })
 
   it('lays out at its least on a narrower panel and shows it smaller', () => {
@@ -145,6 +152,7 @@ describe('the view', () => {
     expect(html).toContain('Loaded · 38.4')
     // no mirror-written caption (#294): the sketch and its colours carry the nod
     expect(html).not.toContain('anatomia')
+    expect(anatomySvg(LTX_TUNE)).not.toContain('anatomia')
     expect(html).toMatch(/<svg class="studio-anatomy-lines"[^>]*aria-hidden="true"/)
   })
 

@@ -95,13 +95,23 @@ describe('the real documents', () => {
           }
         })
       } else {
-        it('fits the small stack in a model\'s detail at a panel\'s width, no taller than a panel shows at once (#294)', () => {
+        it('fits the small stack in a model\'s detail at a panel\'s width, its ends\' words inside, no taller than a panel shows at once (#294)', () => {
           const layers = drawn(a)[0]?.facts.layers
-          for (const width of [224, 300, 560]) {
+          // a caption's word, estimated a little generously (12 px, 0.62 em a character)
+          const words = (label: string) => label.length * 12 * 0.62
+          // below SMALL_LEAST the plate is laid out at it and shown smaller
+          for (const width of [SMALL_LEAST, 400, 560]) {
             const s = study(width, layers, true)
             expect(s.inAt - 5).toBeGreaterThanOrEqual(0)
             expect(s.outAt).toBeLessThanOrEqual(width)
             expect(s.height).toBeLessThanOrEqual(200)
+            for (const [ends, room] of [[a.inputs, s.inRoom], [a.outputs, s.outRoom]] as const) {
+              for (const e of ends.slice(0, 1)) {
+                const longest = Math.max(...e.label.split(' ').map(words))
+                expect(longest, `${e.id} at ${width}`).toBeLessThanOrEqual(room)
+                expect(Math.ceil(words(e.label) / room), `${e.id} at ${width}`).toBeLessThanOrEqual(2)
+              }
+            }
           }
         })
       }
