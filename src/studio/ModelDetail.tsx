@@ -2,6 +2,7 @@
 
 import { Button, Led, Toggle } from '@liberation-data/desk/react'
 import type { ReactElement, ReactNode } from 'react'
+import { AnatomySmall } from './Anatomy'
 import { serverOnly } from './api'
 import type { Model } from './api'
 import type { ContextAction } from './ContextSheet'
@@ -79,9 +80,7 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
         <Fact term="Size">{sizeWords(groupSize(group))}</Fact>
         {resident > 0 && <Fact term="Memory">{bytes(resident)}</Fact>}
       </dl>
-      <div className="studio-model-detail-more">
-        <Button size="small" onClick={() => act.anatomy(first.id, groupName(group))}>Show anatomy</Button>
-      </div>
+      <AnatomySmall key={first.id} id={first.id} name={groupName(group)} onOpen={() => act.anatomy(first.id, groupName(group))} />
       <ModelAboutPanel key={group.key} id={group.models[0].id} />
       {group.models.map(m => (
         <KindRow key={m.id} m={m} several={group.models.length > 1} primary={m.id === primary} server={server} can={can} busy={pending.has(m.id)}

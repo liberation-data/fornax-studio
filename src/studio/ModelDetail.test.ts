@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { Model } from './api'
 import type { ModelActions } from './modelActions'
+import { AnatomySmall } from './Anatomy'
 import { ModelDetail, PinMark, heldWords } from './ModelDetail'
 import type { DetailActions } from './ModelDetail'
 import { groupModels } from './modelGroups'
@@ -44,6 +45,11 @@ const press = (models: Model[], extra: Partial<Props> = {}) => {
       const p = node.props as { onClick: () => void; children: ReactNode }
       said.push(String(p.children))
       p.onClick()
+      return
+    }
+    if (node.type === AnatomySmall) {
+      said.push('Anatomy plate')
+      ;(node.props as { onOpen: () => void }).onOpen()
       return
     }
     if (node.type === Toggle) {
@@ -199,7 +205,7 @@ describe('a model\'s detail, pressed', () => {
 
   it('asks which context size before it loads or pins one not loaded', () => {
     const act = acts()
-    expect(press([sized()], { server: SERVER, can: THERE, act })).toEqual(['Show anatomy', 'Load…', 'Pinned on'])
+    expect(press([sized()], { server: SERVER, can: THERE, act })).toEqual(['Anatomy plate', 'Load…', 'Pinned on'])
     expect(act.size).toHaveBeenNthCalledWith(1, 'chat:qwen3-0.6b', 'load')
     expect(act.size).toHaveBeenNthCalledWith(2, 'chat:qwen3-0.6b', 'pin')
     expect(act.load).not.toHaveBeenCalled()
@@ -208,7 +214,7 @@ describe('a model\'s detail, pressed', () => {
 
   it('pins a loaded one with the context it has, and unloads one not pinned at once', () => {
     const act = acts()
-    expect(press([sized({ loaded: true })], { server: SERVER, can: THERE, act })).toEqual(['Show anatomy', 'Unload', 'Pinned on'])
+    expect(press([sized({ loaded: true })], { server: SERVER, can: THERE, act })).toEqual(['Anatomy plate', 'Unload', 'Pinned on'])
     expect(act.unload).toHaveBeenCalledWith('chat:qwen3-0.6b')
     expect(act.pin).toHaveBeenCalledWith('chat:qwen3-0.6b', true)
     expect(act.ask).not.toHaveBeenCalled()
@@ -216,7 +222,7 @@ describe('a model\'s detail, pressed', () => {
 
   it('asks first before it unloads or unpins a pinned one (#97)', () => {
     const again = acts()
-    expect(press([sized({ loaded: true, pinned: true })], { server: SERVER, can: THERE, act: again })).toEqual(['Show anatomy', 'Unload', 'Pinned off'])
+    expect(press([sized({ loaded: true, pinned: true })], { server: SERVER, can: THERE, act: again })).toEqual(['Anatomy plate', 'Unload', 'Pinned off'])
     expect(again.ask.mock.calls).toEqual([['chat:qwen3-0.6b', 'unload'], ['chat:qwen3-0.6b', 'unpin']])
     expect(again.unload).not.toHaveBeenCalled()
     expect(again.pin).not.toHaveBeenCalled()
@@ -229,12 +235,12 @@ describe('a model\'s detail, pressed', () => {
   ] as const)('loads and pins at once one that takes no size, by its id: %s', (id, kind) => {
     const act = acts()
     const served = model(id, id.slice(id.indexOf(':') + 1), { kind, parts: [], defaults: {} })
-    expect(press([served], { server: SERVER, can: THERE, act })).toEqual(['Show anatomy', 'Load', 'Pinned on'])
+    expect(press([served], { server: SERVER, can: THERE, act })).toEqual(['Anatomy plate', 'Load', 'Pinned on'])
     expect(act.load).toHaveBeenCalledWith(id)
     expect(act.pin).toHaveBeenCalledWith(id, true)
     expect(act.size).not.toHaveBeenCalled()
     const loaded = acts()
-    expect(press([{ ...served, loaded: true, pinned: true }], { server: SERVER, can: THERE, act: loaded })).toEqual(['Show anatomy', 'Unload', 'Pinned off'])
+    expect(press([{ ...served, loaded: true, pinned: true }], { server: SERVER, can: THERE, act: loaded })).toEqual(['Anatomy plate', 'Unload', 'Pinned off'])
     expect(loaded.ask.mock.calls).toEqual([[id, 'unload'], [id, 'unpin']])
   })
 })

@@ -137,7 +137,30 @@ export const PLATE = {
   endGap: 40,
   /** A choice's row in a plan's note: its label and its file. */
   choiceHeight: 54,
+  /** The notes are drawn, in their bands. */
+  notes: true,
 } as const
+
+/** A plate's measures: the window's (PLATE), or the small plate's in a model's detail (PLATE_SMALL). */
+export type PlateMeasures = { readonly [K in keyof typeof PLATE]: K extends 'notes' ? boolean : number }
+
+/**
+ * The small plate in a model's detail (fornax-studio#294): the parts and their flows with each part's name, no notes, at a
+ * panel's width. One column, the flow going down, and two from SMALL_TWO_COLUMNS px; room either side for the ends' words.
+ */
+export const PLATE_SMALL: PlateMeasures = { columns: 1, gutter: 96, noteBand: 16, rowGap: 32, boxWidth: 180, boxHeight: 48, endGap: 12, choiceHeight: 0, notes: false }
+
+/** The width from which the small plate lays its parts out in two columns. */
+export const SMALL_TWO_COLUMNS = 480
+
+/** The narrowest the small plate is laid out: a narrower panel shows it scaled down, as its words would not fit beside it. */
+export const SMALL_LEAST = 320
+
+/** The small plate's measures for a width. */
+export const smallMeasures = (width: number): PlateMeasures => ({ ...PLATE_SMALL, columns: width >= SMALL_TWO_COLUMNS ? 2 : 1 })
+
+/** How wide an end's words may be on the small plate, from its ring to the plate's edge: they wrap to fit. */
+export const endRoom = (e: Pick<PlacedEnd, 'at' | 'kind'>, width: number): number => (e.kind === 'input' ? e.at.x : width - e.at.x) - 12
 
 /**
  * The parts in the order the data flows, longest chain first: from an input through the parts to an output, the chain
@@ -200,19 +223,19 @@ export function edgeToward(b: Box, toward: Point): Point {
  * Lays a set's plate out for a width, with the notes' bands as tall as Desk's text scale makes their words: its parts'
  * boxes and notes, its inputs and outputs, and the flows between them.
  */
-export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outputs'>, width: number, textScale = 1): Plate {
+export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outputs'>, width: number, textScale = 1, m: PlateMeasures = PLATE): Plate {
   const a = { ...whole, parts: drawn(whole) }
-  const place = cells(a, Math.min(PLATE.columns, Math.max(1, spine(a).length)))
+  const place = cells(a, Math.min(m.columns, Math.max(1, spine(a).length)))
   // a band is as tall as its tallest note: a plan's notes carry their choices, a row each and one for the base set's
   const tallest = (above: boolean) => Math.max(0, ...a.parts.filter(p => (place.get(p.id)?.row === 0) === above).map(p => (p.choices?.length ? p.choices.length + 1 : 0)))
-  const bandOf = (above: boolean) => Math.round((PLATE.noteBand + PLATE.choiceHeight * tallest(above)) * textScale)
+  const bandOf = (above: boolean) => Math.round((m.noteBand + m.choiceHeight * tallest(above)) * textScale)
   const band = bandOf(true)
   const cols = Math.max(1, ...[...place.values()].map(c => c.col + 1))
   const rows = Math.max(1, ...[...place.values()].map(c => c.row + 1))
-  const colWidth = (width - 2 * PLATE.gutter) / cols
-  const boxW = Math.min(PLATE.boxWidth, colWidth - 2 * PLATE.endGap)
-  const rowTop = (row: number) => band + row * (PLATE.boxHeight + PLATE.rowGap)
-  const belowTop = rowTop(rows - 1) + PLATE.boxHeight + 72
+  const colWidth = (width - 2 * m.gutter) / cols
+  const boxW = Math.min(m.boxWidth, colWidth - 2 * m.endGap)
+  const rowTop = (row: number) => band + row * (m.boxHeight + m.rowGap)
+  const belowTop = rowTop(rows - 1) + m.boxHeight + 72
   // the notes below share one band, so where two rows below the first have a part in one column, theirs stack in it
   const slotHeight = bandOf(false)
   const slotOf = (c: { row: number; col: number }) => [...place.values()].filter(o => o.col === c.col && o.row > 0 && o.row < c.row).length
@@ -220,16 +243,16 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
   const parts = a.parts.flatMap(part => {
     const c = place.get(part.id)
     if (!c) return []
-    const box = { x: PLATE.gutter + colWidth * (c.col + 0.5) - boxW / 2, y: rowTop(c.row), w: boxW, h: PLATE.boxHeight }
-    return [{ part, box, row: c.row, col: c.col, note: noteOf(box, c, cols, colWidth, width, band - 24, belowTop + slotOf(c) * slotHeight) }]
+    const box = { x: m.gutter + colWidth * (c.col + 0.5) - boxW / 2, y: rowTop(c.row), w: boxW, h: m.boxHeight }
+    return [{ part, box, row: c.row, col: c.col, note: noteOf(box, c, cols, colWidth, width, band - 24, belowTop + slotOf(c) * slotHeight, m.gutter) }]
   })
   const boxes = new Map(parts.map(p => [p.part.id, p.box]))
-  const ends = endsOf(a, boxes)
+  const ends = endsOf(a, boxes, m.endGap)
   const at = new Map<string, Box>([...boxes, ...ends.map(e => [e.end.id, { x: e.at.x, y: e.at.y, w: 0, h: 0 }] as const)])
   const flows = a.edges.flatMap(e => flowOf(e, at.get(e.from), at.get(e.to)))
-  // with no row below the first there are no notes below: the plate ends under its lowest box or end
+  // with no row below the first there are no notes below, nor on a small plate: it ends under its lowest box or end
   const lowest = Math.max(...parts.map(p => p.box.y + p.box.h), ...ends.map(e => e.at.y + 24))
-  const height = rows > 1 ? belowTop + slots * slotHeight : lowest + PLATE.endGap
+  const height = rows > 1 && m.notes ? belowTop + slots * slotHeight : lowest + m.endGap
   return { width, height, parts, ends, flows, bands: { aboveBottom: band - 24, belowTop } }
 }
 
@@ -237,11 +260,11 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
  * A part's note: on the first row above it, otherwise below the last (at `belowTop`, its place in its column's stack there);
  * in its column, the last column's set flush right. A below note's top is its anchor's y.
  */
-function noteOf(box: Box, c: { row: number; col: number }, cols: number, colWidth: number, width: number, aboveBottom: number, belowTop: number): PlacedPart['note'] {
+function noteOf(box: Box, c: { row: number; col: number }, cols: number, colWidth: number, width: number, aboveBottom: number, belowTop: number, gutter: number): PlacedPart['note'] {
   const band = c.row === 0 ? 'above' : 'below'
   const last = cols > 1 && c.col === cols - 1
-  const left = c.col === 0 ? 16 : PLATE.gutter + colWidth * c.col + 8
-  const right = last ? width - 16 : PLATE.gutter + colWidth * (c.col + 1) - 8
+  const left = c.col === 0 ? 16 : gutter + colWidth * c.col + 8
+  const right = last ? width - 16 : gutter + colWidth * (c.col + 1) - 8
   const noteWidth = right - left
   const dot = { x: box.x + box.w * (last ? 0.8 : 0.2), y: band === 'above' ? box.y : box.y + box.h }
   const anchor = { x: last ? right : left, y: band === 'above' ? aboveBottom : belowTop }
@@ -260,7 +283,7 @@ const END_STEP = 28
  * or over it where a part sits under. Ends beside one part are spread a step apart. An output sits on the right of the
  * part that makes it where that is clear, else under it; two of one part's are spread a step apart.
  */
-function endsOf(a: Pick<Anatomy, 'edges' | 'inputs' | 'outputs'>, boxes: ReadonlyMap<string, Box>): PlacedEnd[] {
+function endsOf(a: Pick<Anatomy, 'edges' | 'inputs' | 'outputs'>, boxes: ReadonlyMap<string, Box>, endGap: number): PlacedEnd[] {
   const all = [...boxes.values()]
   const besideLeft = (b: Box) => all.some(o => o !== b && Math.abs(o.y - b.y) < b.h && o.x + o.w <= b.x)
   const under = (b: Box) => all.some(o => o !== b && Math.abs(o.x - b.x) < b.w && o.y >= b.y + b.h)
@@ -281,9 +304,9 @@ function endsOf(a: Pick<Anatomy, 'edges' | 'inputs' | 'outputs'>, boxes: Readonl
     const shift = spread(at, mates.length)
     if (how === 'left') {
       const middle = column.reduce((sum, t) => sum + t.y + t.h / 2, 0) / column.length
-      return { end, kind: 'input' as const, at: { x: lead.x - PLATE.endGap * 2, y: middle + shift }, side: 'left' as const }
+      return { end, kind: 'input' as const, at: { x: lead.x - endGap * 2, y: middle + shift }, side: 'left' as const }
     }
-    const y = how === 'under' ? lead.y + lead.h + PLATE.endGap : lead.y - PLATE.endGap
+    const y = how === 'under' ? lead.y + lead.h + endGap : lead.y - endGap
     return { end, kind: 'input' as const, at: { x: lead.x + lead.w / 2 + shift * 4, y }, side: 'left' as const }
   })
   const made = a.outputs.flatMap(end => {
@@ -293,9 +316,9 @@ function endsOf(a: Pick<Anatomy, 'edges' | 'inputs' | 'outputs'>, boxes: Readonl
   const outputs = made.map(({ end, source }) => {
     const mates = made.filter(m => m.source === source)
     const shift = spread(mates.findIndex(m => m.end === end), mates.length)
-    const right = { x: source.x + source.w + PLATE.endGap, y: source.y + source.h / 2 }
+    const right = { x: source.x + source.w + endGap, y: source.y + source.h / 2 }
     const blocked = all.some(b => b !== source && b.y < right.y && b.y + b.h > right.y && b.x > right.x && b.x < right.x + 140)
-    const at = blocked ? { x: source.x + source.w / 2 + shift * 4, y: source.y + source.h + PLATE.endGap } : { x: right.x, y: right.y + shift }
+    const at = blocked ? { x: source.x + source.w / 2 + shift * 4, y: source.y + source.h + endGap } : { x: right.x, y: right.y + shift }
     return { end, kind: 'output' as const, at, side: 'right' as const }
   })
   return [...inputs, ...outputs]
@@ -339,14 +362,22 @@ export const alsoWords = (also: readonly AnatomyPart[]): string | null =>
 
 export type Corner = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right'
 
+/** On the small plate a single file's name sits this far under its stack, its centre: on the stack it would cover the short flows. */
+export const SMALL_NAME_BELOW = 24
+
 /** Where a single file's study sits for a width: the stack in the middle, its ends either side, room for its legend below. */
-export function study(width: number, layers?: number) {
-  const w = Math.min(240, Math.max(140, width / 5))
-  const h = Math.max(1, layers ?? 12) * leafOf(layers) + 12
+export function study(width: number, layers?: number, small = false) {
+  // the small plate's stack is narrower and its flows short, so its ends' words fit beside it at a panel's width
+  const w = small ? Math.min(160, Math.max(64, width / 5)) : Math.min(240, Math.max(140, width / 5))
+  const h = Math.max(1, layers ?? 12) * leafOf(layers, small) + 12
   const x = (width - w - STACK_DEPTH) / 2
-  const y = 24
-  const reach = Math.min(160, x / 2)
-  return { x, y, w, h, right: x + w + STACK_DEPTH, mid: y + h / 2, inAt: x - reach / 1.5, outAt: x + w + STACK_DEPTH + reach / 1.5, reach, height: y + h + 112 }
+  const y = small ? 16 : 24
+  const reach = small ? 36 : Math.min(160, x / 2)
+  const inAt = x - reach / 1.5
+  const outAt = x + w + STACK_DEPTH + reach / 1.5
+  // the small plate has no legend under it, nor facts beside it (fornax-studio#294); inRoom and outRoom are how wide the
+  // input's and output's words may be, from their ring to the plate's edge
+  return { x, y, w, h, right: x + w + STACK_DEPTH, mid: y + h / 2, inAt, outAt, reach, height: y + h + (small ? SMALL_NAME_BELOW + 20 : 112), inRoom: inAt - 18, outRoom: width - outAt - 12 }
 }
 
 /** A fact's leader: from a dot on the stack's corner out to where its words sit, past the ends. */
@@ -365,8 +396,12 @@ export const tokenizerWords = (f: AnatomyFacts): string | null => {
 }
 
 export const STACK_DEPTH = 26
-/** Each leaf's thickness: thinner the more layers, so a deep model's stack still fits the window. */
-export const leafOf = (layers?: number) => Math.max(3, Math.min(9, 320 / Math.max(1, layers ?? 12)))
+/**
+ * Each leaf's thickness: thinner the more layers, so a deep model's stack still fits the window. The small plate's has no
+ * floor, so its stack is never taller than 128 px however deep the model (fornax-studio#294).
+ */
+export const leafOf = (layers?: number, small = false) =>
+  small ? Math.min(5, 128 / Math.max(1, layers ?? 12)) : Math.max(3, Math.min(9, 320 / Math.max(1, layers ?? 12)))
 
 // ---- words ----
 

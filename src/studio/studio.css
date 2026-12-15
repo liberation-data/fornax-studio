@@ -334,11 +334,21 @@ html, body { height: 100%; margin: 0; }
 .studio-anatomy-state[data-state="loaded"]::before { background: var(--desk-accent); border-color: var(--desk-accent); }
 .studio-anatomy-state[data-state="loading"]::before { border-color: var(--desk-accent); }
 .studio-anatomy-aside { display: flex; flex-direction: column; align-items: flex-end; gap: var(--desk-space-2); }
-.studio-anatomy-mirror {
-  transform: scaleX(-1);
-  font-style: italic; font-size: var(--desk-text-lead); letter-spacing: 0.04em; color: color-mix(in srgb, var(--desk-ink) 34%, transparent);
-  pointer-events: none; user-select: none;
+/* The small plate in a model's detail (#294): the plate on its own page ground, the whole of it a button to the window. */
+.studio-anatomy-small {
+  height: auto; overflow: visible; padding: var(--desk-space-3) var(--desk-space-4); border: 1px solid var(--desk-control-edge, color-mix(in srgb, var(--desk-ink) 55%, var(--desk-surface))); border-radius: 8px;
+  cursor: pointer; transition: transform 120ms var(--desk-ease), box-shadow 120ms var(--desk-ease);
 }
+.studio-anatomy-small[aria-busy="true"] { min-height: 96px; }
+.studio-anatomy-small:hover { transform: translateY(-1px); box-shadow: 0 2px 8px color-mix(in srgb, var(--desk-ink) 14%, transparent); }
+.studio-anatomy-small:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+.studio-anatomy-small .studio-anatomy-plate { margin-top: 0; pointer-events: none; }
+.studio-anatomy-small .studio-anatomy-label { padding: 2px var(--desk-space-2); }
+.studio-anatomy-small .studio-anatomy-label strong { font-size: var(--desk-text-small); }
+.studio-anatomy-small .studio-anatomy-end { font-size: var(--desk-text-caption); white-space: normal; line-height: 1.2; }
+.studio-anatomy-small .studio-anatomy-end[data-kind="input"] { text-align: right; }
+.studio-anatomy-expand { position: absolute; top: var(--desk-space-2); right: var(--desk-space-2); color: var(--desk-muted); }
+@media (prefers-reduced-motion: reduce) { .studio-anatomy-small, .studio-anatomy-small:hover { transition: none; transform: none; } }
 
 .studio-anatomy-plate { position: relative; margin-top: var(--desk-space-2); }
 .studio-anatomy-lines { position: absolute; inset: 0; overflow: visible; }

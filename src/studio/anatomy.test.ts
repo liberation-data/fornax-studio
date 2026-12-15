@@ -1,9 +1,9 @@
 import { Fragment, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PLATE, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, subtitle, tokenizerWords } from './anatomyLayout'
+import { PLATE, SMALL_LEAST, SMALL_NAME_BELOW, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, study, subtitle, tokenizerWords } from './anatomyLayout'
 import type { Box } from './anatomyLayout'
-import { AnatomyView, loadedKey, openAnatomy, anatomyTitle } from './Anatomy'
+import { AnatomySmall, AnatomyView, SmallPlate, loadedKey, openAnatomy, anatomyTitle } from './Anatomy'
 import { loadAnatomy } from './api'
 import { anatomySvg } from './anatomySvg'
 import { LTX_TUNE, QWEN } from './anatomyFixtures'
@@ -99,6 +99,55 @@ describe('the words', () => {
   })
 })
 
+describe('the small plate in a model\'s detail (#294)', () => {
+  it('draws a set\'s parts and flows with each part\'s name, and none of the window\'s notes, leaders or words on the flows', () => {
+    const html = renderToStaticMarkup(createElement(SmallPlate, { anatomy: LTX_TUNE, width: 360 }))
+    for (const l of ['Text encoder', 'Diffusion model', 'Upscaler', 'Video VAE', 'Audio VAE']) expect(html).toContain(`<strong>${l}</strong>`)
+    expect(html).toContain('class="studio-anatomy-flow"')
+    expect(html).not.toContain('studio-anatomy-note')
+    expect(html).not.toContain('studio-anatomy-leader')
+    expect(html).not.toContain('studio-anatomy-flow-word')
+    expect(html).not.toContain('Reads your prompt')
+    // its ends' words wrap to the plate's edge
+    expect(html).toMatch(/class="studio-anatomy-end"[^>]*style="[^"]*max-width:\d/)
+    expect(html).not.toContain('zoom')
+  })
+
+  it('draws a single file\'s small stack with its name, and none of its facts or legend', () => {
+    const html = renderToStaticMarkup(createElement(SmallPlate, { anatomy: QWEN, width: 360 }))
+    expect(html).toContain('studio-anatomy-stack')
+    expect(html).toContain(`<strong>${QWEN.parts[0]?.label}</strong>`)
+    expect(html).not.toContain('studio-anatomy-fact')
+    expect(html).not.toContain('studio-anatomy-legend')
+    // its ends' words wrap to the plate's edge
+    expect(html).toMatch(/class="studio-anatomy-end" data-kind="input"[^>]*style="[^"]*max-width:\d/)
+    expect(html).toMatch(/class="studio-anatomy-end" data-kind="output"[^>]*style="[^"]*max-width:\d/)
+  })
+
+  it('keeps a deep model\'s small stack no taller than a panel shows at once, its leaves thinner', () => {
+    for (const layers of [1, 12, 80, 126]) expect(study(SMALL_LEAST, layers, true).height, `${layers} layers`).toBeLessThanOrEqual(200)
+  })
+
+  it('puts a single file\'s name under its stack, inside the plate, and leaves the window\'s plate alone', () => {
+    const html = renderToStaticMarkup(createElement(SmallPlate, { anatomy: QWEN, width: 360 }))
+    const s = study(360, QWEN.parts[0]?.facts?.layers, true)
+    expect(html).toContain(`top:${s.y + s.h + SMALL_NAME_BELOW}px`)
+    expect(s.height).toBeGreaterThan(s.y + s.h + SMALL_NAME_BELOW + 10)
+    expect(study(360, 12).height).toBe(study(360, 12).y + study(360, 12).h + 112)
+  })
+
+  it('lays out at its least on a narrower panel and shows it smaller', () => {
+    const html = renderToStaticMarkup(createElement(SmallPlate, { anatomy: LTX_TUNE, width: 240 }))
+    expect(html).toContain('zoom:0.75')
+  })
+
+  it('is one control that opens the window, named for its model, with its expand mark always drawn', () => {
+    const html = renderToStaticMarkup(createElement(AnatomySmall, { id: 'set:ltx', name: 'LTX 2.5', onOpen: () => {} }))
+    expect(html).toMatch(/^<div class="studio-anatomy studio-anatomy-small" role="button" tabindex="0" aria-label="Anatomy of LTX 2.5: open the full view" aria-busy="true" title="Open the full anatomy">/)
+    expect(html).toContain('<svg class="studio-anatomy-expand"')
+  })
+})
+
 describe('the view', () => {
   it('lists a set\'s parts in the order the data flows, each with its note, the fine-tune\'s own marked', () => {
     const html = renderToStaticMarkup(createElement(AnatomyView, { anatomy: LTX_TUNE, width: 1180 }))
@@ -109,7 +158,9 @@ describe('the view', () => {
     expect(html).toContain('ltx-2.5-22b-distilled-tune-Q8_0.gguf')
     expect(html).toContain('<span class="studio-anatomy-tune">from the fine-tune</span>')
     expect(html).toContain('Loaded · 38.4')
-    expect(html).toContain('<span class="studio-anatomy-mirror" aria-hidden="true">')
+    // no mirror-written caption (#294): the sketch and its colours carry the nod
+    expect(html).not.toContain('anatomia')
+    expect(anatomySvg(LTX_TUNE)).not.toContain('anatomia')
     expect(html).toMatch(/<svg class="studio-anatomy-lines"[^>]*aria-hidden="true"/)
   })
 
