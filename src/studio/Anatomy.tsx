@@ -5,7 +5,7 @@ import type { Desk } from '@liberation-data/desk'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { loadAnatomy } from './api'
-import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, SMALL_LEAST, endRoom, smallMeasures, study, studyFacts, subtitle, supporting } from './anatomyLayout'
+import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, SMALL_LEAST, SMALL_NAME_BELOW, endRoom, smallMeasures, study, studyFacts, subtitle, supporting } from './anatomyLayout'
 import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomyLayout'
 import { bytes } from './format'
 import { FinetuneSheet, PlanFooter, choosing, planKey, shownPlan, usePlan } from './Finetune'
@@ -384,7 +384,7 @@ function SinglePlate({ anatomy, width, small = false }: { anatomy: Anatomy; widt
         style={{ right: width - s.inAt + 18, top: s.mid, ...(small ? { maxWidth: s.inRoom } : {}) }}>{anatomy.inputs[0].label}</span>}
       {anatomy.outputs[0] && <span className="studio-anatomy-end" data-kind="output" aria-hidden="true"
         style={{ left: s.outAt + 12, top: s.mid, ...(small ? { maxWidth: s.outRoom } : {}) }}>{anatomy.outputs[0].label}</span>}
-      <span className="studio-anatomy-label studio-anatomy-specimen" style={{ left: s.x + s.w / 2, top: s.mid }}>
+      <span className="studio-anatomy-label studio-anatomy-specimen" style={{ left: s.x + s.w / 2, top: small ? s.y + s.h + SMALL_NAME_BELOW : s.mid }}>
         <strong>{part.label}</strong>{!small && <span className="desk-text-muted">{layerWords(part)}</span>}
       </span>
       {!small && (
