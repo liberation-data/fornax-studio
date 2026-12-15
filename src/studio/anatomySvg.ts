@@ -68,7 +68,6 @@ ${defs(c)}
 <rect width="100%" height="100%" fill="${c.page}"/>
 <text x="${MARGIN}" y="44" font-size="18" font-weight="600" fill="${c.ink}">${esc(a.name)}</text>
 <text x="${MARGIN}" y="66" font-size="13" fill="${c.muted}">${esc(subtitle(a))}</text>
-<text x="${width - MARGIN}" y="44" font-size="16" font-style="italic" letter-spacing="0.6" fill="${c.ink}" fill-opacity="0.34" text-anchor="start" transform="translate(${2 * (width - MARGIN)} 0) scale(-1 1)" aria-hidden="true">anatomia del modello</text>
 <g transform="translate(${MARGIN} ${HEAD})">
 ${body.svg}
 </g>

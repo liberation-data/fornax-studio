@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type Anatomy, type Box, drawn, layout, noteWords, PLATE, studyFacts, subtitle } from './anatomyLayout'
+import { type Anatomy, type Box, drawn, layout, noteWords, PLATE, SMALL_LEAST, endRoom, smallMeasures, study, studyFacts, subtitle } from './anatomyLayout'
 import { altText, anatomySvg } from './anatomySvg'
 import { BASE_CHOICE, choiceOptions, chosenValue, refusalWords } from './finetuneChoices'
 
@@ -62,6 +62,46 @@ describe('the real documents', () => {
               if (Math.hypot(f.from.x - e.at.x, f.from.y - e.at.y) < 12 || Math.hypot(f.to.x - e.at.x, f.to.y - e.at.y) < 12) continue
               expect(nearSegment(e.at, f), `${e.end.id} on a flow`).toBeGreaterThanOrEqual(16)
             }
+          }
+        })
+      }
+
+      if (a.form === 'set') {
+        it('fits the small plate in a model\'s detail at a panel\'s width: boxes apart, ends and their words inside (#294)', () => {
+          // a caption's word, estimated a little generously (12 px, 0.62 em a character)
+          const words = (label: string) => label.length * 12 * 0.62
+          for (const width of [SMALL_LEAST, 400, 479, 480, 600]) {
+            const plate = layout(a, width, 1, smallMeasures(width))
+            expect(plate.parts.map(p => p.part.id).sort()).toEqual(drawn(a).map(p => p.id).sort())
+            for (const p of plate.parts) {
+              expect(p.box.x, `${p.part.id} at ${width}`).toBeGreaterThanOrEqual(0)
+              expect(p.box.x + p.box.w, `${p.part.id} at ${width}`).toBeLessThanOrEqual(width)
+              expect(p.box.w, `${p.part.id} at ${width}`).toBeGreaterThanOrEqual(80)
+              expect(p.box.y + p.box.h).toBeLessThanOrEqual(plate.height)
+            }
+            for (const [i, p] of plate.parts.entries()) for (const q of plate.parts.slice(i + 1)) expect(overlap(p.box, q.box), `${p.part.id} / ${q.part.id}`).toBe(false)
+            const inside = (pt: { x: number; y: number }, b: Box) => pt.x > b.x - 8 && pt.x < b.x + b.w + 8 && pt.y > b.y - 8 && pt.y < b.y + b.h + 8
+            for (const e of plate.ends) {
+              for (const p of plate.parts) expect(inside(e.at, p.box), `${e.end.id} in ${p.part.id} at ${width}`).toBe(false)
+              expect(e.at.y).toBeGreaterThanOrEqual(0)
+              expect(e.at.y).toBeLessThanOrEqual(plate.height)
+              // its words sit beyond the ring, away from the part, wrapping to the plate's edge: each word fits, in two lines at most
+              const room = endRoom(e, width)
+              const longest = Math.max(...e.end.label.split(' ').map(words))
+              expect(longest, `${e.end.id} at ${width}`).toBeLessThanOrEqual(room)
+              expect(Math.ceil(words(e.end.label) / room), `${e.end.id} at ${width}`).toBeLessThanOrEqual(2)
+            }
+            for (const [i, e] of plate.ends.entries()) for (const o of plate.ends.slice(i + 1)) expect(Math.hypot(e.at.x - o.at.x, e.at.y - o.at.y), `${e.end.id} / ${o.end.id}`).toBeGreaterThanOrEqual(24)
+          }
+        })
+      } else {
+        it('fits the small stack in a model\'s detail at a panel\'s width, no taller than a panel shows at once (#294)', () => {
+          const layers = drawn(a)[0]?.facts.layers
+          for (const width of [224, 300, 560]) {
+            const s = study(width, layers, true)
+            expect(s.inAt - 5).toBeGreaterThanOrEqual(0)
+            expect(s.outAt).toBeLessThanOrEqual(width)
+            expect(s.height).toBeLessThanOrEqual(200)
           }
         })
       }
