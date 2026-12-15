@@ -1,7 +1,7 @@
 import { Fragment, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PLATE, SMALL_LEAST, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, study, subtitle, tokenizerWords } from './anatomyLayout'
+import { PLATE, SMALL_LEAST, SMALL_NAME_BELOW, cells, count, edgeToward, flowWords, layout, onDiskWords, originWords, spine, study, subtitle, tokenizerWords } from './anatomyLayout'
 import type { Box } from './anatomyLayout'
 import { AnatomySmall, AnatomyView, SmallPlate, loadedKey, openAnatomy, anatomyTitle } from './Anatomy'
 import { loadAnatomy } from './api'
@@ -126,6 +126,14 @@ describe('the small plate in a model\'s detail (#294)', () => {
 
   it('keeps a deep model\'s small stack no taller than a panel shows at once, its leaves thinner', () => {
     for (const layers of [1, 12, 80, 126]) expect(study(SMALL_LEAST, layers, true).height, `${layers} layers`).toBeLessThanOrEqual(200)
+  })
+
+  it('puts a single file\'s name under its stack, inside the plate, and leaves the window\'s plate alone', () => {
+    const html = renderToStaticMarkup(createElement(SmallPlate, { anatomy: QWEN, width: 360 }))
+    const s = study(360, QWEN.parts[0]?.facts?.layers, true)
+    expect(html).toContain(`top:${s.y + s.h + SMALL_NAME_BELOW}px`)
+    expect(s.height).toBeGreaterThan(s.y + s.h + SMALL_NAME_BELOW + 10)
+    expect(study(360, 12).height).toBe(study(360, 12).y + study(360, 12).h + 112)
   })
 
   it('lays out at its least on a narrower panel and shows it smaller', () => {

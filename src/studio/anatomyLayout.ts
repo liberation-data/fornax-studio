@@ -362,10 +362,10 @@ export const alsoWords = (also: readonly AnatomyPart[]): string | null =>
 
 export type Corner = 'top-left' | 'bottom-left' | 'top-right' | 'bottom-right'
 
-/** Where a single file's study sits for a width: the stack in the middle, its ends either side, room for its legend below. */
 /** On the small plate a single file's name sits this far under its stack, its centre: on the stack it would cover the short flows. */
 export const SMALL_NAME_BELOW = 24
 
+/** Where a single file's study sits for a width: the stack in the middle, its ends either side, room for its legend below. */
 export function study(width: number, layers?: number, small = false) {
   // the small plate's stack is narrower and its flows short, so its ends' words fit beside it at a panel's width
   const w = small ? Math.min(160, Math.max(64, width / 5)) : Math.min(240, Math.max(140, width / 5))
