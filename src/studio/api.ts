@@ -1,7 +1,7 @@
 /** What the studio's page asks of Fornax's backend, through the studio's own server (/api/* is passed on as it is). */
 
 import type { Anatomy } from './anatomyLayout'
-import type { FinetuneAsk } from './finetuneChoices'
+import type { FinetuneAsk, FinetuneFound } from './finetuneChoices'
 
 /**
  * A model's kind. An `embedding`, `speech`, `stems` or `rerank` model is only ever a server's (SERVER_ONLY): listed to load,
@@ -178,6 +178,14 @@ export const loadAnatomy = async (id: string, signal?: AbortSignal): Promise<Ana
 export const planFinetune = (ask: FinetuneAsk, signal?: AbortSignal): Promise<Anatomy> =>
   fetch('/api/models/finetune/plan', { method: 'POST', body: JSON.stringify({ base: ask.base, repo: ask.repo, ...(ask.variant ? { variant: ask.variant } : {}), keep: ask.keep }), cache: 'no-store', signal })
     .then(r => json<Anatomy>(r))
+
+/**
+ * The Hub's fine-tunes of a catalogue set that match the words, most downloaded first (GET /api/models/finetune/browse,
+ * fornax4j#977); words '' lists the most downloaded. A refusal (no token, offline, the Hub's error) is thrown with its words.
+ */
+export const browseFinetunes = (base: string, words: string, signal?: AbortSignal): Promise<FinetuneFound[]> =>
+  fetch(`/api/models/finetune/browse?base=${encodeURIComponent(base)}${words ? `&q=${encodeURIComponent(words)}` : ''}`, { cache: 'no-store', signal })
+    .then(r => json<{ repos: FinetuneFound[] }>(r)).then(b => b.repos)
 
 /** Saves the person's notes on a model ('' removes them); the answer is what is kept about it now. */
 export const saveModelNotes = (id: string, notes: string) =>

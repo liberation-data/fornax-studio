@@ -412,3 +412,11 @@ html, body { height: 100%; margin: 0; }
 .studio-anatomy-foot { display: grid; gap: var(--desk-space-3); margin-top: var(--desk-space-4); padding-top: var(--desk-space-4); border-top: 1px solid var(--desk-rule); }
 .studio-anatomy-foot p { margin: 0; }
 .studio-anatomy-actions { display: flex; justify-content: flex-end; gap: var(--desk-space-2); }
+
+/* The fine-tune sheet's search (#305): the field, its results and the words under them, 16 px apart. The results are a few
+   rows tall, scrolled within; a long repo name wraps rather than widening the sheet. */
+.studio-finetune-browse { display: flex; flex-direction: column; gap: var(--desk-space-4); }
+.studio-finetune-browse > p { margin: 0; }
+.studio-finetune-found { max-height: 18rem; overflow: auto; overscroll-behavior: contain; }
+.studio-finetune-repo, .studio-finetune-terms { display: block; }
+.studio-finetune-repo { overflow-wrap: anywhere; }
