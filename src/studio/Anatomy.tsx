@@ -386,7 +386,8 @@ function PartChoices({ part, choose }: { part: AnatomyPart; choose: Choose }) {
             {refused.map(r => (
               <li key={r.file}>
                 <span>{r.label}</span> <span className="desk-text-muted">{r.why}</span>
-                <span className="studio-anatomy-file">{fileName(r.file)}</span>
+                {/* with no precision to go by, the label is the file's name already */}
+                {r.label !== fileName(r.file) && <span className="studio-anatomy-file">{fileName(r.file)}</span>}
               </li>
             ))}
           </ul>

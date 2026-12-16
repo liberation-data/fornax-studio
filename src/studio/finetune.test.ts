@@ -101,6 +101,13 @@ describe('a plan on the plate', () => {
     expect(layout(LTX_PLAN, 1180).height).toBeGreaterThan(layout(LTX_TUNE, 1180).height + 3 * 40)
   })
 
+  it('names a folded file once where it has no precision to go by', () => {
+    const plain = { repo: 'r', file: 'a/odd.bin', variant: null, precision: null, sizeBytes: 1, fits: false, why: 'its header can’t be read' }
+    const parts = LTX_PLAN.parts.map(p => (p.id === 'upscaler' ? { ...p, choices: [plain] } : p))
+    const out = renderToStaticMarkup(createElement(AnatomyView, { anatomy: { ...LTX_PLAN, parts }, width: 1180, choose: { keep: [], base: 'ltx-2.5-distilled', onChoose } }))
+    expect(out.match(/odd\.bin/g)).toHaveLength(1)
+  })
+
   it('folds the files that can\'t be used under the part\'s choices, counted', () => {
     expect(html).toContain('1 file that can’t be used here')
     expect(refusedLabel([{ file: 'a', label: 'a', why: 'w' }, { file: 'b', label: 'b', why: 'w' }])).toBe('2 files that can’t be used here')
