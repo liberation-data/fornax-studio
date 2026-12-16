@@ -70,6 +70,15 @@ it('folds away a file no variant names alone, unless it is the one chosen', () =
   expect(refused.map(r => [r.label, r.why])).toEqual([['fp8_e4m3fn', 'No variant names it alone, so it can’t be picked here']])
 })
 
+it('keeps a file no variant names alone in the list while it is the one chosen, held back with why', () => {
+  const fp8 = { repo: 'r', file: 'a/fp8.safetensors', variant: null, precision: 'fp8', sizeBytes: 1, fits: true, why: null }
+  const other = { ...fp8, file: 'a/fp8_e4m3fn.safetensors', precision: 'fp8_e4m3fn' }
+  const { options, refused } = choiceOptions({ choices: [fp8, other], chosen: 'a/fp8.safetensors' }, 'set', 'a/fp8_e4m3fn.safetensors')
+  expect(options.map(o => [o.value, o.disabled ?? false])).toEqual([['a/fp8.safetensors', false], ['a/fp8_e4m3fn.safetensors', true], [BASE_CHOICE, false]])
+  expect(options[1]?.description).toBe('No variant names it alone, so it can’t be picked here')
+  expect(refused).toEqual([])
+})
+
 describe('the repo typed', () => {
   it('takes owner/name or its page, and nothing else', () => {
     expect(repoOf(' someone/ltx-2.5-tune ')).toBe('someone/ltx-2.5-tune')
@@ -121,6 +130,12 @@ describe('a plan on the plate', () => {
         expect(plate.height).toBeGreaterThanOrEqual(sorted.at(-1)! + 300)
       }
       expect(below.length).toBeGreaterThan(0)
+    })
+
+    it('keeps the band above at least the text-scaled note band where the notes drawn are short', () => {
+      const short = new Map(ids.map(id => [id, 10]))
+      expect(layout(LTX_PLAN, 1280, 1.5, undefined, short).bands.aboveBottom).toBe(Math.round(104 * 1.5) - 24)
+      expect(layout(LTX_PLAN, 1280, 1, undefined, short).bands.aboveBottom).toBe(104 - 24)
     })
 
     it('keeps the estimate until the notes are drawn', () => {

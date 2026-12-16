@@ -3,6 +3,7 @@
  * The backend's plan (POST /api/models/finetune/plan) reads the repo and says which of its files can stand for each part;
  * Studio only asks again with the person's choices, and pulls what the plan says to.
  */
+import { fileName } from './anatomyLayout'
 import type { Anatomy, AnatomyChoice, AnatomyPart } from './anatomyLayout'
 import { bytes } from './format'
 import type { GetModelsMode } from './modelDownloads'
@@ -48,13 +49,13 @@ export function choiceOptions(part: Pick<AnatomyPart, 'choices' | 'chosen'>, bas
   const pickable = (c: AnatomyChoice) => c.fits && (c.variant != null || c.file === part.chosen || part.choices?.length === 1)
   // a line of its own, so in sentence case: the backend's reasons are written to follow a file's name on its command line
   const why = (c: AnatomyChoice) => sentence(!c.fits ? c.why ?? 'doesn’t fit the base set' : 'no variant names it alone, so it can’t be picked here')
-  const label = (c: AnatomyChoice) => c.precision ?? c.file.split('/').pop() ?? c.file
+  const label = (c: AnatomyChoice) => c.precision ?? fileName(c.file) ?? c.file
   const all = part.choices ?? []
   const listed = all.filter(c => pickable(c) || choiceValue(c) === selected)
   const options = listed.map(c => ({
     value: choiceValue(c),
     label: label(c),
-    description: pickable(c) ? [c.file.split('/').pop(), c.sizeBytes != null ? bytes(c.sizeBytes) : null].filter(Boolean).join(' · ') : why(c),
+    description: pickable(c) ? [fileName(c.file), c.sizeBytes != null ? bytes(c.sizeBytes) : null].filter(Boolean).join(' · ') : why(c),
     ...(pickable(c) ? {} : { disabled: true }),
   }))
   return {
