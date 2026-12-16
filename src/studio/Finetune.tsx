@@ -8,7 +8,7 @@ import { browseFinetunes, planFinetune } from './api'
 import type { PullFailure, PullProgress } from './api'
 import type { Anatomy, AnatomyPart } from './anatomyLayout'
 import { progressWords } from './downloads'
-import { browseSummary, browseWords, choose, countWords, repoToRead, termsWords } from './finetuneChoices'
+import { browseSummary, browseWords, choose, countWords, repoToRead, stillListed, termsWords } from './finetuneChoices'
 import type { FinetuneAsk, FinetuneFound } from './finetuneChoices'
 import { postStream } from './sse'
 import type { StreamEvent } from './sse'
@@ -62,7 +62,8 @@ export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'i
   const words = browseWords(typed)
   const browsed = useBrowse(set.id, words)
   const repos = browsedRepos(browsed)
-  const repo = repoToRead(typed, chosen)
+  const listed = stillListed(chosen, repos)
+  const repo = repoToRead(typed, listed)
   return (
     <Sheet
       open
@@ -76,13 +77,12 @@ export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'i
     >
       <div className="studio-finetune-browse">
       <TextField label="Search, or paste a repo" placeholder="Words, or owner/name" autoComplete="off" spellCheck={false} value={typed}
-        onChange={e => { setTyped(e.target.value); setChosen(null) }} help="Words to search for, owner/name, or its page on huggingface.co"
-        onKeyDown={e => { if (e.key === 'Enter' && repo) onRead(repo) }} />
+        onChange={e => { setTyped(e.target.value); setChosen(null) }} help="Words to search for, owner/name, or its page on huggingface.co" />
       {/* no table without results: the words under it say why there are none */}
       {repos.length > 0 && (
         <div className="studio-finetune-found" aria-busy={browsed.state === 'reading'}>
           <Table label={`Fine-tunes of ${set.name} on Hugging Face`} rows={repos} columns={FOUND_COLUMNS} rowId={f => f.repo}
-            selection="single" selected={chosen} onSelect={id => setChosen(id)} onActivate={id => onRead(id)} />
+            selection="single" selected={listed} onSelect={id => setChosen(id)} onActivate={id => onRead(id)} />
         </div>
       )}
       <BrowseWords browsed={browsed} repos={repos} set={set.name} />

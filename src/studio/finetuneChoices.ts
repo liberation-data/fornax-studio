@@ -128,6 +128,13 @@ export interface FinetuneFound {
 /** What the sheet's field searches the Hub for: a pasted repo or page as its owner/name, else the words as typed. */
 export const browseWords = (typed: string): string => repoOf(typed) ?? typed.trim()
 
+/**
+ * The result chosen, while the results shown still list it. A row chosen from the last results, while the next words were
+ * searched, is gone once their answer lists it no more, and is neither shown chosen nor read unseen.
+ */
+export const stillListed = (chosen: string | null, shown: readonly Pick<FinetuneFound, 'repo'>[]): string | null =>
+  chosen !== null && shown.some(f => f.repo === chosen) ? chosen : null
+
 /** The repo Read its parts reads: the result chosen, else the repo the field holds; none while it holds only words. */
 export const repoToRead = (typed: string, chosen: string | null): string | null => chosen ?? repoOf(typed)
 

@@ -9,7 +9,7 @@ import type { Pull } from './Finetune'
 import { browseFinetunes, planFinetune } from './api'
 import { NOTE_GAP, drawn, layout } from './anatomyLayout'
 import { LTX_PLAN, LTX_SET, LTX_TUNE, QWEN } from './anatomyFixtures'
-import { BASE_CHOICE, browseSummary, browseWords, choiceOptions, choose, chosenValue, countWords, offersFinetune, repoOf, repoToRead, termsWords } from './finetuneChoices'
+import { BASE_CHOICE, browseSummary, browseWords, choiceOptions, choose, chosenValue, countWords, offersFinetune, repoOf, repoToRead, stillListed, termsWords } from './finetuneChoices'
 import { localDownloads } from './modelDownloads'
 
 const part = (id: string) => LTX_PLAN.parts.find(p => p.id === id)!
@@ -321,6 +321,12 @@ describe('browsing the Hub\'s fine-tunes of a set', () => {
     expect(repoToRead('anime', 'someone/ltx-2.5-tune')).toBe('someone/ltx-2.5-tune')
     expect(repoToRead('someone/other', null)).toBe('someone/other')
     expect(repoToRead('anime ink', null)).toBeNull()
+  })
+
+  it('keeps a chosen result only while the results shown list it', () => {
+    expect(stillListed('someone/ltx-2.5-tune', [FOUND])).toBe('someone/ltx-2.5-tune')
+    expect(stillListed('someone/gone', [FOUND])).toBeNull()
+    expect(stillListed(null, [FOUND])).toBeNull()
   })
 
   it('says counts short, the licence or that the card states none, and a gated repo', () => {
