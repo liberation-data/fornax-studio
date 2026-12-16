@@ -1,37 +1,100 @@
 'use client'
 
-import { Button, Checkbox, Sheet, TextField } from '@liberation-data/desk/react'
+import { Button, Checkbox, Sheet, Spinner, Table, TextField } from '@liberation-data/desk/react'
+import type { Column } from '@liberation-data/desk/react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import { planFinetune } from './api'
+import { browseFinetunes, planFinetune } from './api'
 import type { PullFailure, PullProgress } from './api'
 import type { Anatomy, AnatomyPart } from './anatomyLayout'
 import { progressWords } from './downloads'
-import { choose, repoOf } from './finetuneChoices'
-import type { FinetuneAsk } from './finetuneChoices'
+import { browseSummary, browseWords, choose, countWords, repoToRead, stillListed, termsWords } from './finetuneChoices'
+import type { FinetuneAsk, FinetuneFound } from './finetuneChoices'
 import { postStream } from './sse'
 import type { StreamEvent } from './sse'
 
-/** Asks for the fine-tune's repo, to read its parts against a catalogue set's. */
+/** How long the field waits after a key before it searches, so a word typed is one search, not one a letter. */
+export const BROWSE_WAIT_MS = 300
+
+/** What a search of the Hub has found: the words it was for, so results for earlier words are known as such. */
+export type Browsed = { state: 'reading'; last: Browsed | null } | { state: 'read'; words: string; repos: readonly FinetuneFound[] } | { state: 'failed'; why: string }
+
+/** The Hub's fine-tunes of the set for the words, searched once typing pauses; an answer to earlier words is dropped. */
+export function useBrowse(base: string, words: string): Browsed {
+  const [browsed, setBrowsed] = useState<Browsed>({ state: 'reading', last: null })
+  useEffect(() => {
+    const stop = new AbortController()
+    setBrowsed(b => ({ state: 'reading', last: b.state === 'reading' ? b.last : b }))
+    const timer = window.setTimeout(() => {
+      browseFinetunes(base, words, stop.signal).then(
+        repos => { if (!stop.signal.aborted) setBrowsed({ state: 'read', words, repos }) },
+        (e: unknown) => { if (!stop.signal.aborted) setBrowsed({ state: 'failed', why: e instanceof Error ? e.message : String(e) }) },
+      )
+    }, BROWSE_WAIT_MS)
+    return () => { window.clearTimeout(timer); stop.abort() }
+  }, [base, words])
+  return browsed
+}
+
+/** The results to list while a search runs: the last ones read, so the list doesn't empty and refill at every word. */
+export const browsedRepos = (b: Browsed): readonly FinetuneFound[] =>
+  b.state === 'read' ? b.repos : b.state === 'reading' && b.last?.state === 'read' ? b.last.repos : []
+
+const FOUND_COLUMNS: readonly Column<FinetuneFound>[] = [
+  { key: 'repo', header: 'Repo', render: f => (
+    <>
+      <span className="studio-finetune-repo">{f.repo}</span>
+      <span className="studio-finetune-terms desk-text-small desk-text-muted">{termsWords(f)}</span>
+    </>
+  ) },
+  { key: 'downloads', header: 'Downloads', numeric: true, align: 'end', render: f => countWords(f.downloads) },
+  { key: 'likes', header: 'Likes', numeric: true, align: 'end', render: f => countWords(f.likes) },
+]
+
+/**
+ * Asks for the fine-tune's repo, to read its parts against a catalogue set's: a repo or its page pasted, or one chosen
+ * from the Hub's fine-tunes of the set that match the words typed (fornax-studio#305). Only what the Hub lists is shown,
+ * each with its downloads, likes, licence and whether it is gated, before anything downloads.
+ */
 export function FinetuneSheet({ set, onCancel, onRead }: { set: Pick<Anatomy, 'id' | 'name'>; onCancel: () => void; onRead: (repo: string) => void }): ReactElement {
   const [typed, setTyped] = useState('')
-  const repo = repoOf(typed)
+  const [chosen, setChosen] = useState<string | null>(null)
+  const words = browseWords(typed)
+  const browsed = useBrowse(set.id, words)
+  const repos = browsedRepos(browsed)
+  const listed = stillListed(chosen, repos)
+  const repo = repoToRead(typed, listed)
   return (
     <Sheet
       open
       onDismiss={onCancel}
       title={`Use a fine-tune of ${set.name}`}
-      description={`Studio reads the repo’s files and matches them to ${set.name}’s parts. Parts it doesn’t have come from ${set.name}. Nothing downloads until you pull.`}
+      description={`Search Hugging Face for fine-tunes of ${set.name}, or paste a repo. Studio matches the repo’s files to this set’s parts and takes the rest from the set. Nothing downloads until you pull.`}
       actions={<>
         <Button onClick={onCancel}>Cancel</Button>
         <Button intent="default" disabled={repo === null} onClick={() => repo && onRead(repo)}>Read its parts</Button>
       </>}
     >
-      <TextField label="Repo on Hugging Face" placeholder="owner/name" autoComplete="off" spellCheck={false} value={typed}
-        onChange={e => setTyped(e.target.value)} help="owner/name, or its page on huggingface.co"
-        onKeyDown={e => { if (e.key === 'Enter' && repo) onRead(repo) }} />
+      <div className="studio-finetune-browse">
+      <TextField label="Search, or paste a repo" placeholder="Words, or owner/name" autoComplete="off" spellCheck={false} value={typed}
+        onChange={e => { setTyped(e.target.value); setChosen(null) }} help="Words to search for, owner/name, or its page on huggingface.co" />
+      {/* no table without results: the words under it say why there are none */}
+      {repos.length > 0 && (
+        <div className="studio-finetune-found" aria-busy={browsed.state === 'reading'}>
+          <Table label={`Fine-tunes of ${set.name} on Hugging Face`} rows={repos} columns={FOUND_COLUMNS} rowId={f => f.repo}
+            selection="single" selected={listed} onSelect={id => setChosen(id)} onActivate={id => onRead(id)} />
+        </div>
+      )}
+      <BrowseWords browsed={browsed} repos={repos} set={set.name} />
+      </div>
     </Sheet>
   )
+}
+
+function BrowseWords({ browsed, repos, set }: { browsed: Browsed; repos: readonly FinetuneFound[]; set: string }) {
+  if (browsed.state === 'failed') return <p className="studio-failure-inline" role="alert">Studio couldn’t search Hugging Face: {browsed.why}</p>
+  if (browsed.state === 'reading') return <Spinner className="desk-text-small" size="small" label="Searching Hugging Face" showLabel />
+  return <p className="desk-text-small desk-text-muted" role="status">{browseSummary(repos, browsed.words, set)}</p>
 }
 
 /** A plan read is kept with the ask it answers, so whether it is current is read off the ask, not off when an effect ran. */

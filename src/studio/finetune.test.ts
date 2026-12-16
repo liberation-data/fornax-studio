@@ -4,12 +4,12 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnatomyView, FinetunePlan, refusedLabel } from './Anatomy'
-import { PlanFooter, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
+import { PlanFooter, browsedRepos, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
 import type { Pull } from './Finetune'
-import { planFinetune } from './api'
+import { browseFinetunes, planFinetune } from './api'
 import { NOTE_GAP, drawn, layout } from './anatomyLayout'
 import { LTX_PLAN, LTX_SET, LTX_TUNE, QWEN } from './anatomyFixtures'
-import { BASE_CHOICE, choiceOptions, choose, chosenValue, offersFinetune, repoOf } from './finetuneChoices'
+import { BASE_CHOICE, browseSummary, browseWords, choiceOptions, choose, chosenValue, countWords, offersFinetune, repoOf, repoToRead, stillListed, termsWords } from './finetuneChoices'
 import { localDownloads } from './modelDownloads'
 
 const part = (id: string) => LTX_PLAN.parts.find(p => p.id === id)!
@@ -289,5 +289,63 @@ describe('the plan on the plate, as the choices change', () => {
     const kept = real('plan-settled-by-variant-and-keep-llm.json')
     expect(kept.reference).toBe(all.reference)
     expect(planKey(kept)).not.toBe(planKey(all))
+  })
+})
+
+describe('browsing the Hub\'s fine-tunes of a set', () => {
+  const FOUND = { repo: 'someone/ltx-2.5-tune', downloads: 1234, likes: 5, gated: false, license: 'apache-2.0' }
+
+  it('asks for the set\'s fine-tunes matching the words, and none when there are no words', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ base: 'ltx-2.5-distilled', repos: [FOUND] })))
+    vi.stubGlobal('fetch', fetch)
+    expect(await browseFinetunes('ltx-2.5-distilled', 'anime & ink')).toEqual([FOUND])
+    await browseFinetunes('video:ltx-2.5', '')
+    expect(fetch.mock.calls.map(c => (c as unknown as [string])[0])).toEqual([
+      '/api/models/finetune/browse?base=ltx-2.5-distilled&q=anime%20%26%20ink',
+      '/api/models/finetune/browse?base=video%3Altx-2.5',
+    ])
+  })
+
+  it('throws the backend\'s words when the Hub refuses', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Set HF_TOKEN to search' }), { status: 403 })))
+    await expect(browseFinetunes('ltx-2.5-distilled', 'x')).rejects.toThrow('Set HF_TOKEN to search')
+  })
+
+  it('searches a pasted repo or page by its owner/name, and words as typed', () => {
+    expect(browseWords('https://huggingface.co/someone/ltx-2.5-tune/tree/main')).toBe('someone/ltx-2.5-tune')
+    expect(browseWords('  anime ink ')).toBe('anime ink')
+    expect(browseWords('')).toBe('')
+  })
+
+  it('reads the result chosen, else a pasted repo, and nothing for words alone', () => {
+    expect(repoToRead('anime', 'someone/ltx-2.5-tune')).toBe('someone/ltx-2.5-tune')
+    expect(repoToRead('someone/other', null)).toBe('someone/other')
+    expect(repoToRead('anime ink', null)).toBeNull()
+  })
+
+  it('keeps a chosen result only while the results shown list it', () => {
+    expect(stillListed('someone/ltx-2.5-tune', [FOUND])).toBe('someone/ltx-2.5-tune')
+    expect(stillListed('someone/gone', [FOUND])).toBeNull()
+    expect(stillListed(null, [FOUND])).toBeNull()
+  })
+
+  it('says counts short, the licence or that the card states none, and a gated repo', () => {
+    expect([countWords(950), countWords(1234), countWords(3_400_000)]).toEqual(['950', '1.2K', '3.4M'])
+    expect([termsWords(FOUND), termsWords({ license: null, gated: true })]).toEqual(['Licence: apache-2.0', 'No licence stated · Gated'])
+  })
+
+  it('says how results are ordered, or why there are none', () => {
+    expect(browseSummary([FOUND], 'ink', 'LTX-2.5')).toBe('Most downloaded first.')
+    expect(browseSummary([FOUND, { ...FOUND, gated: true }], 'ink', 'LTX-2.5')).toBe('Most downloaded first. A gated repo needs a Hugging Face token that can read it.')
+    expect(browseSummary([], 'ink', 'LTX-2.5')).toBe('Hugging Face lists no fine-tune of LTX-2.5 that matches “ink”.')
+    expect(browseSummary([], '', 'LTX-2.5')).toBe('Hugging Face lists no fine-tune of LTX-2.5 yet.')
+  })
+
+  it('keeps the last results listed while the next words are searched, and none after a failure', () => {
+    const read = { state: 'read' as const, words: 'ink', repos: [FOUND] }
+    expect(browsedRepos(read)).toEqual([FOUND])
+    expect(browsedRepos({ state: 'reading', last: read })).toEqual([FOUND])
+    expect(browsedRepos({ state: 'reading', last: null })).toEqual([])
+    expect(browsedRepos({ state: 'failed', why: 'offline' })).toEqual([])
   })
 })

@@ -115,3 +115,40 @@ export function repoOf(typed: string): string | null {
   const t = typed.trim().replace(/^https?:\/\/(www\.)?huggingface\.co\//, '').replace(/\/(tree|blob)\/.*$/, '').replace(/\/+$/, '')
   return /^[\w.-]+\/[\w.-]+$/.test(t) ? t : null
 }
+
+/** A fine-tune the Hub lists for a set (GET /api/models/finetune/browse, fornax4j#977), shown before anything downloads. */
+export interface FinetuneFound {
+  readonly repo: string
+  readonly downloads: number
+  readonly likes: number
+  readonly gated: boolean
+  readonly license: string | null
+}
+
+/** What the sheet's field searches the Hub for: a pasted repo or page as its owner/name, else the words as typed. */
+export const browseWords = (typed: string): string => repoOf(typed) ?? typed.trim()
+
+/**
+ * The result chosen, while the results shown still list it. A row chosen from the last results, while the next words were
+ * searched, is gone once their answer lists it no more, and is neither shown chosen nor read unseen.
+ */
+export const stillListed = (chosen: string | null, shown: readonly Pick<FinetuneFound, 'repo'>[]): string | null =>
+  chosen !== null && shown.some(f => f.repo === chosen) ? chosen : null
+
+/** The repo Read its parts reads: the result chosen, else the repo the field holds; none while it holds only words. */
+export const repoToRead = (typed: string, chosen: string | null): string | null => chosen ?? repoOf(typed)
+
+const COUNT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** A count of downloads or likes, short enough for a column: 950, 1.2K, 3.4M. */
+export const countWords = (n: number): string => COUNT.format(n)
+
+/** What a result says under its name: the licence its card states, or that it states none, and whether it is gated. */
+export const termsWords = (f: Pick<FinetuneFound, 'license' | 'gated'>): string =>
+  `${f.license ? `Licence: ${f.license}` : 'No licence stated'}${f.gated ? ' · Gated' : ''}`
+
+/** What the sheet says under its results: how they are ordered (and what a gated one needs), or why there are none. */
+export const browseSummary = (found: readonly Pick<FinetuneFound, 'gated'>[], words: string, set: string): string =>
+  found.length > 0 ? `Most downloaded first.${found.some(f => f.gated) ? ' A gated repo needs a Hugging Face token that can read it.' : ''}`
+    : words ? `Hugging Face lists no fine-tune of ${set} that matches “${words}”.`
+      : `Hugging Face lists no fine-tune of ${set} yet.`
