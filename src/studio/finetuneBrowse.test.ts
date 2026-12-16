@@ -152,4 +152,26 @@ describe('the fine-tune sheet\'s search, as it is typed in', () => {
     readButton().onClick()
     expect(read).toEqual(['someone/ink', 'other/tune'])
   })
+
+  it('reads a row opened from the table, and says it is searching, then why the Hub refused', async () => {
+    const words = () => {
+      const n = walk(tree).find(n => 'browsed' in n.props)!
+      return walk((n.type as (p: unknown) => unknown)(n.props))[0]!
+    }
+    render()
+    await type('ink')
+    expect(words().props.label).toBe('Searching Hugging Face')
+    vi.advanceTimersByTime(BROWSE_WAIT_MS)
+    asked[0]!.answer([found('someone/ink')])
+    await settle()
+    ;(walk(tree).find(n => n.type === Table)!.props.onActivate as (id: string) => void)('someone/ink')
+    expect(read).toEqual(['someone/ink'])
+    await type('inky')
+    vi.advanceTimersByTime(BROWSE_WAIT_MS)
+    asked[1]!.refuse(502, 'Hugging Face did not answer')
+    await settle()
+    expect(table()).toBeUndefined()
+    expect(words().props.role).toBe('alert')
+    expect(words().props.children).toEqual(['Studio couldn’t search Hugging Face: ', 'Hugging Face did not answer'])
+  })
 })
