@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AnatomyView, FinetunePlan } from './Anatomy'
+import { AnatomyView, FinetunePlan, refusedLabel } from './Anatomy'
 import { PlanFooter, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
 import type { Pull } from './Finetune'
 import { planFinetune } from './api'
-import { layout } from './anatomyLayout'
+import { NOTE_GAP, drawn, layout } from './anatomyLayout'
 import { LTX_PLAN, LTX_SET, LTX_TUNE, QWEN } from './anatomyFixtures'
 import { BASE_CHOICE, choiceOptions, choose, chosenValue, offersFinetune, repoOf } from './finetuneChoices'
 import { localDownloads } from './modelDownloads'
@@ -16,13 +16,25 @@ const part = (id: string) => LTX_PLAN.parts.find(p => p.id === id)!
 const ASK = { base: 'ltx-2.5-distilled', repo: 'someone/ltx-2.5-tune', variant: null, keep: [] as string[] }
 
 describe('a part\'s choices', () => {
-  it('lists the repo\'s files for it, one that doesn\'t fit held back with why, then the base set\'s', () => {
-    const options = choiceOptions(part('diffusion_model'), 'ltx-2.5-distilled')
+  it('lists the repo\'s files that can be used, then the base set\'s, and folds one that doesn\'t fit away with why', () => {
+    const { options, refused } = choiceOptions(part('diffusion_model'), 'ltx-2.5-distilled')
     expect(options.map(o => [o.value, o.label, o.disabled ?? false])).toEqual([
-      ['q8_0', 'Q8_0', false], ['q4_k_m', 'Q4_K_M', false], ['fp8', 'fp8', true], [BASE_CHOICE, 'The base set’s', false],
+      ['q8_0', 'Q8_0', false], ['q4_k_m', 'Q4_K_M', false], [BASE_CHOICE, 'The base set’s', false],
     ])
+    expect(options[2]?.description).toBe('Keeps ltx-2.5-distilled’s own file')
+    expect(refused).toEqual([{ file: 'split/diffusion_models/ltx-2.5-22b-distilled-tune-fp8.safetensors', label: 'fp8', why: 'Made for LTX-2, not LTX-2.5: its blocks have other shapes' }])
+  })
+
+  it('keeps a file that doesn\'t fit in the list while it is the one chosen, held back with why', () => {
+    const { options, refused } = choiceOptions(part('diffusion_model'), 'ltx-2.5-distilled', 'fp8')
+    expect(options.map(o => [o.value, o.disabled ?? false])).toEqual([['q8_0', false], ['q4_k_m', false], ['fp8', true], [BASE_CHOICE, false]])
     expect(options[2]?.description).toBe('Made for LTX-2, not LTX-2.5: its blocks have other shapes')
-    expect(options[3]?.description).toBe('Keeps ltx-2.5-distilled’s own file')
+    expect(refused).toEqual([])
+  })
+
+  it('says why a file can\'t be used as a sentence of its own, as the backend writes it to follow a file\'s name', () => {
+    const misfit = { repo: 'r', file: 'a/te.safetensors', variant: 'fp8', precision: 'fp8', sizeBytes: 1, fits: false, why: 'its header can’t be read' }
+    expect(choiceOptions({ choices: [misfit], chosen: null }, 'set').refused[0]?.why).toBe('Its header can’t be read')
   })
 
   it('has the plan\'s file chosen, or the base set\'s where it is kept or the repo has none chosen', () => {
@@ -45,17 +57,26 @@ it('lets a kept part with one file no variant names take that file again, withou
   // kept, the plan chooses none of the repo's files for the part (fornax4j#899): its only file must still be pickable
   const only = { repo: 'r', file: 'a/tune.safetensors', variant: null, precision: 'bf16', sizeBytes: 1, fits: true, why: null }
   const vae = { id: 'vae', choices: [only], chosen: null }
-  expect(choiceOptions(vae, 'set').map(o => o.disabled ?? false)).toEqual([false, false])
+  expect(choiceOptions(vae, 'set').options.map(o => o.disabled ?? false)).toEqual([false, false])
   const kept = { ...ASK, variant: 'q8_0', keep: ['vae'] }
   expect(choose(kept, vae, 'a/tune.safetensors')).toEqual({ ...kept, keep: [] })
 })
 
-it('holds back a file no variant names alone, unless it is the one chosen', () => {
+it('folds away a file no variant names alone, unless it is the one chosen', () => {
   const fp8 = { repo: 'r', file: 'a/fp8.safetensors', variant: null, precision: 'fp8', sizeBytes: 1, fits: true, why: null }
   const other = { ...fp8, file: 'a/fp8_e4m3fn.safetensors', precision: 'fp8_e4m3fn' }
-  const options = choiceOptions({ choices: [fp8, other], chosen: 'a/fp8.safetensors' }, 'set')
-  expect(options.map(o => o.disabled ?? false)).toEqual([false, true, false])
-  expect(options[1]?.description).toContain('no variant names it alone')
+  const { options, refused } = choiceOptions({ choices: [fp8, other], chosen: 'a/fp8.safetensors' }, 'set')
+  expect(options.map(o => o.value)).toEqual(['a/fp8.safetensors', BASE_CHOICE])
+  expect(refused.map(r => [r.label, r.why])).toEqual([['fp8_e4m3fn', 'No variant names it alone, so it can’t be picked here']])
+})
+
+it('keeps a file no variant names alone in the list while it is the one chosen, held back with why', () => {
+  const fp8 = { repo: 'r', file: 'a/fp8.safetensors', variant: null, precision: 'fp8', sizeBytes: 1, fits: true, why: null }
+  const other = { ...fp8, file: 'a/fp8_e4m3fn.safetensors', precision: 'fp8_e4m3fn' }
+  const { options, refused } = choiceOptions({ choices: [fp8, other], chosen: 'a/fp8.safetensors' }, 'set', 'a/fp8_e4m3fn.safetensors')
+  expect(options.map(o => [o.value, o.disabled ?? false])).toEqual([['a/fp8.safetensors', false], ['a/fp8_e4m3fn.safetensors', true], [BASE_CHOICE, false]])
+  expect(options[1]?.description).toBe('No variant names it alone, so it can’t be picked here')
+  expect(refused).toEqual([])
 })
 
 describe('the repo typed', () => {
@@ -78,6 +99,55 @@ describe('a plan on the plate', () => {
 
   it('makes its notes\' bands tall enough for the choices', () => {
     expect(layout(LTX_PLAN, 1180).height).toBeGreaterThan(layout(LTX_TUNE, 1180).height + 3 * 40)
+  })
+
+  it('names a folded file once where it has no precision to go by', () => {
+    const plain = { repo: 'r', file: 'a/odd.bin', variant: null, precision: null, sizeBytes: 1, fits: false, why: 'its header can’t be read' }
+    const parts = LTX_PLAN.parts.map(p => (p.id === 'upscaler' ? { ...p, choices: [plain] } : p))
+    const out = renderToStaticMarkup(createElement(AnatomyView, { anatomy: { ...LTX_PLAN, parts }, width: 1180, choose: { keep: [], base: 'ltx-2.5-distilled', onChoose } }))
+    expect(out.match(/odd\.bin/g)).toHaveLength(1)
+  })
+
+  it('folds the files that can\'t be used under the part\'s choices, counted', () => {
+    expect(html).toContain('1 file that can’t be used here')
+    expect(refusedLabel([{ file: 'a', label: 'a', why: 'w' }, { file: 'b', label: 'b', why: 'w' }])).toBe('2 files that can’t be used here')
+  })
+
+  describe('its notes as drawn (#296)', () => {
+    const ids = drawn(LTX_PLAN).map(p => p.id)
+    const plain = layout(LTX_PLAN, 1280)
+    const row0 = plain.parts.filter(p => p.row === 0).map(p => p.part.id)
+    const below = plain.parts.filter(p => p.row > 0)
+
+    it('makes the band above as tall as its tallest note, so none reaches over the header', () => {
+      const tall = new Map(ids.map(id => [id, id === row0[0] ? 900 : 40]))
+      const plate = layout(LTX_PLAN, 1280, 1, undefined, tall)
+      expect(plate.bands.aboveBottom - 900).toBeGreaterThanOrEqual(NOTE_GAP)
+      for (const p of plate.parts.filter(q => q.row === 0)) expect(p.box.y).toBeGreaterThan(plate.bands.aboveBottom)
+    })
+
+    it('stacks the notes below in a column under each other, and ends the plate under the last', () => {
+      const h = new Map(ids.map(id => [id, 300]))
+      const plate = layout(LTX_PLAN, 1280, 1, undefined, h)
+      const byCol = new Map<number, number[]>()
+      for (const p of plate.parts.filter(q => q.row > 0)) byCol.set(p.col, [...(byCol.get(p.col) ?? []), p.note.anchor.y])
+      for (const tops of byCol.values()) {
+        const sorted = [...tops].sort((x, y) => x - y)
+        sorted.slice(1).forEach((t, i) => expect(t - sorted[i]!).toBe(300 + NOTE_GAP))
+        expect(plate.height).toBeGreaterThanOrEqual(sorted.at(-1)! + 300)
+      }
+      expect(below.length).toBeGreaterThan(0)
+    })
+
+    it('keeps the band above at least the text-scaled note band where the notes drawn are short', () => {
+      const short = new Map(ids.map(id => [id, 10]))
+      expect(layout(LTX_PLAN, 1280, 1.5, undefined, short).bands.aboveBottom).toBe(Math.round(104 * 1.5) - 24)
+      expect(layout(LTX_PLAN, 1280, 1, undefined, short).bands.aboveBottom).toBe(104 - 24)
+    })
+
+    it('keeps the estimate until the notes are drawn', () => {
+      expect(layout(LTX_PLAN, 1280, 1, undefined, undefined)).toEqual(plain)
+    })
   })
 
   it('makes no room for choices where the repo has none for any part', () => {
