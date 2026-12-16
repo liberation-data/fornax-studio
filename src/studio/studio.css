@@ -374,7 +374,7 @@ html, body { height: 100%; margin: 0; }
 .studio-anatomy-label strong { font-size: var(--desk-text-body); font-weight: 600; }
 .studio-anatomy-label span { font-size: var(--desk-text-caption); }
 .studio-anatomy-end { position: absolute; transform: translateY(-50%); font-size: var(--desk-text-small); font-weight: 600; white-space: nowrap; }
-.studio-anatomy-note { position: absolute; box-sizing: border-box; font-size: var(--desk-text-caption); line-height: 1.35; }
+.studio-anatomy-note { position: absolute; box-sizing: border-box; font-size: var(--desk-text-caption); line-height: 1.35; overflow-wrap: anywhere; }
 .studio-anatomy-note[data-align="end"] { text-align: right; }
 .studio-anatomy-note p, .studio-anatomy-legend p { margin: 0; }
 .studio-anatomy-note p:first-child, .studio-anatomy-legend p:first-child { color: var(--desk-ink); }
@@ -403,6 +403,11 @@ html, body { height: 100%; margin: 0; }
 .studio-anatomy-action { margin-top: var(--desk-space-3); }
 .studio-anatomy-note .desk-radiogroup { margin-top: var(--desk-space-2); text-align: start; }
 .studio-anatomy-note[data-align="end"] .desk-radiogroup { margin-left: auto; width: fit-content; max-width: 100%; }
+/* a plan's files that can't be used for a part, folded under its choices (#296) */
+.studio-anatomy-refused { margin-top: var(--desk-space-2); text-align: start; }
+.studio-anatomy-note[data-align="end"] .studio-anatomy-refused { margin-left: auto; width: fit-content; max-width: 100%; }
+.studio-anatomy-refused ul { list-style: none; margin: var(--desk-space-2) 0 0; padding: 0; display: grid; gap: var(--desk-space-2); }
+.studio-anatomy-refused li > span { display: block; }
 .studio-anatomy-refusal { white-space: pre-line; margin: var(--desk-space-3) 0 0; padding: var(--desk-space-2) var(--desk-space-3); border-radius: 8px; border: 1px solid var(--desk-rule); background: var(--desk-surface); font-size: var(--desk-text-small); }
 .studio-anatomy-foot { display: grid; gap: var(--desk-space-3); margin-top: var(--desk-space-4); padding-top: var(--desk-space-4); border-top: 1px solid var(--desk-rule); }
 .studio-anatomy-foot p { margin: 0; }

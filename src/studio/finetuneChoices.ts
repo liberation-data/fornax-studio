@@ -28,20 +28,42 @@ export const BASE_CHOICE = '@base'
 /** A choice's value in a part's radio list: the variant it is, or its file where the plan names no variant. */
 export const choiceValue = (c: Pick<AnatomyChoice, 'variant' | 'file'>): string => c.variant ?? c.file
 
-/** A part's radio list in a plan: each file the repo has for it (one that doesn't fit can't be chosen, and says why), then the base set's. */
-export function choiceOptions(part: Pick<AnatomyPart, 'choices' | 'chosen'>, baseSet: string): { value: string; label: string; description: string; disabled?: boolean }[] {
+/** A file of the repo's for a part that can't be used in its place, and why: folded under the part's choices. */
+export interface RefusedChoice { readonly file: string; readonly label: string; readonly why: string }
+
+/** A part's choices in a plan: the radio list, and the files folded away beneath it as unusable. */
+export interface PartChoices {
+  readonly options: { value: string; label: string; description: string; disabled?: boolean }[]
+  readonly refused: readonly RefusedChoice[]
+}
+
+/**
+ * A part's choices in a plan (fornax-studio#296): the repo's files that can be chosen for it, then the base set's, as the
+ * radio list; the rest (a file that doesn't fit, one no variant names alone) folded away with why, so the useful choices
+ * aren't buried. The one now chosen stays in the list even so, held back with why, so the list always shows the choice.
+ */
+export function choiceOptions(part: Pick<AnatomyPart, 'choices' | 'chosen'>, baseSet: string, selected: string | null = null): PartChoices {
   // a file no variant names alone can't be asked for, unless the plan has chosen it already or it is the part's only
   // file, which the plan takes whatever the variant (so a kept part's can be taken again: kept, the plan chooses none)
   const pickable = (c: AnatomyChoice) => c.fits && (c.variant != null || c.file === part.chosen || part.choices?.length === 1)
-  const files = (part.choices ?? []).map(c => ({
+  // a line of its own, so in sentence case: the backend's reasons are written to follow a file's name on its command line
+  const why = (c: AnatomyChoice) => sentence(!c.fits ? c.why ?? 'doesn’t fit the base set' : 'no variant names it alone, so it can’t be picked here')
+  const label = (c: AnatomyChoice) => c.precision ?? c.file.split('/').pop() ?? c.file
+  const all = part.choices ?? []
+  const listed = all.filter(c => pickable(c) || choiceValue(c) === selected)
+  const options = listed.map(c => ({
     value: choiceValue(c),
-    label: c.precision ?? c.file.split('/').pop() ?? c.file,
-    description: !c.fits ? c.why ?? 'Doesn’t fit the base set'
-      : [c.file.split('/').pop(), c.sizeBytes != null ? bytes(c.sizeBytes) : null, pickable(c) ? null : 'no variant names it alone, so it can’t be picked here'].filter(Boolean).join(' · '),
+    label: label(c),
+    description: pickable(c) ? [c.file.split('/').pop(), c.sizeBytes != null ? bytes(c.sizeBytes) : null].filter(Boolean).join(' · ') : why(c),
     ...(pickable(c) ? {} : { disabled: true }),
   }))
-  return [...files, { value: BASE_CHOICE, label: 'The base set’s', description: `Keeps ${baseSet}’s own file` }]
+  return {
+    options: [...options, { value: BASE_CHOICE, label: 'The base set’s', description: `Keeps ${baseSet}’s own file` }],
+    refused: all.filter(c => !listed.includes(c)).map(c => ({ file: c.file, label: label(c), why: why(c) })),
+  }
 }
+
+const sentence = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /**
  * Which of a part's choices is chosen: the base set's where it is kept; else the file of the variant asked for, which the

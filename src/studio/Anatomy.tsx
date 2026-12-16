@@ -1,16 +1,16 @@
 'use client'
 
-import { Button, RadioGroup, useDesk, useWindowId } from '@liberation-data/desk/react'
+import { Button, Disclosure, RadioGroup, useDesk, useWindowId } from '@liberation-data/desk/react'
 import type { Desk } from '@liberation-data/desk'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { loadAnatomy } from './api'
-import { STACK_DEPTH, alsoWords, corner, drawn, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, SMALL_LEAST, SMALL_NAME_BELOW, endRoom, smallMeasures, study, studyFacts, subtitle, supporting } from './anatomyLayout'
+import { STACK_DEPTH, alsoWords, corner, drawn, fileName, flowWords, layerWords, layout, leafOf, legendWords, modelWords, noteWords, SMALL_LEAST, SMALL_NAME_BELOW, endRoom, smallMeasures, study, studyFacts, subtitle, supporting } from './anatomyLayout'
 import type { Anatomy, AnatomyFacts, AnatomyPart, Plate } from './anatomyLayout'
 import { bytes } from './format'
 import { FinetuneSheet, PlanFooter, choosing, planKey, shownPlan, usePlan } from './Finetune'
 import { choiceOptions, chosenValue, offersFinetune, refusalWords } from './finetuneChoices'
-import type { FinetuneAsk } from './finetuneChoices'
+import type { FinetuneAsk, RefusedChoice } from './finetuneChoices'
 import { isHosted } from './hosted'
 import { getModelsIn } from './modelDownloads'
 import { groupKey } from './modelGroups'
@@ -256,7 +256,8 @@ interface Choose {
 
 /** A set: its parts in a flow, inputs on the left and outputs beyond the parts that make them, each part's note on a leader. */
 function SetPlate({ anatomy, width, scale, choose, small = false }: { anatomy: Anatomy; width: number; scale: number; choose?: Choose; small?: boolean }) {
-  const plate = small ? layout(anatomy, width, scale, smallMeasures(width)) : layout(anatomy, width, scale)
+  const [notes, heights] = useNoteHeights(small ? null : anatomy)
+  const plate = small ? layout(anatomy, width, scale, smallMeasures(width)) : layout(anatomy, width, scale, undefined, heights)
   const id = usePlateId()
   return (
     <div className="studio-anatomy-plate" style={{ height: plate.height }}>
@@ -265,7 +266,7 @@ function SetPlate({ anatomy, width, scale, choose, small = false }: { anatomy: A
         {plate.parts.map(p => (
           <li key={p.part.id}>
             <PartBox part={p.part} box={p.box} small={small} />
-            {!small && <PartNote part={p.part} note={p.note} bands={plate.bands} flows={flowWords(anatomy, p.part.id)} also={supporting(anatomy, p.part.id)}
+            {!small && <PartNote ref={el => { if (el) notes.current.set(p.part.id, el); else notes.current.delete(p.part.id) }} part={p.part} note={p.note} bands={plate.bands} flows={flowWords(anatomy, p.part.id)} also={supporting(anatomy, p.part.id)}
               choose={choose && { ...choose, base: anatomy.base?.set ?? choose.base }} />}
           </li>
         ))}
@@ -276,6 +277,28 @@ function SetPlate({ anatomy, width, scale, choose, small = false }: { anatomy: A
       ))}
     </div>
   )
+}
+
+/**
+ * The notes' heights as drawn, by part id, measured again whenever one changes (a choice folded open, the window's width,
+ * Desk's text scale), so the plate lays its bands out from what the notes really take (fornax-studio#296). Until the notes
+ * are drawn, none: the layout then estimates them. Measured as laid out (offsetHeight), so a scaled window doesn't skew it.
+ */
+function useNoteHeights(anatomy: Anatomy | null): [React.RefObject<Map<string, HTMLElement>>, ReadonlyMap<string, number> | undefined] {
+  const notes = useRef(new Map<string, HTMLElement>())
+  const [heights, setHeights] = useState<ReadonlyMap<string, number>>()
+  useLayoutEffect(() => {
+    if (!anatomy) return
+    const measure = () => {
+      const next = new Map([...notes.current].map(([id, el]) => [id, el.offsetHeight]))
+      setHeights(prev => (prev && prev.size === next.size && [...next].every(([id, h]) => prev.get(id) === h) ? prev : next))
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    for (const el of notes.current.values()) watch.observe(el)
+    return () => watch.disconnect()
+  }, [anatomy])
+  return [notes, heights]
 }
 
 /**
@@ -321,7 +344,8 @@ function PartBox({ part, box, small = false }: { part: AnatomyPart; box: { x: nu
 }
 
 /** A part's note on its leader: what it does, its file, and its precision, size and origin. */
-function PartNote({ part, note, bands, flows, also, choose }: {
+function PartNote({ ref, part, note, bands, flows, also, choose }: {
+  ref?: React.Ref<HTMLDivElement>
   part: AnatomyPart
   note: Plate['parts'][number]['note']
   bands: Plate['bands']
@@ -333,7 +357,7 @@ function PartNote({ part, note, bands, flows, also, choose }: {
   const place = note.band === 'above' ? { bottom: `calc(100% - ${bands.aboveBottom}px)` } : { top: note.anchor.y + 4 }
   const { about, file, figures, origin, disk } = noteWords(part)
   return (
-    <div className="studio-anatomy-note" data-align={note.align} style={{ left: note.x, width: note.width, ...place }}>
+    <div ref={ref} className="studio-anatomy-note" data-align={note.align} style={{ left: note.x, width: note.width, ...place }}>
       {about && <p>{about}</p>}
       {file && <p className="studio-anatomy-file" title={`${part.repo}/${part.file ?? ''}`}>{file}</p>}
       <p className="desk-text-muted">
@@ -343,13 +367,38 @@ function PartNote({ part, note, bands, flows, also, choose }: {
       </p>
       {also.length > 0 && <p className="desk-text-muted">{alsoWords(also)}</p>}
       <p className="studio-sr">{flows}</p>
-      {choose && part.choices && part.choices.length > 0 && (
-        <RadioGroup label={`${part.label} file`} labelHidden options={choiceOptions(part, choose.base)} value={chosenValue(part, choose.keep, choose.variant)}
-          onChange={v => choose.onChoose(part, v)} />
-      )}
+      {choose && part.choices && part.choices.length > 0 && <PartChoices part={part} choose={choose} />}
     </div>
   )
 }
+
+/** In a plan, a part's note's choices: the files that can be used and the base set's, then the rest folded away with why. */
+function PartChoices({ part, choose }: { part: AnatomyPart; choose: Choose }) {
+  const [open, setOpen] = useState(false)
+  const value = chosenValue(part, choose.keep, choose.variant)
+  const { options, refused } = choiceOptions(part, choose.base, value)
+  return (
+    <>
+      <RadioGroup label={`${part.label} file`} labelHidden options={options} value={value} onChange={v => choose.onChoose(part, v)} />
+      {refused.length > 0 && (
+        <Disclosure className="studio-anatomy-refused" label={refusedLabel(refused)} open={open} onOpenChange={setOpen}>
+          <ul>
+            {refused.map(r => (
+              <li key={r.file}>
+                <span>{r.label}</span> <span className="desk-text-muted">{r.why}</span>
+                <span className="studio-anatomy-file">{fileName(r.file)}</span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+    </>
+  )
+}
+
+/** The fold's label: how many of the repo's files for the part can't be used. */
+export const refusedLabel = (refused: readonly RefusedChoice[]): string =>
+  refused.length === 1 ? '1 file that can’t be used here' : `${refused.length} files that can’t be used here`
 
 /** A single file: its layers drawn as a stack of leaves, its facts on leaders at its corners, its file beneath as a legend. */
 function SinglePlate({ anatomy, width, small = false }: { anatomy: Anatomy; width: number; small?: boolean }) {

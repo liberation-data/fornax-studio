@@ -219,17 +219,27 @@ export function edgeToward(b: Box, toward: Point): Point {
   return { x: cx, y: dy >= 0 ? b.y + b.h : b.y }
 }
 
+/** Between a note and the one stacked under it in a column, and above the band's tallest note. */
+export const NOTE_GAP = 16
+
 /**
  * Lays a set's plate out for a width, with the notes' bands as tall as Desk's text scale makes their words: its parts'
- * boxes and notes, its inputs and outputs, and the flows between them.
+ * boxes and notes, its inputs and outputs, and the flows between them. Given the notes' heights as drawn (`heights`, by
+ * part id), the bands are made from them, so no note reaches over the header above the plate nor into the note under it
+ * (fornax-studio#296); until they are drawn, from an estimate of their lines.
  */
-export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outputs'>, width: number, textScale = 1, m: PlateMeasures = PLATE): Plate {
+export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outputs'>, width: number, textScale = 1, m: PlateMeasures = PLATE,
+  heights?: ReadonlyMap<string, number>): Plate {
   const a = { ...whole, parts: drawn(whole) }
   const place = cells(a, Math.min(m.columns, Math.max(1, spine(a).length)))
   // a band is as tall as its tallest note: a plan's notes carry their choices, a row each and one for the base set's
   const tallest = (above: boolean) => Math.max(0, ...a.parts.filter(p => (place.get(p.id)?.row === 0) === above).map(p => (p.choices?.length ? p.choices.length + 1 : 0)))
   const bandOf = (above: boolean) => Math.round((m.noteBand + m.choiceHeight * tallest(above)) * textScale)
-  const band = bandOf(true)
+  const drawnHeight = (id: string) => heights?.get(id) ?? 0
+  // a note above hangs from the band's foot, 24 over its box, so the band is the tallest note's height and that
+  const band = heights
+    ? Math.max(Math.round(m.noteBand * textScale), NOTE_GAP + 24 + Math.max(0, ...a.parts.filter(p => place.get(p.id)?.row === 0).map(p => drawnHeight(p.id))))
+    : bandOf(true)
   const cols = Math.max(1, ...[...place.values()].map(c => c.col + 1))
   const rows = Math.max(1, ...[...place.values()].map(c => c.row + 1))
   const colWidth = (width - 2 * m.gutter) / cols
@@ -238,13 +248,17 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
   const belowTop = rowTop(rows - 1) + m.boxHeight + 72
   // the notes below share one band, so where two rows below the first have a part in one column, theirs stack in it
   const slotHeight = bandOf(false)
-  const slotOf = (c: { row: number; col: number }) => [...place.values()].filter(o => o.col === c.col && o.row > 0 && o.row < c.row).length
-  const slots = Math.max(1, ...[...place.values()].filter(c => c.row > 0).map(c => slotOf(c) + 1))
+  const over = (c: { row: number; col: number }) => [...place.entries()].filter(([, o]) => o.col === c.col && o.row > 0 && o.row < c.row)
+  // drawn, a note below sits under those above it in its column; else each takes an estimated slot
+  const slotTop = (c: { row: number; col: number }) =>
+    heights ? over(c).reduce((sum, [id]) => sum + drawnHeight(id) + NOTE_GAP, 0) : over(c).length * slotHeight
+  const below = [...place.entries()].filter(([, c]) => c.row > 0)
+  const belowHeight = heights ? Math.max(0, ...below.map(([id, c]) => slotTop(c) + drawnHeight(id))) : Math.max(1, ...below.map(([, c]) => over(c).length + 1)) * slotHeight
   const parts = a.parts.flatMap(part => {
     const c = place.get(part.id)
     if (!c) return []
     const box = { x: m.gutter + colWidth * (c.col + 0.5) - boxW / 2, y: rowTop(c.row), w: boxW, h: m.boxHeight }
-    return [{ part, box, row: c.row, col: c.col, note: noteOf(box, c, cols, colWidth, width, band - 24, belowTop + slotOf(c) * slotHeight, m.gutter) }]
+    return [{ part, box, row: c.row, col: c.col, note: noteOf(box, c, cols, colWidth, width, band - 24, belowTop + slotTop(c), m.gutter) }]
   })
   const boxes = new Map(parts.map(p => [p.part.id, p.box]))
   const ends = endsOf(a, boxes, m.endGap)
@@ -252,7 +266,7 @@ export function layout(whole: Pick<Anatomy, 'parts' | 'edges' | 'inputs' | 'outp
   const flows = a.edges.flatMap(e => flowOf(e, at.get(e.from), at.get(e.to)))
   // with no row below the first there are no notes below, nor on a small plate: it ends under its lowest box or end
   const lowest = Math.max(...parts.map(p => p.box.y + p.box.h), ...ends.map(e => e.at.y + 24))
-  const height = rows > 1 && m.notes ? belowTop + slots * slotHeight : lowest + m.endGap
+  const height = rows > 1 && m.notes ? belowTop + belowHeight : lowest + m.endGap
   return { width, height, parts, ends, flows, bands: { aboveBottom: band - 24, belowTop } }
 }
 

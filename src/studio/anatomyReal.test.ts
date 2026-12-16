@@ -136,11 +136,12 @@ describe('the real documents', () => {
       })
 
       if (file.startsWith('plan-')) {
-        it("offers each part's choices with the chosen one among them", () => {
+        it("offers each part's choices with the chosen one among them, every other file listed or folded away", () => {
           for (const p of a.parts.filter(x => (x.choices?.length ?? 0) > 0)) {
-            const options = choiceOptions(p, a.base?.set ?? '')
             const chosen = chosenValue(p, a.keep ?? [])
+            const { options, refused } = choiceOptions(p, a.base?.set ?? '', chosen)
             if (chosen !== null) expect(options.map(o => o.value)).toContain(chosen)
+            expect(options.length - 1 + refused.length, p.id).toBe(p.choices!.length)
             expect(options.at(-1)?.value).toBe(BASE_CHOICE)
             expect(new Set(options.map(o => o.value)).size).toBe(options.length)
             // a part the plan could not choose a file for can be answered with one of the repo's
