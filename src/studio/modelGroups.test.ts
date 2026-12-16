@@ -13,6 +13,8 @@ describe('a model\'s group', () => {
     expect(groupKey('vision:Qwen3-VL-4B')).toBe('qwen3-vl-4b')
     expect(groupKey('chat:acme/x-GGUF:Q4_K_M')).toBe('acme/x-gguf:q4_k_m')
     expect(groupKey('plain')).toBe('plain')
+    // a kept fine-tune is a group of its own, not its base set's (fornax4j#980)
+    expect(groupKey('video:ltx-2.5-distilled+acme/Ink-Tune:q8_0')).toBe('ltx-2.5-distilled+acme/ink-tune:q8_0')
   })
 
   it('holds each kind of a set once, in the list\'s order, where its first kind is listed (fornax-studio#187)', () => {

@@ -206,6 +206,9 @@ describe('a pull', () => {
     expect(pullAfter(going, { event: 'done', data: {} })).toEqual({ state: 'done', name: null })
     expect(pullAfter(going, { event: 'done', data: { id: 'x', files: {}, name: 'ink-tune' } })).toEqual({ state: 'done', name: 'ink-tune' })
     expect(pullAfter(going, { event: 'done', data: { name: 7 } })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: { name: '  ' } })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: null })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: 'done' })).toEqual({ state: 'done', name: null })
   })
 
   it('fails when the stream ends with it still going, and leaves a finished pull as it was', () => {
