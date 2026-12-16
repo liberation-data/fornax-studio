@@ -43,7 +43,7 @@
     "package:linux:installers": "npm run build && electron-builder --linux",
     "package:mac": "npm run build && electron-builder --mac --dir",
     "package:mac:dmg": "npm run build && electron-builder --mac",
-    "test": "vitest run --exclude '**/node_modules/**' --exclude '.next/**'"
+    "test": "vitest run --maxWorkers=4 --exclude '**/node_modules/**' --exclude '.next/**'"
   },
   "dependencies": {
     "@liberation-data/desk": "^0.70.0",
