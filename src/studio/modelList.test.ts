@@ -131,6 +131,11 @@ describe('a server model titled from its reference (fornax-studio#107)', () => {
     expect(servedAs({ id: 'x', name: 'x' })).toBe('')
     expect(servedAs({ id: 'chat:qwen3-0.6b', name: 'Qwen3 0.6B' })).toBe('')
   })
+  it('shows a kept fine-tune\u2019s reference after its short name, and nothing where it is named by the reference (fornax4j#980)', () => {
+    const tune = 'ltx-2.5-distilled+acme/ink-tune:q8_0'
+    expect(servedAs({ id: `video:${tune}`, name: 'ink-tune' })).toBe(` \u00b7 ${tune}`)
+    expect(servedAs({ id: `video:${tune}`, name: tune })).toBe('')
+  })
 })
 
 describe('a server\'s address for the title bar (fornax-studio#236)', () => {

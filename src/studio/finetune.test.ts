@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnatomyView, FinetunePlan, refusedLabel } from './Anatomy'
-import { PlanFooter, browsedRepos, planKey, pullAfter, pullEnded, shownPlan } from './Finetune'
+import { PlanFooter, browsedRepos, planKey, pullAfter, pullEnded, pulledWords, shownPlan } from './Finetune'
 import type { Pull } from './Finetune'
 import { browseFinetunes, planFinetune } from './api'
 import { NOTE_GAP, drawn, layout } from './anatomyLayout'
@@ -203,12 +203,17 @@ describe('a pull', () => {
     expect(going).toEqual({ state: 'pulling', progress })
     expect(pullAfter(going, { event: 'ping', data: {} })).toBe(going)
     expect(pullAfter(going, { event: 'error', data: { message: 'disk full' } })).toEqual({ state: 'failed', why: 'disk full' })
-    expect(pullAfter(going, { event: 'done', data: {} })).toEqual({ state: 'done' })
+    expect(pullAfter(going, { event: 'done', data: {} })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: { id: 'x', files: {}, name: 'ink-tune' } })).toEqual({ state: 'done', name: 'ink-tune' })
+    expect(pullAfter(going, { event: 'done', data: { name: 7 } })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: { name: '  ' } })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: null })).toEqual({ state: 'done', name: null })
+    expect(pullAfter(going, { event: 'done', data: 'done' })).toEqual({ state: 'done', name: null })
   })
 
   it('fails when the stream ends with it still going, and leaves a finished pull as it was', () => {
     expect(pullEnded({ state: 'pulling', progress: null })).toMatchObject({ state: 'failed' })
-    const done: Pull = { state: 'done' }
+    const done: Pull = { state: 'done', name: null }
     expect(pullEnded(done)).toBe(done)
   })
 })
@@ -347,5 +352,12 @@ describe('browsing the Hub\'s fine-tunes of a set', () => {
     expect(browsedRepos({ state: 'reading', last: read })).toEqual([FOUND])
     expect(browsedRepos({ state: 'reading', last: null })).toEqual([])
     expect(browsedRepos({ state: 'failed', why: 'offline' })).toEqual([])
+  })
+})
+
+describe('a fine-tune pulled', () => {
+  it('says the name it runs by in Models, or only that it is there where the backend gave none', () => {
+    expect(pulledWords('ink-tune')).toBe('Pulled. It’s in Models as “ink-tune”.')
+    expect(pulledWords(null)).toBe('Pulled. It’s in Models.')
   })
 })

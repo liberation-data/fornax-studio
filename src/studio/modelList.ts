@@ -37,7 +37,8 @@ export function modelDetail(m: Model, server: string | null | undefined): string
 
 /**
  * The reference a server serves a model as, after its title, when the title isn't it: a model outside the catalogue is
- * titled from its reference (fornax-studio#107), so the whole reference is still to be seen.
+ * titled from its reference (fornax-studio#107), so the whole reference is still to be seen; so is a kept fine-tune, titled by the short
+ * name it was given (fornax4j#980).
  */
 export function servedAs(m: Pick<Model, 'id' | 'name'>): string {
   const colon = m.id.indexOf(':')
