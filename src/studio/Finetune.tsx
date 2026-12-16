@@ -134,14 +134,25 @@ export const planKey = (plan: Pick<Anatomy, 'reference' | 'keep'>): string => `$
 /** A choice of a part, as the plate's notes make it: the ask with it. */
 export const choosing = (ask: FinetuneAsk, setAsk: (a: FinetuneAsk) => void) => (part: AnatomyPart, value: string) => setAsk(choose(ask, part, value))
 
-export type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | null } | { state: 'failed'; why: string } | { state: 'done' }
+/** A fine-tune's pull; once done, the short name the backend gave it to run by (fornax4j#980), null where it gave none. */
+export type Pull = { state: 'idle' } | { state: 'pulling'; progress: PullProgress | null } | { state: 'failed'; why: string } | { state: 'done'; name: string | null }
 
 /** What a pull event makes of the pull; an event that isn't progress, error or done leaves it as it was. */
 export const pullAfter = (pull: Pull, e: StreamEvent): Pull =>
   e.event === 'progress' ? { state: 'pulling', progress: e.data as PullProgress }
     : e.event === 'error' ? { state: 'failed', why: (e.data as PullFailure).message }
-      : e.event === 'done' ? { state: 'done' }
+      : e.event === 'done' ? { state: 'done', name: doneName(e.data) }
         : pull
+
+/** The short name a pull's done event says (fornax4j#980); null from a backend that names none, or a name that isn't text. */
+const doneName = (data: unknown): string | null => {
+  const name = (data as { name?: unknown } | null)?.name
+  return typeof name === 'string' && name.trim() ? name : null
+}
+
+/** What Studio says once a fine-tune is pulled: where it is, by the name it runs by where the backend gave one. */
+export const pulledWords = (name: string | null): string =>
+  name ? `Pulled. It’s in Models as “${name}”.` : 'Pulled. It’s in Models.'
 
 /** A stream that ends with the pull still going said neither done nor error: say so, rather than showing progress for ever. */
 export const pullEnded = (pull: Pull): Pull =>
@@ -186,6 +197,6 @@ export function PlanFooter({ plan, stale, onBack }: { plan: Anatomy; stale: bool
 function PullWords({ pull }: { pull: Pull }) {
   if (pull.state === 'pulling') return <p className="desk-text-small" role="status">{pull.progress ? progressWords(pull.progress) : 'Starting the download…'}</p>
   if (pull.state === 'failed') return <p className="desk-text-small studio-failure" role="alert">Couldn’t pull it: {pull.why}</p>
-  if (pull.state === 'done') return <p className="desk-text-small" role="status">Pulled. It’s in Models under its own name.</p>
+  if (pull.state === 'done') return <p className="desk-text-small" role="status">{pulledWords(pull.name)}</p>
   return null
 }

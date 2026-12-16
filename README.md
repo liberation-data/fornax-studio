@@ -152,7 +152,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   again as the model loads and unloads. On a catalogue set, where Get models is on, **Use a fine-tune…** searches Hugging Face for the set's fine-tunes, each
   with its downloads, likes, licence and whether it is gated (fornax-studio#305), or takes a pasted repo, and reads the one
   chosen against the set's parts (fornax4j#890): each part's note then lists the repo's files for it, one that doesn't fit held back with why, and
-  the base set's; **Pull** downloads what is chosen, once you have accepted the fine-tune's licence. The same plate is drawn
+  the base set's; **Pull** downloads what is chosen, once you have accepted the fine-tune's licence, and gives it a short name
+  to run by (fornax4j#980): Models then lists it by that name, beside its base. The same plate is drawn
   without a browser, as a standalone SVG in light or dark, for the docs (fornax4j#901):
   `npm run --silent anatomy-svg -- anatomy.json [--scheme dark] [--width 1216] > plate.svg`, or `--alt` for its alt text.
 - **Chat**: a conversation streamed token by token, with tokens per second, time to the first token and token counts.
