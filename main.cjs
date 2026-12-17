@@ -447,7 +447,8 @@ app.whenReady().then(async () => {
     await startServer();
   } catch (error) {
     logError('[Electron] Failed to start:', error);
-    dialog.showErrorBox('Fornax4j Studio could not start', `${error.message}\n\nThe log is at ${logPath}.`);
+    // A test run's box would come up on the screen and take focus; the log has the reason.
+    if (!BACKGROUND) dialog.showErrorBox('Fornax4j Studio could not start', `${error.message}\n\nThe log is at ${logPath}.`);
     app.quit();
     return;
   }
