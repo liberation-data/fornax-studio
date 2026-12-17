@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds, serverFinishes } from './format'
 import { DropZone, Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
-import { IMAGE_SIZES, atMost, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsMost, refsTaken, refsToRead, sizeFor } from './pictures'
-import type { RefImage, RefsTaken } from './pictures'
+import { IMAGE_SIZES, naturalSize, readAsDataUrl, refHelp, refProblem, refsMost, refsNext, refsStart, refsTaken, sizeFor } from './pictures'
+import type { RefImage, RefRead, RefsAction, RefsState, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
 
@@ -41,10 +41,9 @@ export function ImageWindow() {
   const model = chosen('image')
   // The model's defaults as they are now, for a drop still being read when the model changes.
   const defaultsNow = useRef(model?.defaults)
-  const mostNow = useRef(refsMost(model?.defaults))
   useEffect(() => {
     defaultsNow.current = model?.defaults
-    mostNow.current = refsMost(model?.defaults)
+    act({ type: 'model', most: refsMost(model?.defaults), taken: refsTaken(model?.defaults, model?.capabilities) })
   }, [model])   // for a drop still being read when the model changes
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
@@ -52,12 +51,22 @@ export function ImageWindow() {
   const [steps, setSteps] = useState(12)
   const [cfg, setCfg] = useState(4)
   const [seed, setSeed] = useState('')
-  const [refs, setRefs] = useState<RefImage[]>([])
-  // The references as they are now, for drops read one after another (each waits for the one before) and the model's
-  // defaults; changed only through putRefs.
-  const refsNow = useRef<RefImage[]>([])
+  // The reference images, as pictures.ts's refsNext has them; the ref is them as they are now, for drops read one after
+  // another (each waits for the one before) and a change of model meanwhile. Changed only through act.
+  const startRefs = refsStart(refsMost(model?.defaults), refsTaken(model?.defaults, model?.capabilities))
+  const [refsState, setRefsState] = useState<RefsState>(startRefs)
+  const refsNow = useRef<RefsState>(startRefs)
+  const act = <F extends File>(action: RefsAction<F>) => {
+    const { read = [], ...next } = refsNext(refsNow.current, action)
+    if (next.refs !== refsNow.current.refs || next.message !== refsNow.current.message
+      || next.most !== refsNow.current.most || next.taken !== refsNow.current.taken) {
+      refsNow.current = next
+      setRefsState(next)
+    }
+    return { ...refsNow.current, read }
+  }
+  const refs = refsState.refs
   const reading = useRef<Promise<void>>(Promise.resolve())
-  const [refTrouble, setRefTrouble] = useState<string | null>(null)
   const typedSize = useRef(false)   // a size the user typed isn't changed to a reference's shape
   const fitTo = (picture: RefImage, d: Record<string, unknown> | undefined) => {
     const size = sizeOf(picture, d)
@@ -85,58 +94,39 @@ export function ImageWindow() {
     if (typeof d.cfg === 'number') setCfg(d.cfg)
     typedSize.current = false
     // References still here from the model before size this one's image too.
-    const first = refsNow.current[0]
+    const first = refsNow.current.refs[0]
     if (first && refsTaken(d, model.capabilities)) fitTo(first, d)
   }, [model])
 
   const taken = refsTaken(model?.defaults, model?.capabilities)
   const most = refsMost(model?.defaults)
   const refsBlock = taken ? refProblem(taken, refs.length, model?.name ?? 'This model', most) : null
-  const putRefs = (next: RefImage[]) => {
-    refsNow.current = next
-    setRefs(next)
-  }
   /**
    * Pictures dropped or chosen, read in the page, as many as there is room for; the first one's shape sizes the image.
    * A drop waits for the one before it, so two quick ones see each other's pictures.
    */
   const addRefs = (files: readonly File[]) => {
     reading.current = reading.current.then(async () => {
-      const { take, problem } = refsToRead(files, refsNow.current.length, mostNow.current)
-      setRefTrouble(problem)
-      const read: RefImage[] = []
-      for (const file of take) {
-        const large = fileTooLarge(file)
-        if (large) {
-          setRefTrouble(large)
-          continue
-        }
+      const pictures: RefRead[] = []
+      for (const file of act({ type: 'dropped', files }).read) {
         try {
           const url = await readAsDataUrl(file)
-          const size = await naturalSize(url)
-          const many = pixelsTooMany(file.name, size.width, size.height)
-          if (many) setRefTrouble(many)
-          else read.push({ name: file.name, url, ...size })
+          pictures.push({ name: file.name, url, ...await naturalSize(url) })
         } catch {
-          setRefTrouble(`${file.name} can't be read as an image.`)
+          pictures.push({ name: file.name, failed: true })
         }
       }
-      const first = read[0]
-      if (!first) return
-      if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, defaultsNow.current)
-      // Only the new ones are cut, if the model changed to a smaller most meanwhile, and that is said.
-      const room = Math.max(0, mostNow.current - refsNow.current.length)
-      if (read.length > room) setRefTrouble(atMost(mostNow.current))
-      putRefs([...refsNow.current, ...read.slice(0, room)])
+      if (!pictures.length) return
+      const before = refsNow.current.refs.length
+      const first = act({ type: 'read', pictures }).refs[0]
+      if (before === 0 && first && !typedSize.current) fitTo(first, defaultsNow.current)
     })
   }
 
   /** A picture taken away; when it was the first, the next one sizes the image, unless a size was typed. */
   const removeRef = (index: number) => {
-    setRefTrouble(null)
-    const next = refsNow.current.filter((_, k) => k !== index)
+    const next = act({ type: 'removed', index }).refs
     if (index === 0 && next[0] && !typedSize.current) fitTo(next[0], model?.defaults)
-    putRefs(next)
   }
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: `Step ${progress.step} of ${progress.steps}` } : null)
@@ -184,7 +174,7 @@ export function ImageWindow() {
       <ModelPicker kind="image" disabled={busy} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
       {taken && (
-        <RefImagesField taken={taken} most={most} refs={refs} busy={busy} problem={refTrouble ?? refsBlock}
+        <RefImagesField taken={taken} most={most} refs={refs} busy={busy} problem={refsState.message ?? refsBlock}
           onAdd={addRefs} onRemove={removeRef} />
       )}
       <div className="studio-pair">

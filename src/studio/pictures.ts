@@ -100,6 +100,71 @@ export function refsToRead<F extends { type: string }>(files: readonly F[], have
   return { take: pictures.slice(0, room), problem }
 }
 
+/** A file dropped or chosen as a reference image, before it is read. */
+export interface RefFile { name: string; type: string; size?: number }
+
+/** A picture read in the page, or one that couldn't be. */
+export type RefRead = RefImage | { name: string; failed: true }
+
+/**
+ * The reference images a window has, with what the model now chosen takes (it may change while pictures are read), and
+ * what the field says of the last change, or null.
+ */
+export interface RefsState { refs: readonly RefImage[]; most: number; taken: RefsTaken; message: string | null }
+
+/** What happens to the reference images. */
+export type RefsAction<F extends RefFile = RefFile> =
+  | { type: 'dropped'; files: readonly F[] }
+  | { type: 'read'; pictures: readonly RefRead[] }
+  | { type: 'removed'; index: number }
+  | { type: 'model'; most: number; taken: RefsTaken }
+  | { type: 'cleared' }
+
+/** No reference images yet, for a model that takes `taken`, at most `most`. */
+export const refsStart = (most: number, taken: RefsTaken): RefsState => ({ refs: [], most, taken, message: null })
+
+/**
+ * The reference images after an action, and what the field says; for a drop, also the files to read (as many as there is
+ * room for, each small enough), whose pictures come back as a 'read'. The pictures already in stay in when the model's
+ * most shrinks: only new ones are cut, and that is said. A change of model that changes nothing is the same state.
+ */
+export function refsNext<F extends RefFile>(state: RefsState, action: RefsAction<F>): RefsState & { read?: F[] } {
+  switch (action.type) {
+    case 'dropped': {
+      if (!state.taken) return { ...state, read: [] }
+      const { take, problem } = refsToRead(action.files, state.refs.length, state.most)
+      let message = problem
+      const read: F[] = []
+      for (const file of take) {
+        const large = file.size == null ? null : fileTooLarge({ name: file.name, size: file.size })
+        if (large) message = large
+        else read.push(file)
+      }
+      return { ...state, message, read }
+    }
+    case 'read': {
+      let message = state.message
+      const good: RefImage[] = []
+      for (const p of action.pictures) {
+        if ('failed' in p) { message = `${p.name} can't be read as an image.`; continue }
+        const many = pixelsTooMany(p.name, p.width, p.height)
+        if (many) message = many
+        else good.push(p)
+      }
+      if (!good.length) return { ...state, message }
+      const room = Math.max(0, state.most - state.refs.length)
+      if (good.length > room) message = atMost(state.most)
+      return { ...state, refs: [...state.refs, ...good.slice(0, room)], message }
+    }
+    case 'removed':
+      return { ...state, refs: state.refs.filter((_, k) => k !== action.index), message: null }
+    case 'model':
+      return action.most === state.most && action.taken === state.taken ? state : { ...state, most: action.most, taken: action.taken }
+    case 'cleared':
+      return { ...state, refs: [], message: null }
+  }
+}
+
 /** What is said when pictures are left out for the model's most. */
 export const atMost = (most: number) => `At most ${most} reference image${most === 1 ? '' : 's'}.`
 
