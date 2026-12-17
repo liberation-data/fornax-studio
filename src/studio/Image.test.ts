@@ -54,7 +54,7 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     : node && typeof node === 'object' && 'props' in node
       ? [node as Node, ...Object.values((node as Node).props).flatMap(p => p && typeof p === 'object' ? all(p) : [])] : []
   const find = (test: (n: Node) => boolean) => all(tree).find(test)!.props as Record<string, unknown>
-  const field = () => find(n => 'onAdd' in n.props) as { refs: { name: string }[]; problem: string | null; onAdd: (f: unknown[]) => void; onRemove: (i: number) => void }
+  const field = () => find(n => 'onAdd' in n.props) as { refs: { name: string }[]; problem: string | null; failed: boolean; onAdd: (f: unknown[]) => void; onRemove: (i: number) => void }
   const labelled = (label: string) => find(n => (n.props as { label?: string }).label === label)
   const size = () => ['Width', 'Height'].map(l => labelled(l).value)
   const type = (label: string, value: number) => { (labelled(label).onChange as (e: unknown) => void)({ target: { value: String(value) } }); render() }
@@ -98,6 +98,7 @@ describe('the image’s size and Generate, as reference images are dropped, remo
   it('waits for an editor’s picture, with the backend’s words, which then sizes the image at the model’s pixels', async () => {
     expect(generate()).toBe(true)
     expect(field().problem).toBe('Qwen-Image-Edit 2511 edits an image: add a reference image')
+    expect(field().failed).toBe(false)   // said as help: nothing has gone wrong yet
     drop('1600x900.png')
     await settle()
     expect(generate()).toBe(false)
@@ -112,6 +113,7 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     await settle()
     expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png', '900x1600.png', '1600x900.png', '800x600.png'])
     expect(field().problem).toBe('At most 4 reference images.')
+    expect(field().failed).toBe(true)
     expect(size()).toEqual([768, 768])
   })
 

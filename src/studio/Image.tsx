@@ -174,7 +174,7 @@ export function ImageWindow() {
       <ModelPicker kind="image" disabled={busy} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
       {taken && (
-        <RefImagesField taken={taken} most={most} refs={refs} busy={busy} problem={refsState.message ?? refsBlock}
+        <RefImagesField taken={taken} most={most} refs={refs} busy={busy} problem={refsState.message ?? refsBlock} failed={refsState.message != null}
           onAdd={addRefs} onRemove={removeRef} />
       )}
       <div className="studio-pair">
@@ -264,12 +264,14 @@ function sizeOf(picture: { width: number; height: number }, d: Record<string, un
  * The image model's reference images: dropped or chosen, one or more, each shown small with a button to take it away.
  * An editor needs one; another may have up to its preset's most.
  */
-function RefImagesField({ taken, most, refs, busy, problem, onAdd, onRemove }: {
+function RefImagesField({ taken, most, refs, busy, problem, failed, onAdd, onRemove }: {
   taken: Exclude<RefsTaken, null>
   most: number
   refs: readonly RefImage[]
   busy: boolean
   problem: string | null
+  /** Whether the problem is what became of a drop (said as an error) rather than what the model still needs (said as help). */
+  failed: boolean
   onAdd: (files: File[]) => void
   onRemove: (index: number) => void
 }) {
@@ -284,7 +286,7 @@ function RefImagesField({ taken, most, refs, busy, problem, onAdd, onRemove }: {
     ;(buttons[Math.min(at, buttons.length - 1)] ?? field.current.querySelector<HTMLElement>('.studio-inspect-drop'))?.focus()
   }, [refs])
   const full = refs.length >= most
-  const label = taken === 'required' ? 'Reference image' : 'Reference images'
+  const label = most === 1 ? 'Reference image' : 'Reference images'
   return (
     <div className="desk-field" ref={field}>
       <span className="desk-label">{label}</span>
@@ -306,7 +308,7 @@ function RefImagesField({ taken, most, refs, busy, problem, onAdd, onRemove }: {
           <span>{refs.length ? 'Drop another here, or click to add more' : 'Drop a PNG or JPEG here, or click to choose'}</span>
         </DropZone>
       )}
-      {problem ? <span className="desk-help studio-failure-inline">{problem}</span> : <span className="desk-help">{refHelp(taken, most)}</span>}
+      <span className={failed ? 'desk-help studio-failure-inline' : 'desk-help'} aria-live="polite">{problem ?? refHelp(taken, most)}</span>
     </div>
   )
 }
