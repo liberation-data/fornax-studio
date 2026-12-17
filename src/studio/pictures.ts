@@ -118,7 +118,6 @@ export type RefsAction<F extends RefFile = RefFile> =
   | { type: 'read'; pictures: readonly RefRead[] }
   | { type: 'removed'; index: number }
   | { type: 'model'; most: number; taken: RefsTaken }
-  | { type: 'cleared' }
 
 /** No reference images yet, for a model that takes `taken`, at most `most`. */
 export const refsStart = (most: number, taken: RefsTaken): RefsState => ({ refs: [], most, taken, message: null })
@@ -126,7 +125,9 @@ export const refsStart = (most: number, taken: RefsTaken): RefsState => ({ refs:
 /**
  * The reference images after an action, and what the field says; for a drop, also the files to read (as many as there is
  * room for, each small enough), whose pictures come back as a 'read'. The pictures already in stay in when the model's
- * most shrinks: only new ones are cut, and that is said. A change of model that changes nothing is the same state.
+ * most shrinks: only new ones are cut, and that is said. Pictures read once the model takes none are let go. When one
+ * drop has several problems, a cut is said over the others (pictures left out unsaid would be lost silently); else the
+ * last one found. A change of model that changes nothing is the same state.
  */
 export function refsNext<F extends RefFile>(state: RefsState, action: RefsAction<F>): RefsState & { read?: F[] } {
   switch (action.type) {
@@ -137,19 +138,19 @@ export function refsNext<F extends RefFile>(state: RefsState, action: RefsAction
       const read: F[] = []
       for (const file of take) {
         const large = file.size == null ? null : fileTooLarge({ name: file.name, size: file.size })
-        if (large) message = large
-        else read.push(file)
+        if (!large) read.push(file)
+        else if (!isCut(message)) message = large
       }
       return { ...state, message, read }
     }
     case 'read': {
+      if (!state.taken) return { ...state, message: null }
       let message = state.message
       const good: RefImage[] = []
       for (const p of action.pictures) {
-        if ('failed' in p) { message = `${p.name} can't be read as an image.`; continue }
-        const many = pixelsTooMany(p.name, p.width, p.height)
-        if (many) message = many
-        else good.push(p)
+        const bad = 'failed' in p ? `${p.name} can't be read as an image.` : pixelsTooMany(p.name, p.width, p.height)
+        if (!bad) good.push(p as RefImage)
+        else if (!isCut(message)) message = bad
       }
       if (!good.length) return { ...state, message }
       const room = Math.max(0, state.most - state.refs.length)
@@ -160,13 +161,14 @@ export function refsNext<F extends RefFile>(state: RefsState, action: RefsAction
       return { ...state, refs: state.refs.filter((_, k) => k !== action.index), message: null }
     case 'model':
       return action.most === state.most && action.taken === state.taken ? state : { ...state, most: action.most, taken: action.taken }
-    case 'cleared':
-      return { ...state, refs: [], message: null }
   }
 }
 
 /** What is said when pictures are left out for the model's most. */
 export const atMost = (most: number) => `At most ${most} reference image${most === 1 ? '' : 's'}.`
+
+/** Whether what the field says is a cut, of any most (the model's may change between a drop and its read). */
+const isCut = (message: string | null) => message != null && /^At most \d+ reference images?\.$/.test(message)
 
 /** Why the image can't be asked for yet, for its reference images; null when it can. */
 export function refProblem(taken: RefsTaken, count: number, modelName: string, most = MAX_REF_IMAGES): string | null {

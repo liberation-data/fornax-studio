@@ -128,7 +128,17 @@ describe('refsNext: the reference images, one action at a time', () => {
       state([], 4, null), { type: 'dropped', files: [file('a.png')] }, [], null, []],
     ['a smaller model: the list kept as it is, said by refProblem',
       state(have(3)), { type: 'model', most: 2, taken: 'required' }, ['in0.png', 'in1.png', 'in2.png'], null],
-    ['cleared', state(have(2), 4, 'optional', 'something'), { type: 'cleared' }, [], null],
+    ['pictures read once the model takes none: let go, and nothing said',
+      state([], 4, null, 'At most 4 reference images.'), { type: 'read', pictures: [pic('a.png')] }, [], null],
+    // When one drop has several problems: a cut is said over the others, else the last one found.
+    ['a drop cut, with a file too large among those kept: the cut is said',
+      state(have(3)), { type: 'dropped', files: [file('huge.png', MAX_PICTURE_BYTES + 1), file('a.png')] }, ['in0.png', 'in1.png', 'in2.png'], 'At most 4 reference images.', []],
+    ['a drop with a GIF and a file too large: the last found is said',
+      state([]), { type: 'dropped', files: [{ name: 'cat.gif', type: 'image/gif' }, file('huge.png', MAX_PICTURE_BYTES + 1)] }, [], 'huge.png is too large: at most 47 MB.', []],
+    ['a drop’s cut, then an unreadable picture in its read: the cut is still said',
+      state(have(3), 4, 'optional', 'At most 4 reference images.'), { type: 'read', pictures: [{ name: 'broken.png', failed: true }] }, ['in0.png', 'in1.png', 'in2.png'], 'At most 4 reference images.'],
+    ['a drop’s cut at a most since grown, then a picture with too many pixels: the cut is still said',
+      state(have(1), 10, 'optional', 'At most 4 reference images.'), { type: 'read', pictures: [pic('9000x9000.png', 9000, 9000)] }, ['in0.png'], 'At most 4 reference images.'],
   ])('%s', (_, before, action, refs, message, read) => {
     const next = refsNext(before, action)
     expect(names(next)).toEqual(refs)
