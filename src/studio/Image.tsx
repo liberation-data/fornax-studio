@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds, serverFinishes } from './format'
 import { DropZone, Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
-import { IMAGE_SIZES, MAX_REF_IMAGES, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
+import { IMAGE_SIZES, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsMost, refsTaken, refsToRead, sizeFor } from './pictures'
 import type { RefImage, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
@@ -41,7 +41,11 @@ export function ImageWindow() {
   const model = chosen('image')
   // The model's defaults as they are now, for a drop still being read when the model changes.
   const defaultsNow = useRef(model?.defaults)
-  useEffect(() => { defaultsNow.current = model?.defaults }, [model])   // for a drop still being read when the model changes
+  const mostNow = useRef(refsMost(model?.defaults))
+  useEffect(() => {
+    defaultsNow.current = model?.defaults
+    mostNow.current = refsMost(model?.defaults)
+  }, [model])   // for a drop still being read when the model changes
   const [prompt, setPrompt] = useState('A neon sign that says FORNAX over a bakery at night, rain on the window')
   const [width, setWidth] = useState(768)
   const [height, setHeight] = useState(768)
@@ -82,11 +86,12 @@ export function ImageWindow() {
     typedSize.current = false
     // References still here from the model before size this one's image too.
     const first = refsNow.current[0]
-    if (first && refsTaken(d)) fitTo(first, d)
+    if (first && refsTaken(d, model.capabilities)) fitTo(first, d)
   }, [model])
 
-  const taken = refsTaken(model?.defaults)
-  const refsBlock = taken ? refProblem(taken, refs.length, model?.name ?? 'This model') : null
+  const taken = refsTaken(model?.defaults, model?.capabilities)
+  const most = refsMost(model?.defaults)
+  const refsBlock = taken ? refProblem(taken, refs.length, model?.name ?? 'This model', most) : null
   const putRefs = (next: RefImage[]) => {
     refsNow.current = next
     setRefs(next)
@@ -97,7 +102,7 @@ export function ImageWindow() {
    */
   const addRefs = (files: readonly File[]) => {
     reading.current = reading.current.then(async () => {
-      const { take, problem } = refsToRead(files, refsNow.current.length)
+      const { take, problem } = refsToRead(files, refsNow.current.length, mostNow.current)
       setRefTrouble(problem)
       const read: RefImage[] = []
       for (const file of take) {
@@ -119,7 +124,7 @@ export function ImageWindow() {
       const first = read[0]
       if (!first) return
       if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, defaultsNow.current)
-      putRefs([...refsNow.current, ...read].slice(0, MAX_REF_IMAGES))
+      putRefs([...refsNow.current, ...read].slice(0, mostNow.current))
     })
   }
 
@@ -176,7 +181,7 @@ export function ImageWindow() {
       <ModelPicker kind="image" disabled={busy} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
       {taken && (
-        <RefImagesField taken={taken} refs={refs} busy={busy} problem={refTrouble ?? (refs.length ? null : refsBlock)}
+        <RefImagesField taken={taken} most={most} refs={refs} busy={busy} problem={refTrouble ?? refsBlock}
           onAdd={addRefs} onRemove={removeRef} />
       )}
       <div className="studio-pair">
@@ -264,10 +269,11 @@ function sizeOf(picture: { width: number; height: number }, d: Record<string, un
 
 /**
  * The image model's reference images: dropped or chosen, one or more, each shown small with a button to take it away.
- * An editor needs one; another may have up to MAX_REF_IMAGES.
+ * An editor needs one; another may have up to its preset's most.
  */
-function RefImagesField({ taken, refs, busy, problem, onAdd, onRemove }: {
+function RefImagesField({ taken, most, refs, busy, problem, onAdd, onRemove }: {
   taken: Exclude<RefsTaken, null>
+  most: number
   refs: readonly RefImage[]
   busy: boolean
   problem: string | null
@@ -284,7 +290,7 @@ function RefImagesField({ taken, refs, busy, problem, onAdd, onRemove }: {
     const buttons = field.current.querySelectorAll<HTMLElement>('.studio-ref-remove')
     ;(buttons[Math.min(at, buttons.length - 1)] ?? field.current.querySelector<HTMLElement>('.studio-inspect-drop'))?.focus()
   }, [refs])
-  const full = refs.length >= MAX_REF_IMAGES
+  const full = refs.length >= most
   const label = taken === 'required' ? 'Reference image' : 'Reference images'
   return (
     <div className="desk-field" ref={field}>
@@ -307,7 +313,7 @@ function RefImagesField({ taken, refs, busy, problem, onAdd, onRemove }: {
           <span>{refs.length ? 'Drop another here, or click to add more' : 'Drop a PNG or JPEG here, or click to choose'}</span>
         </DropZone>
       )}
-      {problem ? <span className="desk-help studio-failure-inline">{problem}</span> : <span className="desk-help">{refHelp(taken)}</span>}
+      {problem ? <span className="desk-help studio-failure-inline">{problem}</span> : <span className="desk-help">{refHelp(taken, most)}</span>}
     </div>
   )
 }

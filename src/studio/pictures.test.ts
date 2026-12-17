@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { imageRequest } from './Image'
 import { DropZone } from './parts'
-import { IMAGE_SIZES, MAX_PICTURE_BYTES, MAX_REF_IMAGES, fileTooLarge, pixelsTooMany, refHelp, refProblem, refsTaken, refsToRead, sizeFor } from './pictures'
+import { IMAGE_SIZES, MAX_PICTURE_BYTES, MAX_REF_IMAGES, fileTooLarge, pixelsTooMany, refHelp, refProblem, refsMost, refsTaken, refsToRead, sizeFor } from './pictures'
 
 const FORM = { prompt: ' make it night ', width: 1024, height: 768, steps: 20, cfg: 2.5, seed: '' }
 
@@ -14,6 +14,25 @@ describe('reference images', () => {
     expect(refsTaken({ steps: 8 })).toBeNull()
     expect(refsTaken(undefined)).toBeNull()
     expect(refsTaken({ refImages: 'yes' })).toBeNull()
+  })
+
+  it('are taken by a server’s model with no preset here as its traits there say, as the backend tells it', () => {
+    expect(refsTaken({}, ['image_edit'])).toBe('required')
+    expect(refsTaken({}, ['image', 'image_edit'])).toBe('optional')
+    expect(refsTaken({}, ['image'])).toBeNull()
+    expect(refsTaken(undefined, ['image_edit'])).toBe('required')
+    expect(refsTaken({ refImages: '' }, ['image', 'image_edit'])).toBeNull()
+    expect(refsTaken({ refImages: 'required' }, ['image', 'image_edit'])).toBe('required')
+  })
+
+  it('are at most the preset’s own number, else four', () => {
+    expect(refsMost({ maxRefImages: 3 })).toBe(3)
+    expect(refsMost({ maxRefImages: 10 })).toBe(10)
+    expect(refsMost({})).toBe(MAX_REF_IMAGES)
+    expect(refsMost(undefined)).toBe(MAX_REF_IMAGES)
+    expect(refsToRead([{ type: 'image/png' }, { type: 'image/png' }], 2, 3)).toEqual({ take: [{ type: 'image/png' }], problem: 'At most 3 reference images.' })
+    expect(refProblem('required', 4, 'Qwen-Image-Edit 2511', 3)).toBe('At most 3 reference images.')
+    expect(refHelp('optional', 10)).toMatch(/^Optional: up to 10/)
   })
 
   it('are needed by an editor, with the backend’s words, and at most four', () => {

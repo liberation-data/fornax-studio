@@ -64,8 +64,9 @@ describe('the image’s size and Generate, as reference images are dropped, remo
   const drop = (...names: string[]) => { field().onAdd(names.map(png)); render() }
   const settle = async () => { await new Promise(r => setTimeout(r, 0)); render() }
   const remove = (i: number) => { field().onRemove(i); render() }
-  const model = (id: string, refImages: string, width = 1024, height = 1024) => {
-    const m = { id, name: id, defaults: { width, height, refImages }, sizeBytes: 1, loaded: false }
+  const model = (id: string, refImages: string, width = 1024, height = 1024, more: Record<string, unknown> = {}) =>
+    chosen({ id, name: id, defaults: { width, height, refImages, ...more }, sizeBytes: 1, loaded: false })
+  const chosen = (m: Record<string, unknown>) => {
     studio.current = { chosen: () => m, refresh: () => {} }
     render()
   }
@@ -112,6 +113,31 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png', '900x1600.png', '1600x900.png', '800x600.png'])
     expect(field().problem).toBe('At most 4 reference images.')
     expect(size()).toEqual([768, 768])
+  })
+
+  it('holds to the preset’s own most, and says so when a change of model leaves too many', async () => {
+    model('Qwen-Image-Edit 2511', 'required', 1024, 1024, { maxRefImages: 3 })
+    drop('1024x1024.png', '900x1600.png', '1600x900.png', '800x600.png')
+    await settle()
+    expect(field().refs).toHaveLength(3)
+    expect(field().problem).toBe('At most 3 reference images.')
+    model('FLUX 3 Image Klein', 'optional', 1024, 1024, { maxRefImages: 10 })
+    drop('600x800.png', '640x480.png')
+    await settle()
+    expect(field().refs).toHaveLength(5)
+    expect(generate()).toBe(false)
+    model('Qwen-Image-Edit 2511', 'required', 1024, 1024, { maxRefImages: 3 })
+    expect(generate()).toBe(true)
+    expect(field().problem).toBe('At most 3 reference images.')
+  })
+
+  it('takes them for a server’s model none of the presets here, as its traits there say', async () => {
+    chosen({ id: 'image:org/editor', name: 'org/editor', defaults: {}, capabilities: ['image_edit'], sizeBytes: 1, loaded: true })
+    expect(generate()).toBe(true)
+    expect(field().problem).toBe('org/editor edits an image: add a reference image')
+    drop('1024x1024.png')
+    await settle()
+    expect(generate()).toBe(false)
   })
 
   it('takes the next one’s shape when the first is removed, unless a size was typed', async () => {

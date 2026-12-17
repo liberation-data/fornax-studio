@@ -58,42 +58,60 @@ export function sizeFor(w: number, h: number, area: number, limits: SizeLimits =
   return best
 }
 
-/** The most reference images an image request may send, as the backend has it. */
+/**
+ * The most reference images an image request may send to a model whose preset doesn't say how many ("maxRefImages"),
+ * as the backend has it.
+ */
 export const MAX_REF_IMAGES = 4
 
 /** A reference image the user gave: its name, its data: URL, and its size. */
 export interface RefImage { name: string; url: string; width: number; height: number }
 
-/** Whether an image model takes reference images, from its preset: it needs one (an editor), may have some, or takes none. */
+/** Whether an image model takes reference images: it needs one (an editor), may have some, or takes none. */
 export type RefsTaken = 'required' | 'optional' | null
 
-export function refsTaken(defaults: Record<string, unknown> | undefined): RefsTaken {
+/**
+ * Whether an image model takes reference images, from its preset; for a server's model that is none of this computer's
+ * presets, from its traits there, as the backend tells it: `image_edit` alone needs one, with `image` may have some.
+ */
+export function refsTaken(defaults: Record<string, unknown> | undefined, capabilities?: readonly string[]): RefsTaken {
   const r = defaults?.refImages
-  return r === 'required' || r === 'optional' ? r : null
+  if (r === 'required' || r === 'optional') return r
+  if (defaults && 'refImages' in defaults) return null
+  if (!capabilities?.includes('image_edit')) return null
+  return capabilities.includes('image') ? 'optional' : 'required'
+}
+
+/** The most reference images a model takes in one request: its preset's "maxRefImages", else MAX_REF_IMAGES. */
+export function refsMost(defaults: Record<string, unknown> | undefined): number {
+  const most = defaults?.maxRefImages
+  return typeof most === 'number' && most > 0 ? most : MAX_REF_IMAGES
 }
 
 /**
  * Of the files dropped or chosen, the ones to read as reference images when `have` are already in: PNGs and JPEGs, as
- * many as there is room for; and what to say of the rest, or null.
+ * many as there is room for (of `most`); and what to say of the rest, or null.
  */
-export function refsToRead<F extends { type: string }>(files: readonly F[], have: number): { take: F[]; problem: string | null } {
+export function refsToRead<F extends { type: string }>(files: readonly F[], have: number, most = MAX_REF_IMAGES): { take: F[]; problem: string | null } {
   const pictures = files.filter(f => /^image\/(png|jpeg)$/.test(f.type))
-  const room = Math.max(0, MAX_REF_IMAGES - have)
-  const problem = pictures.length > room ? `At most ${MAX_REF_IMAGES} reference images.`
+  const room = Math.max(0, most - have)
+  const problem = pictures.length > room ? atMost(most)
     : pictures.length < files.length ? 'A PNG or JPEG, please.' : null
   return { take: pictures.slice(0, room), problem }
 }
 
+const atMost = (most: number) => `At most ${most} reference image${most === 1 ? '' : 's'}.`
+
 /** Why the image can't be asked for yet, for its reference images; null when it can. */
-export function refProblem(taken: RefsTaken, count: number, modelName: string): string | null {
+export function refProblem(taken: RefsTaken, count: number, modelName: string, most = MAX_REF_IMAGES): string | null {
   if (taken === 'required' && count === 0) return `${modelName} edits an image: add a reference image`
-  if (count > MAX_REF_IMAGES) return `At most ${MAX_REF_IMAGES} reference images.`
+  if (count > most) return atMost(most)
   return null
 }
 
 /** What the field says under it, before any problem. */
-export function refHelp(taken: RefsTaken): string {
+export function refHelp(taken: RefsTaken, most = MAX_REF_IMAGES): string {
   return taken === 'required'
     ? 'The picture to edit, as a PNG or JPEG; the prompt says what to change. The image takes its shape.'
-    : `Optional: up to ${MAX_REF_IMAGES} PNGs or JPEGs to draw from. The image takes the first one's shape.`
+    : `Optional: up to ${most} PNGs or JPEGs to draw from. The image takes the first one's shape.`
 }
