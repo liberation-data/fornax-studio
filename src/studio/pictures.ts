@@ -113,5 +113,6 @@ export function refProblem(taken: RefsTaken, count: number, modelName: string, m
 export function refHelp(taken: RefsTaken, most = MAX_REF_IMAGES): string {
   return taken === 'required'
     ? 'The picture to edit, as a PNG or JPEG; the prompt says what to change. The image takes its shape.'
-    : `Optional: up to ${most} PNGs or JPEGs to draw from. The image takes the first one's shape.`
+    : most === 1 ? 'Optional: a PNG or JPEG to draw from. The image takes its shape.'
+      : `Optional: up to ${most} PNGs or JPEGs to draw from. The image takes the first one's shape.`
 }

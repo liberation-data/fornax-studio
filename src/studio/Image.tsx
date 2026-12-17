@@ -124,7 +124,8 @@ export function ImageWindow() {
       const first = read[0]
       if (!first) return
       if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, defaultsNow.current)
-      putRefs([...refsNow.current, ...read].slice(0, mostNow.current))
+      // Only the new ones are cut, if the model changed to a smaller most meanwhile.
+      putRefs([...refsNow.current, ...read.slice(0, Math.max(0, mostNow.current - refsNow.current.length))])
     })
   }
 

@@ -33,6 +33,7 @@ describe('reference images', () => {
     expect(refsToRead([{ type: 'image/png' }, { type: 'image/png' }], 2, 3)).toEqual({ take: [{ type: 'image/png' }], problem: 'At most 3 reference images.' })
     expect(refProblem('required', 4, 'Qwen-Image-Edit 2511', 3)).toBe('At most 3 reference images.')
     expect(refHelp('optional', 10)).toMatch(/^Optional: up to 10/)
+    expect(refHelp('optional', 1)).toBe('Optional: a PNG or JPEG to draw from. The image takes its shape.')
   })
 
   it('are needed by an editor, with the backend’s words, and at most four', () => {
