@@ -73,8 +73,8 @@ describe('refsNext: the reference images, one action at a time', () => {
   const pic = (name: string, width = 1024, height = 1024): RefImage => ({ name, url: `data:${name}`, width, height })
   const file = (name: string, size = 1000) => ({ name, type: 'image/png', size })
   const have = (n: number) => Array.from({ length: n }, (_, i) => pic(`in${i}.png`))
-  const state = (refs: RefImage[], most = MAX_REF_IMAGES, taken: RefsTaken = 'optional', message: string | null = null): RefsState =>
-    ({ refs, most, taken, message })
+  const state = (refs: RefImage[], most = MAX_REF_IMAGES, taken: RefsTaken = 'optional', message: string | null = null, cut = false): RefsState =>
+    ({ refs, most, taken, message, cut })
   const names = (s: { refs: readonly RefImage[] }) => s.refs.map(r => r.name)
 
   // The model's own most (its preset's maxRefImages, else four) and whether it takes them, as refsStart is given them.
@@ -88,7 +88,7 @@ describe('refsNext: the reference images, one action at a time', () => {
     ['a server model, no traits', {}, [], MAX_REF_IMAGES, null],
   ] as const)('%s: at most %#', (_, defaults, capabilities, most, taken) => {
     const start = refsStart(refsMost(defaults), refsTaken(defaults, capabilities))
-    expect(start).toEqual({ refs: [], most, taken, message: null })
+    expect(start).toEqual({ refs: [], most, taken, message: null, cut: false })
     const files = Array.from({ length: most + 2 }, (_, i) => file(`${i}.png`))
     const dropped = refsNext(start, { type: 'dropped', files })
     if (!taken) {
@@ -136,9 +136,9 @@ describe('refsNext: the reference images, one action at a time', () => {
     ['a drop with a GIF and a file too large: the last found is said',
       state([]), { type: 'dropped', files: [{ name: 'cat.gif', type: 'image/gif' }, file('huge.png', MAX_PICTURE_BYTES + 1)] }, [], 'huge.png is too large: at most 47 MB.', []],
     ['a drop’s cut, then an unreadable picture in its read: the cut is still said',
-      state(have(3), 4, 'optional', 'At most 4 reference images.'), { type: 'read', pictures: [{ name: 'broken.png', failed: true }] }, ['in0.png', 'in1.png', 'in2.png'], 'At most 4 reference images.'],
+      state(have(3), 4, 'optional', 'At most 4 reference images.', true), { type: 'read', pictures: [{ name: 'broken.png', failed: true }] }, ['in0.png', 'in1.png', 'in2.png'], 'At most 4 reference images.'],
     ['a drop’s cut at a most since grown, then a picture with too many pixels: the cut is still said',
-      state(have(1), 10, 'optional', 'At most 4 reference images.'), { type: 'read', pictures: [pic('9000x9000.png', 9000, 9000)] }, ['in0.png'], 'At most 4 reference images.'],
+      state(have(1), 10, 'optional', 'At most 4 reference images.', true), { type: 'read', pictures: [pic('9000x9000.png', 9000, 9000)] }, ['in0.png'], 'At most 4 reference images.'],
   ])('%s', (_, before, action, refs, message, read) => {
     const next = refsNext(before, action)
     expect(names(next)).toEqual(refs)

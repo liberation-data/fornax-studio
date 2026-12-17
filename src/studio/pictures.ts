@@ -107,10 +107,10 @@ export interface RefFile { name: string; type: string; size?: number }
 export type RefRead = RefImage | { name: string; failed: true }
 
 /**
- * The reference images a window has, with what the model now chosen takes (it may change while pictures are read), and
- * what the field says of the last change, or null.
+ * The reference images a window has, with what the model now chosen takes (it may change while pictures are read), what
+ * the field says of the last change, or null, and whether that is a cut (pictures left out for the most).
  */
-export interface RefsState { refs: readonly RefImage[]; most: number; taken: RefsTaken; message: string | null }
+export interface RefsState { refs: readonly RefImage[]; most: number; taken: RefsTaken; message: string | null; cut: boolean }
 
 /** What happens to the reference images. */
 export type RefsAction<F extends RefFile = RefFile> =
@@ -120,7 +120,7 @@ export type RefsAction<F extends RefFile = RefFile> =
   | { type: 'model'; most: number; taken: RefsTaken }
 
 /** No reference images yet, for a model that takes `taken`, at most `most`. */
-export const refsStart = (most: number, taken: RefsTaken): RefsState => ({ refs: [], most, taken, message: null })
+export const refsStart = (most: number, taken: RefsTaken): RefsState => ({ refs: [], most, taken, message: null, cut: false })
 
 /**
  * The reference images after an action, and what the field says; for a drop, also the files to read (as many as there is
@@ -135,30 +135,31 @@ export function refsNext<F extends RefFile>(state: RefsState, action: RefsAction
       if (!state.taken) return { ...state, read: [] }
       const { take, problem } = refsToRead(action.files, state.refs.length, state.most)
       let message = problem
+      const cut = problem === atMost(state.most)
       const read: F[] = []
       for (const file of take) {
         const large = file.size == null ? null : fileTooLarge({ name: file.name, size: file.size })
         if (!large) read.push(file)
-        else if (!isCut(message)) message = large
+        else if (!cut) message = large
       }
-      return { ...state, message, read }
+      return { ...state, message, cut, read }
     }
     case 'read': {
-      if (!state.taken) return { ...state, message: null }
-      let message = state.message
+      if (!state.taken) return { ...state, message: null, cut: false }
+      let { message, cut } = state
       const good: RefImage[] = []
       for (const p of action.pictures) {
         const bad = 'failed' in p ? `${p.name} can't be read as an image.` : pixelsTooMany(p.name, p.width, p.height)
         if (!bad) good.push(p as RefImage)
-        else if (!isCut(message)) message = bad
+        else if (!cut) message = bad
       }
-      if (!good.length) return { ...state, message }
+      if (!good.length) return { ...state, message, cut }
       const room = Math.max(0, state.most - state.refs.length)
-      if (good.length > room) message = atMost(state.most)
-      return { ...state, refs: [...state.refs, ...good.slice(0, room)], message }
+      if (good.length > room) { message = atMost(state.most); cut = true }
+      return { ...state, refs: [...state.refs, ...good.slice(0, room)], message, cut }
     }
     case 'removed':
-      return { ...state, refs: state.refs.filter((_, k) => k !== action.index), message: null }
+      return { ...state, refs: state.refs.filter((_, k) => k !== action.index), message: null, cut: false }
     case 'model':
       return action.most === state.most && action.taken === state.taken ? state : { ...state, most: action.most, taken: action.taken }
   }
@@ -166,9 +167,6 @@ export function refsNext<F extends RefFile>(state: RefsState, action: RefsAction
 
 /** What is said when pictures are left out for the model's most. */
 export const atMost = (most: number) => `At most ${most} reference image${most === 1 ? '' : 's'}.`
-
-/** Whether what the field says is a cut, of any most (the model's may change between a drop and its read). */
-const isCut = (message: string | null) => message != null && /^At most \d+ reference images?\.$/.test(message)
 
 /** Why the image can't be asked for yet, for its reference images; null when it can. */
 export function refProblem(taken: RefsTaken, count: number, modelName: string, most = MAX_REF_IMAGES): string | null {

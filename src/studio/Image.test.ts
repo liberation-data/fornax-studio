@@ -173,6 +173,25 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     expect(size()).toEqual([1024, 576])
   })
 
+  it('lets go a picture read once a model that takes none is chosen, keeping that model’s size', async () => {
+    const reads: (() => void)[] = []
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload = () => {}
+      readAsDataURL(file: { name: string }) { this.result = file.name; reads.push(() => this.onload()) }
+    })
+    drop('1600x900.png')
+    await settle()
+    model('Z-Image Turbo', '', 768, 768)
+    reads.shift()!()
+    await settle()
+    expect(size()).toEqual([768, 768])
+    expect(all(tree).some(n => 'onAdd' in n.props)).toBe(false)
+    model('Qwen-Image-Edit 2511', 'required')
+    expect(field().refs).toEqual([])
+    expect(size()).toEqual([1024, 1024])
+  })
+
   it('keeps the pictures already in when a model with a smaller most is chosen while one more is read, and says so', async () => {
     const reads: (() => void)[] = []
     vi.stubGlobal('FileReader', class {

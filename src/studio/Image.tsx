@@ -59,7 +59,7 @@ export function ImageWindow() {
   const act = <F extends File>(action: RefsAction<F>) => {
     const { read = [], ...next } = refsNext(refsNow.current, action)
     if (next.refs !== refsNow.current.refs || next.message !== refsNow.current.message
-      || next.most !== refsNow.current.most || next.taken !== refsNow.current.taken) {
+      || next.cut !== refsNow.current.cut || next.most !== refsNow.current.most || next.taken !== refsNow.current.taken) {
       refsNow.current = next
       setRefsState(next)
     }
