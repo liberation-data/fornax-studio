@@ -173,6 +173,33 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     expect(size()).toEqual([1024, 576])
   })
 
+  it('keeps the pictures already in when a model with a smaller most is chosen while one more is read, and says so', async () => {
+    const reads: (() => void)[] = []
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload = () => {}
+      readAsDataURL(file: { name: string }) { this.result = file.name; reads.push(() => this.onload()) }
+    })
+    const held = async (most: number) => {
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { maxRefImages: 4 })
+      while (field().refs.length) remove(0)
+      drop('1024x1024.png', '900x1600.png', '1600x900.png')
+      await settle()
+      while (reads.length) { reads.shift()!(); await settle() }
+      drop('800x600.png')
+      await settle()
+      model('Smaller', 'optional', 1024, 1024, { maxRefImages: most })
+      reads.shift()!()
+      await settle()
+    }
+    await held(3)
+    expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png', '900x1600.png', '1600x900.png'])
+    expect(field().problem).toBe('At most 3 reference images.')
+    await held(2)
+    expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png', '900x1600.png', '1600x900.png'])
+    expect(field().problem).toBe('At most 2 reference images.')
+  })
+
   it('refuses a picture too large for the backend, in its words, before sending', async () => {
     drop('9000x9000.png', '1024x1024.png')
     await settle()

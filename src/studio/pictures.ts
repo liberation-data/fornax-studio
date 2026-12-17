@@ -100,7 +100,8 @@ export function refsToRead<F extends { type: string }>(files: readonly F[], have
   return { take: pictures.slice(0, room), problem }
 }
 
-const atMost = (most: number) => `At most ${most} reference image${most === 1 ? '' : 's'}.`
+/** What is said when pictures are left out for the model's most. */
+export const atMost = (most: number) => `At most ${most} reference image${most === 1 ? '' : 's'}.`
 
 /** Why the image can't be asked for yet, for its reference images; null when it can. */
 export function refProblem(taken: RefsTaken, count: number, modelName: string, most = MAX_REF_IMAGES): string | null {

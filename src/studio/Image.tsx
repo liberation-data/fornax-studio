@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds, serverFinishes } from './format'
 import { DropZone, Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
-import { IMAGE_SIZES, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsMost, refsTaken, refsToRead, sizeFor } from './pictures'
+import { IMAGE_SIZES, atMost, fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, refHelp, refProblem, refsMost, refsTaken, refsToRead, sizeFor } from './pictures'
 import type { RefImage, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
@@ -124,8 +124,10 @@ export function ImageWindow() {
       const first = read[0]
       if (!first) return
       if (refsNow.current.length === 0 && !typedSize.current) fitTo(first, defaultsNow.current)
-      // Only the new ones are cut, if the model changed to a smaller most meanwhile.
-      putRefs([...refsNow.current, ...read.slice(0, Math.max(0, mostNow.current - refsNow.current.length))])
+      // Only the new ones are cut, if the model changed to a smaller most meanwhile, and that is said.
+      const room = Math.max(0, mostNow.current - refsNow.current.length)
+      if (read.length > room) setRefTrouble(atMost(mostNow.current))
+      putRefs([...refsNow.current, ...read.slice(0, room)])
     })
   }
 
