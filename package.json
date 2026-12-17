@@ -111,7 +111,8 @@
         "--replaces",
         "kiln-studio",
         "--conflicts",
-        "kiln-studio"
+        "kiln-studio",
+        "build/linux/installed-by-package.deb=/usr/share/fornax-studio/installed-by-package"
       ]
     },
     "rpm": {
@@ -136,7 +137,8 @@
         "--replaces",
         "kiln-studio",
         "--rpm-posttrans",
-        "build/linux/posttrans.sh"
+        "build/linux/posttrans.sh",
+        "build/linux/installed-by-package.rpm=/usr/share/fornax-studio/installed-by-package"
       ]
     },
     "mac": {
@@ -172,6 +174,7 @@
       "app-menu.cjs",
       "app-theme.cjs",
       "other-apps.cjs",
+      "package-install.cjs",
       "about.cjs",
       "log.cjs",
       "external-links.cjs",
