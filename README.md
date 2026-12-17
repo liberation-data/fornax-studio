@@ -348,6 +348,7 @@ Settings, from the environment:
 | `FORNAX_CLI_HOME` | for `npm run server:build`: the Fornax checkout to build the fornax command from (default `FORNAX_HOME`) |
 | `FORNAX_STUDIO_JAR`, `FORNAX_LIBRARY_PATH`, `FORNAX_STUDIO_JAVA` | to run another backend jar, libraries or Java (`FORNAX_STUDIO_JAVA` before `server/jre`; hosted, the launch's `java` sets it) |
 | `PORT`, `FORNAX_STUDIO_PORT` | the page's and the backend's ports (5190, 5191) |
+| `FORNAX_STUDIO_TEST_WINDOWS` | `background`: the window opens without focus, small, at the bottom right (set by `npm run electron:test` where there's no Xvfb; unpackaged builds only) |
 | `FORNAX_STUDIO_SECRET` | set by the app each launch; when set, the backend answers only requests that carry it, and the studio's server adds it |
 | `FORNAX_STUDIO_ENGINE` | `server` runs every model on a Fornax4j Server inside the backend, on loopback (fornax4j#728; off by default, and never hosted), as Settings → Other apps' switch does; `studio` runs them in Studio's own pool. Either wins over the switch. Not with `FORNAX_SERVER`. Other apps on this computer reach it with a key the app makes, kept encrypted by the OS keychain beside the Hub token, whose hash it writes to `<home>/server/keys` (0600) before the backend starts; revoking it (`studio-apps`) makes the app make a new one at the next start. Settings → Other apps gives the address and copies the key. With no keychain, or where the server would refuse the file (a folder on its path that group or others may write), it writes none and says why in the log; Studio still runs, unless such a file is already there, which the server refuses, and the backend with it |
 
@@ -385,6 +386,12 @@ npm test                                   # the page's helpers, the proxy, how 
 ./gradlew :fornax-studio-server:test         # in the Fornax checkout: every route, over HTTP, with the engines stubbed
 FORNAX_STUDIO_E2E_JAR=<jar> FORNAX_LIBRARY_PATH=<native> npx vitest run server-keys.e2e.test.mjs   # the keys file and the Hugging Face token against a real backend (FORNAX_STUDIO_ENGINE=server); npm test skips it without these
 ```
+
+To start the app for a test or a check, use `npm run electron:test`, not `npm run electron`. On Linux it runs under
+Xvfb (`xorg-x11-server-Xvfb` on Fedora, `xvfb` on Ubuntu), so no window appears on anyone's screen. Without Xvfb, as on
+macOS, it warns and sets `FORNAX_STUDIO_TEST_WINDOWS=background`: the window opens without taking focus, small, at the
+bottom right, and a second launch doesn't bring it forward. Only an unpackaged build reads that flag. A run that's meant
+to be seen uses `npm run electron`.
 
 `checks.yml` runs `npm run typecheck` and `npm test` on every pull request and on main. Among them, `file-names.test.mjs`
 fails on tracked paths that differ only in case (such as `Inspect.tsx` and `inspect.ts`), which a case-blind file system,
