@@ -513,6 +513,33 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     expect(generateOff()).toBe(true)
     expect(all(tree).filter(isNote)).toHaveLength(1)
   })
+  it('is removed with its Remove, and one still being read is dropped, neither sent', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(1024, 1024)
+    remove()
+    expect(await generate()).not.toHaveProperty('endImage')
+    await chooseEnd(1024, 1024)
+    await pickEnd(448, 672)   // a change, still being read
+    remove()
+    await read()
+    expect(all(tree).some(n => (n.props as { alt?: string }).alt?.startsWith('End frame'))).toBe(false)
+    expect(await generate()).not.toHaveProperty('endImage')
+  })
+  it('isn’t taken from an end frame the backend would refuse as too large, saying so before sending', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(9000, 9000)
+    expect(size()).toEqual([672, 448])
+    expect(all(tree).some(n => n.props.className as unknown === 'studio-failure' && n.props.children as unknown === '9000x9000.png is too large: at most 64 megapixels.')).toBe(true)
+    expect(await generate()).not.toHaveProperty('endImage')
+  })
+  it('offers the Undo of the size to an end frame that gave it alone, and not to one beside a first frame', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(1024, 1024)
+    expect(sized()).toBe(true)
+    await choose(1024, 1024)
+    await chooseEnd(448, 672)
+    expect(all(tree).filter(isNote).map(n => (n.props as { sized?: boolean }).sized)).toEqual([true, false])
+  })
   it('isn’t taken from a picture that can’t be used', async () => {
     await choose(500, 60)
     expect(size()).toEqual([672, 448])
