@@ -147,9 +147,8 @@ export function Sound() {
       <LicenseNote model={model} />
       <TextArea label="Style" rows={3} value={caption} onChange={e => setCaption(e.target.value)} disabled={busy}
         help={music ? 'Genre, instruments, mood: no voice.' : yue2 ? 'Genre, voice, instruments, mood, and the tempo and key in words.' : 'Genre, voice, instruments, mood.'} />
-      {music && <Slider label="Length" min={10} max={240} step={5} value={duration} onChange={setDuration} disabled={busy} format={v => `${v} s`} />}
       {!music && <TextArea label="Lyrics" rows={9} value={lyrics} onChange={e => setLyrics(e.target.value)} disabled={busy} help="[Verse], [Chorus] and [Bridge] mark the sections." />}
-      {!music && <Slider label="Length" min={10} max={240} step={5} value={duration} onChange={setDuration} disabled={busy} format={v => `${v} s`} />}
+      <Slider label="Length" min={10} max={240} step={5} value={duration} onChange={setDuration} disabled={busy} format={v => `${v} s`} />
       {yue2 && !music ? (
         <TextField label="Seed" inputMode="numeric" placeholder="Random" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy} />
       ) : (
