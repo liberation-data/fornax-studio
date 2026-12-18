@@ -1,14 +1,14 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, videoPhase, videoRequest } from './Video'
+import { KeyframeNote, LOW_FPS, VideoWindow, clipSize, cropped, fpsHelp, framesAllowed, keyframeProblem, longClip, recipe, sizeAllowed, takesEndFrame, videoPhase, videoRequest } from './Video'
 import { sizeFor } from './pictures'
 
 const { studio, hooks, finished, stream } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
   // What a window says it has finished, and the events its next request is answered with.
   finished: { calls: [] as string[] },
-  stream: { events: [] as { event: string; data: unknown }[] },
+  stream: { events: [] as { event: string; data: unknown }[], sent: [] as unknown[] },
   // React's hooks as the window's own, when it is driven: there is no DOM here for React to do it.
   hooks: { current: null as null | Record<'useState' | 'useRef' | 'useEffect' | 'useCallback', (...args: never[]) => unknown> },
 }))
@@ -22,11 +22,13 @@ vi.mock('@liberation-data/desk/react', async original => {
   return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => (result: string) => finished.calls.push(result) }))
-vi.mock('./sse', () => ({ postStream: async (_url: string, _body: unknown, onEvent: (e: unknown) => void) => stream.events.forEach(onEvent) }))
+vi.mock('./sse', () => ({
+  postStream: async (_url: string, body: unknown, onEvent: (e: unknown) => void) => { stream.sent.push(body); stream.events.forEach(onEvent) },
+}))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
 
 const form = {
-  prompt: ' a fornax at dusk ', image: null, width: 672, height: 448, frames: 49, fps: 24, steps: 8, cfg: 1, seed: '', twoStage: true, audio: true,
+  prompt: ' a fornax at dusk ', image: null, endImage: null, loop: false, width: 672, height: 448, frames: 49, fps: 24, steps: 8, cfg: 1, seed: '', twoStage: true, audio: true,
 }
 
 describe('videoRequest', () => {
@@ -40,6 +42,41 @@ describe('videoRequest', () => {
   it('sends the steps for one pass, the first frame, and sound off', () => {
     const r = videoRequest('video:ltx-2.5-dev', { ...form, twoStage: false, audio: false, steps: 20, seed: '7', image: 'data:image/png;base64,AAAA' })
     expect(r).toMatchObject({ twoStage: false, audio: false, steps: 20, seed: 7, image: 'data:image/png;base64,AAAA' })
+    expect(r).not.toHaveProperty('endImage')
+  })
+
+  const first = 'data:image/png;base64,FIRST', last = 'data:image/jpeg;base64,LAST'
+  it('sends an end frame alone, with no first frame', () => {
+    const r = videoRequest('video:ltx-2.5-distilled', { ...form, endImage: last })
+    expect(r).toMatchObject({ endImage: last })
+    expect(r).not.toHaveProperty('image')
+  })
+  it('sends both frames', () => {
+    expect(videoRequest('video:ltx-2.5-distilled', { ...form, image: first, endImage: last })).toMatchObject({ image: first, endImage: last })
+  })
+  it('sends the first frame as the end frame for a loop, over an end frame of its own', () => {
+    expect(videoRequest('video:ltx-2.5-distilled', { ...form, image: first, loop: true })).toMatchObject({ image: first, endImage: first })
+    expect(videoRequest('video:ltx-2.5-distilled', { ...form, image: first, endImage: last, loop: true })).toMatchObject({ image: first, endImage: first })
+  })
+  it('sends no end frame for a loop without a first frame', () => {
+    const r = videoRequest('video:ltx-2.5-distilled', { ...form, loop: true })
+    expect(r).not.toHaveProperty('endImage')
+    expect(r).not.toHaveProperty('image')
+    expect(videoRequest('video:ltx-2.5-distilled', { ...form, endImage: last, loop: true })).not.toHaveProperty('endImage')
+  })
+})
+
+describe('which models take an end frame', () => {
+  it('is the LTX-2.5 presets, and fine-tunes of them, by their LTX-2.5 parts', () => {
+    expect(takesEndFrame({ id: 'video:ltx-2.5-distilled' })).toBe(true)
+    expect(takesEndFrame({ id: 'video:ltx-2.5-dev', parts: [] })).toBe(true)
+    expect(takesEndFrame({ id: 'video:someone-ltx-lora', parts: [{ repo: 'someone/lora' }, { repo: 'Lightricks/LTX-2.5' }] })).toBe(true)
+  })
+  it('is no other model, and none while none is chosen', () => {
+    expect(takesEndFrame({ id: 'video:wan-2.2', parts: [{ repo: 'Wan-AI/Wan2.2' }] })).toBe(false)
+    expect(takesEndFrame({ id: 'video:x' })).toBe(false)
+    expect(takesEndFrame(null)).toBe(false)
+    expect(takesEndFrame(undefined)).toBe(false)
   })
 })
 
@@ -89,7 +126,7 @@ describe('a model’s recipe', () => {
   })
 })
 
-describe('a clip’s size from its first frame', () => {
+describe('a clip’s size from its first or end frame', () => {
   const area = 672 * 448
   it('has the picture’s shape, in multiples of 32', () => {
     expect(sizeFor(1024, 1024, area)).toEqual({ width: 544, height: 544 })
@@ -118,19 +155,19 @@ describe('a clip’s size from its first frame', () => {
   })
 
   it('refuses what the backend would, saying why', () => {
-    expect(firstFrameProblem(1024, 1024)).toBeNull()
-    expect(firstFrameProblem(64, 64)).toBeNull()
-    expect(firstFrameProblem(240, 100)).toBeNull()
-    expect(firstFrameProblem(63, 200)).toContain('at least 64')
-    expect(firstFrameProblem(500, 60)).toContain('at least 64')
-    expect(firstFrameProblem(241, 100)).toContain('too long')
-    expect(firstFrameProblem(100, 241)).toContain('too long')
+    expect(keyframeProblem(1024, 1024)).toBeNull()
+    expect(keyframeProblem(64, 64)).toBeNull()
+    expect(keyframeProblem(240, 100)).toBeNull()
+    expect(keyframeProblem(63, 200)).toContain('at least 64')
+    expect(keyframeProblem(500, 60)).toContain('at least 64')
+    expect(keyframeProblem(241, 100)).toContain('too long')
+    expect(keyframeProblem(100, 241)).toContain('too long')
   })
 })
 
-describe('what the window says of a first frame', () => {
+describe('what the window says of a first or end frame', () => {
   const note = (picture: [number, number], width: number, height: number, extra: object = {}) =>
-    renderToStaticMarkup(createElement(FirstFrameNote, {
+    renderToStaticMarkup(createElement(KeyframeNote, {
       picture: { width: picture[0], height: picture[1] }, width, height, twoStage: false, sized: false, busy: false, onFit: () => {}, onUndo: () => {}, ...extra,
     }))
   it('is why it can’t be used, and nothing else', () => {
@@ -175,8 +212,8 @@ it('takes the sizes the backend takes', () => {
 describe('the Video window', () => {
   beforeEach(() => vi.stubGlobal('window', {}))
   afterEach(() => vi.unstubAllGlobals())
-  const draw = (defaults: object) => {
-    studio.current = { chosen: () => ({ id: 'video:x', name: 'X', defaults, sizeBytes: 1, loaded: false }), refresh: () => {} }
+  const draw = (defaults: object, id = 'video:x') => {
+    studio.current = { chosen: () => ({ id, name: 'X', defaults, sizeBytes: 1, loaded: false }), refresh: () => {} }
     return renderToStaticMarkup(createElement(VideoWindow))
   }
   it('has no guidance for a model whose own is fixed', () => {
@@ -187,6 +224,16 @@ describe('the Video window', () => {
   it('has one pass only, with its steps and guidance, for a model with no two-stage', () => {
     const html = draw({ twoStage: false, cfgFixed: false })
     for (const shown of ['Guidance', 'Steps', 'Not for this model']) expect(html).toContain(shown)
+  })
+  it('has an end frame and Loop for a model that takes an end frame, Loop off until there is a first frame', () => {
+    const html = draw({}, 'video:ltx-2.5-distilled')
+    expect(html).toContain('End frame')
+    expect(html).toContain('Optional: a PNG or JPEG the clip ends on.')
+    expect(html).toContain('Loop')
+    expect(html).toContain('Needs a first frame.')
+  })
+  it('has neither for a model that takes no end frame', () => {
+    expect(draw({})).not.toMatch(/End frame|Loop/)
   })
 })
 
@@ -235,7 +282,7 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
   const field = (label: string) => (n: Node) => (n.props as { label?: string }).label === label
   const size = () => ['Width', 'Height'].map(l => (all(tree).find(field(l))!.props as { value?: number }).value)
   const type = (width: number) => act(field('Width'), 'onChange', { target: { value: String(width) } })
-  const isNote = (n: Node) => n.type === FirstFrameNote
+  const isNote = (n: Node) => n.type === KeyframeNote
   const fit = () => act(isNote, 'onFit')
   const undo = () => act(isNote, 'onUndo')
   const sized = () => (all(tree).find(isNote)!.props as { sized?: boolean }).sized
@@ -259,6 +306,7 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     cells = []
     pictures = []
     finished.calls = []
+    stream.sent = []
     vi.stubGlobal('window', {})
     vi.stubGlobal('FileReader', class {
       result = ''
@@ -356,6 +404,75 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     await choose(9000, 9000)
     expect(size()).toEqual([672, 448])
     expect(all(tree).some(n => n.props.className as unknown === 'studio-failure' && n.props.children as unknown === '9000x9000.png is too large: at most 64 megapixels.')).toBe(true)
+  })
+  /** The end frame's picker: the second file input, and its Choose or Change button. */
+  const pickEnd = async (width: number, height: number) => {
+    const input = all(tree).filter(n => n.type === 'input')[1] as unknown as { props: { onChange: (e: unknown) => void } }
+    input.props.onChange({ target: { files: [{ name: `${width}x${height}.png` }], value: '' } })
+    render()
+    await settle()
+  }
+  const chooseEnd = async (width: number, height: number) => { await pickEnd(width, height); await read() }
+  const endButton = () => all(tree).filter(n => ['Choose…', 'Change…'].includes(n.props.children as unknown as string))[1]!.props as { disabled?: boolean }
+  const loopBox = () => all(tree).find(field('Loop'))?.props as { checked: boolean; disabled: boolean; description: string } | undefined
+  const generate = async () => {
+    vi.stubGlobal('window', { setInterval: () => 0, clearInterval: () => {} })   // the clock while it renders
+    stream.events = []
+    act(n => n.props.children as unknown === 'Generate', 'onClick')
+    await new Promise(r => setTimeout(r, 0))
+    return stream.sent.at(-1) as Record<string, unknown>
+  }
+  const generateOff = () => (all(tree).find(n => n.props.children as unknown === 'Generate')!.props as { disabled?: boolean }).disabled
+  it('is the end frame’s when there is no first frame, which it is sent without', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(1024, 1024)
+    expect(size()).toEqual([544, 544])
+    expect(loopBox()).toMatchObject({ disabled: true, checked: false, description: 'Needs a first frame.' })
+    const sent = await generate()
+    expect(sent.endImage).toBe('1024x1024.png')
+    expect(sent).not.toHaveProperty('image')
+  })
+  it('is the first frame’s, whichever is chosen first, with both sent', async () => {
+    model('video:ltx-2.5-distilled')
+    await choose(1344, 896)
+    await chooseEnd(1024, 1024)
+    expect(size()).toEqual([672, 448])
+    await chooseEnd(448, 672)
+    await choose(1024, 1024)
+    expect(size()).toEqual([544, 544])
+    expect(await generate()).toMatchObject({ image: '1024x1024.png', endImage: '448x672.png' })
+  })
+  it('loops on the first frame, the end frame’s picker following it, until the first frame is removed', async () => {
+    model('video:ltx-2.5-distilled')
+    await choose(1344, 896)
+    await chooseEnd(1024, 1024)
+    expect(loopBox()).toMatchObject({ disabled: false, checked: false })
+    act(field('Loop'), 'onChange', true)
+    expect(loopBox()!.checked).toBe(true)
+    expect(endButton().disabled).toBe(true)
+    expect(all(tree).some(n => n.props.children as unknown === 'Follows the first frame, while Loop is on.')).toBe(true)
+    expect(all(tree).filter(n => n.props.children as unknown === 'Remove')).toHaveLength(1)
+    expect(await generate()).toMatchObject({ image: '1344x896.png', endImage: '1344x896.png' })
+    remove()
+    expect(loopBox()).toMatchObject({ disabled: true, checked: false })
+    expect(endButton().disabled).toBeFalsy()
+    const sent = await generate()
+    expect(sent).not.toHaveProperty('image')
+    expect(sent.endImage).toBe('1024x1024.png')   // its own again
+  })
+  it('sends no end frame for a model that takes none', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(1024, 1024)
+    model('video:x')
+    expect(loopBox()).toBeUndefined()
+    expect(await generate()).not.toHaveProperty('endImage')
+  })
+  it('isn’t taken from an end frame that can’t be used, which keeps the clip from being made', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(500, 60)
+    expect(size()).toEqual([672, 448])
+    expect(generateOff()).toBe(true)
+    expect(all(tree).filter(isNote)).toHaveLength(1)
   })
   it('isn’t taken from a picture that can’t be used', async () => {
     await choose(500, 60)

@@ -1,13 +1,21 @@
 'use client'
 
 import { Button, Checkbox, Pane, Slider, Split, TextField, useWindowProgress } from '@liberation-data/desk/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LoadStatus, VideoDone, VideoProgress } from './api'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { LoadStatus, Model, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
 import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
 import { fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, sizeFor } from './pictures'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
+
+/** A first or end frame as chosen: its file's name, the picture as a data: URL, and its size. */
+interface Picture {
+  name: string
+  url: string
+  width: number
+  height: number
+}
 
 interface Made extends VideoDone {
   prompt: string
@@ -18,6 +26,10 @@ interface VideoForm {
   prompt: string
   /** The first frame, as a data: URL, or null to start from the prompt alone. */
   image: string | null
+  /** The end frame, the clip's last, as a data: URL, or null to end where the prompt takes it. */
+  endImage: string | null
+  /** Whether the clip ends on its first frame, whatever {@link endImage} is: a loop. */
+  loop: boolean
   width: number
   height: number
   frames: number
@@ -62,12 +74,12 @@ export const fpsHelp = (fps: number) =>
 export const sizeAllowed = (width: number, height: number) =>
   width % 16 === 0 && height % 16 === 0 && width >= 128 && height >= 128 && width <= 1536 && height <= 1536
 
-/** The longest shape the backend takes a first frame in, and the shortest side. */
+/** The longest shape the backend takes a first or end frame in, and the shortest side. */
 const MAX_RATIO = 2.4
 const MIN_SIDE = 64
 
-/** Why a first frame can't be used, or null when it can. */
-export function firstFrameProblem(w: number, h: number): string | null {
+/** Why a first or end frame can't be used, or null when it can: the backend checks both alike. */
+export function keyframeProblem(w: number, h: number): string | null {
   if (Math.min(w, h) < MIN_SIDE) return `This picture is ${w}×${h}: each side needs at least ${MIN_SIDE} pixels.`
   if (Math.max(w, h) > MAX_RATIO * Math.min(w, h)) return `This picture is ${w}×${h}, too long for a clip: crop it first.`
   return null
@@ -81,10 +93,21 @@ export function cropped(picture: { width: number; height: number }, clip: { widt
 }
 
 /**
- * What the window says of a first frame: why it can't be used, or how the clip's size (the draft's, in two-stage) suits it.
- * The backend crops to the size the engine rounds to, a multiple of 32, so what is cut off is counted at that one.
+ * Whether a video model takes an end frame (fornax4j#1025). Studio's catalogue lists no such capability, and every
+ * video set its server runs is LTX-2.5, which takes one: the presets (`video:ltx-2.5-distilled`, `video:ltx-2.5-dev`)
+ * and the fine-tunes of them, whose ids are their own but whose parts are partly LTX-2.5's (its VAEs, text encoder
+ * and upscaler).
  */
-export function FirstFrameNote({ picture, width, height, twoStage, sized, busy, onFit, onUndo }: {
+export function takesEndFrame(model: Pick<Model, 'id'> & { parts?: readonly Pick<Model['parts'][number], 'repo'>[] } | null | undefined): boolean {
+  if (!model) return false
+  return model.id.startsWith('video:ltx-') || (model.parts ?? []).some(p => p.repo.startsWith('Lightricks/LTX-'))
+}
+
+/**
+ * What the window says of a first or end frame: why it can't be used, or how the clip's size (the draft's, in two-stage)
+ * suits it. The backend crops each to the size the engine rounds to, a multiple of 32, so what is cut off is counted at that one.
+ */
+export function KeyframeNote({ picture, width, height, twoStage, sized, busy, onFit, onUndo }: {
   picture: { width: number; height: number }
   width: number
   height: number
@@ -95,7 +118,7 @@ export function FirstFrameNote({ picture, width, height, twoStage, sized, busy, 
   onFit: () => void
   onUndo: () => void
 }) {
-  const problem = firstFrameProblem(picture.width, picture.height)
+  const problem = keyframeProblem(picture.width, picture.height)
   if (problem) return <span className="desk-help" role="status">{problem}</span>
   const round32 = (n: number) => Math.floor((n + 16) / 32) * 32
   const draft = { width: round32(width), height: round32(height) }
@@ -116,7 +139,9 @@ export function FirstFrameNote({ picture, width, height, twoStage, sized, busy, 
 
 /**
  * The request the form makes, as the backend's /api/video takes it. Two-stage runs VideoClip's recipe, whose draft and
- * refine have their own sigmas, so the steps are sent only for one pass.
+ * refine have their own sigmas, so the steps are sent only for one pass. A loop sends the first frame as the end frame
+ * too, and nothing when there is no first frame. The backend fits each frame to the clip, two-stage's H.264 step
+ * included, so both are sent as they were chosen.
  */
 export function videoRequest(model: string, form: VideoForm, defaults?: Record<string, unknown>) {
   const { canTwoStage, cfgFixed } = recipe(defaults)
@@ -127,8 +152,12 @@ export function videoRequest(model: string, form: VideoForm, defaults?: Record<s
     seed: Number.isFinite(seed) ? seed : -1, twoStage, audio: form.audio,
     ...(twoStage ? {} : { steps: form.steps }),
     ...(form.image ? { image: form.image } : {}),
+    ...(endImage(form) ? { endImage: endImage(form) } : {}),
   }
 }
+
+/** The end frame a form sends: the first frame for a loop, else its own. */
+const endImage = (form: Pick<VideoForm, 'image' | 'endImage' | 'loop'>) => form.loop ? form.image : form.endImage
 
 /** Where a render is, in words: the stage (of two-stage) and its step. */
 export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] | null): string {
@@ -139,14 +168,16 @@ export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] |
   return p.stage === 1 ? `Draft: ${step}` : `Refine at twice the size: ${step}`
 }
 
-/** A prompt (and a first frame) in, a clip with sound out, through LTX-2.5 in stable-diffusion.cpp. */
+/** A prompt (and a first or end frame, or both) in, a clip with sound out, through LTX-2.5 in stable-diffusion.cpp. */
 export function VideoWindow() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
   const serverMode = useServerMode('video')
   const model = chosen('video')
   const [prompt, setPrompt] = useState('A slow push in on a potter at a wheel, clay spinning, warm light from a kiln behind, the hum of the wheel')
-  const [image, setImage] = useState<{ name: string; url: string; width: number; height: number } | null>(null)
+  const [image, setImage] = useState<Picture | null>(null)
+  const [end, setEnd] = useState<Picture | null>(null)
+  const [loop, setLoop] = useState(false)
   const [width, setWidth] = useState(672)
   const [height, setHeight] = useState(448)
   const [frames, setFrames] = useState(49)
@@ -160,8 +191,9 @@ export function VideoWindow() {
   const typedSize = useRef(false)
   // The size before a picture's shape replaced it, for Undo.
   const [unsized, setUnsized] = useState<{ width: number; height: number } | null>(null)
-  // The picture chosen last: one still being read is dropped when another is chosen, or it is removed.
+  // The picture chosen last for each frame: one still being read is dropped when another is chosen, or it is removed.
   const picked = useRef<File | null>(null)
+  const pickedEnd = useRef<File | null>(null)
   const { canTwoStage, cfgFixed } = recipe(model?.defaults)
   const twoStage = wantsTwoStage && canTwoStage
   const [audio, setAudio] = useState(true)
@@ -175,6 +207,12 @@ export function VideoWindow() {
   const [shown, setShown] = useState(0)
   const abort = useRef<AbortController | null>(null)
   const picker = useRef<HTMLInputElement | null>(null)
+  const endPicker = useRef<HTMLInputElement | null>(null)
+  const endFrames = takesEndFrame(model)
+  // A loop is the first frame at both ends: without one there is nothing to loop.
+  const looping = endFrames && loop && image !== null
+  // What the clip ends on, of the end frame picker's: nothing while it loops, or for a model that takes no end frame.
+  const endShown = endFrames && !looping ? end : null
   useEffect(() => () => abort.current?.abort(), [])
   // A render takes minutes: the time so far is counted here.
   useEffect(() => {
@@ -189,7 +227,7 @@ export function VideoWindow() {
     if (!model || defaultsFor.current === model.id) return
     defaultsFor.current = model.id
     const d = model.defaults
-    if (!typedSize.current && !image) {
+    if (!typedSize.current && !image && !end) {
       if (typeof d.width === 'number') setWidth(d.width)
       if (typeof d.height === 'number') setHeight(d.height)
       setUnsized(null)   // what a removed picture replaced
@@ -198,32 +236,37 @@ export function VideoWindow() {
     if (typeof d.fps === 'number') setFps(d.fps)
     if (typeof d.steps === 'number') setSteps(d.steps)
     if (typeof d.cfg === 'number') setCfg(d.cfg)
-  }, [model, image])
+  }, [model, image, end])
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null) } : null)
 
-  const choose = async (file: File | undefined) => {
+  /**
+   * A first or end frame from a file. The clip takes the first frame's shape, or the end frame's when there is no first
+   * frame, chosen or still being read.
+   */
+  const choose = async (file: File | undefined, which: 'first' | 'end' = 'first') => {
     if (!file) return
     const large = fileTooLarge(file)
     if (large) {
       setProblem(large)
       return
     }
-    picked.current = file
+    const latest = which === 'first' ? picked : pickedEnd
+    latest.current = file
     try {
       const url = await readAsDataUrl(file)
       const { width: w, height: h } = await naturalSize(url)
-      if (picked.current !== file) return
+      if (latest.current !== file) return
       const many = pixelsTooMany(file.name, w, h)
       if (many) {
         setProblem(many)
         return
       }
-      setImage({ name: file.name, url, width: w, height: h })
+      ;(which === 'first' ? setImage : setEnd)({ name: file.name, url, width: w, height: h })
       setProblem(null)
-      if (!typedSize.current && !firstFrameProblem(w, h)) fitTo(w, h)
+      if (!typedSize.current && !keyframeProblem(w, h) && (which === 'first' || picked.current === null)) fitTo(w, h)
     } catch {
-      if (picked.current === file) setProblem(`${file.name} could not be read as a picture.`)
+      if (latest.current === file) setProblem(`${file.name} could not be read as a picture.`)
     }
   }
   /** The clip's size from a picture's shape, at about the model's own number of pixels. */
@@ -259,7 +302,9 @@ export function VideoWindow() {
     let loadSeconds: number | null = null
     const controller = new AbortController()
     abort.current = controller
-    const request = videoRequest(model.id, { prompt, image: image?.url ?? null, width, height, frames, fps, steps, cfg, seed, twoStage, audio }, model.defaults)
+    const request = videoRequest(model.id, {
+      prompt, image: image?.url ?? null, endImage: endShown?.url ?? null, loop: looping, width, height, frames, fps, steps, cfg, seed, twoStage, audio,
+    }, model.defaults)
     try {
       await postStream('/api/video', request, e => {
         const data = e.data as Record<string, unknown>
@@ -286,32 +331,68 @@ export function VideoWindow() {
       abort.current = null
       refresh()
     }
-  }, [model, busy, prompt, image, width, height, frames, fps, steps, cfg, seed, twoStage, audio, refresh, finished])
+  }, [model, busy, prompt, image, endShown, looping, width, height, frames, fps, steps, cfg, seed, twoStage, audio, refresh, finished])
 
   const size = clipSize({ width, height, twoStage })
   const sizeOk = sizeAllowed(width, height)
-  const pictureProblem = image ? firstFrameProblem(image.width, image.height) : null
+  const pictureProblem = (image ? keyframeProblem(image.width, image.height) : null) ?? (endShown ? keyframeProblem(endShown.width, endShown.height) : null)
   const current = made[shown]
+  /**
+   * A first or end frame's picker: a PNG or JPEG, with Change and Remove, and what the window says of it. One that
+   * follows the first frame (a loop's end) is disabled, and says so instead.
+   */
+  const frameField = ({ label, picture, input, onChoose, onRemove, empty, following = false, note }: {
+    label: string
+    picture: Picture | null
+    input: { current: HTMLInputElement | null }
+    onChoose: (file: File | undefined) => void
+    onRemove: () => void
+    empty: string
+    following?: boolean
+    note: ReactNode
+  }) => (
+    <div className="desk-field">
+      <span className="desk-label">{label}</span>
+      <div className="studio-actions">
+        <Button size="small" disabled={busy || following} onClick={() => input.current?.click()}>{picture ? 'Change…' : 'Choose…'}</Button>
+        {picture && <Button size="small" intent="quiet" disabled={busy} onClick={onRemove}>Remove</Button>}
+      </div>
+      <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={e => { onChoose(e.target.files?.[0]); e.target.value = '' }} />
+      {picture
+        // eslint-disable-next-line @next/next/no-img-element -- the user's own file, read in the page
+        ? <img className="studio-keyframe" src={picture.url} alt={`${label}: ${picture.name}`} />
+        : <span className="desk-help">{empty}</span>}
+      {note}
+    </div>
+  )
   const form = (
     <Pane label="Video settings" padded>
       <ModelPicker kind="video" disabled={busy} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} help="What is seen, how the camera moves, and what is heard." />
-      <div className="desk-field">
-        <span className="desk-label">First frame</span>
-        <div className="studio-actions">
-          <Button size="small" disabled={busy} onClick={() => picker.current?.click()}>{image ? 'Change…' : 'Choose…'}</Button>
-          {image && <Button size="small" intent="quiet" disabled={busy} onClick={() => { picked.current = null; setImage(null) }}>Remove</Button>}
-        </div>
-        <input ref={picker} type="file" accept="image/png,image/jpeg" hidden onChange={e => { void choose(e.target.files?.[0]); e.target.value = '' }} />
-        {image
-          // eslint-disable-next-line @next/next/no-img-element -- the user's own file, read in the page
-          ? <img className="studio-keyframe" src={image.url} alt={`First frame: ${image.name}`} />
-          : <span className="desk-help">Optional: a PNG or JPEG the clip starts from. The clip takes its shape.</span>}
-        {image && (
-          <FirstFrameNote picture={image} width={width} height={height} twoStage={twoStage} sized={unsized !== null} busy={busy}
+      {frameField({
+        label: 'First frame', picture: image, input: picker, onChoose: file => void choose(file),
+        onRemove: () => { picked.current = null; setImage(null) },
+        empty: 'Optional: a PNG or JPEG the clip starts from. The clip takes its shape.',
+        note: image && (
+          <KeyframeNote picture={image} width={width} height={height} twoStage={twoStage} sized={unsized !== null} busy={busy}
             onFit={() => fitTo(image.width, image.height)} onUndo={undoFit} />
-        )}
-      </div>
+        ),
+      })}
+      {endFrames && frameField({
+        label: 'End frame', picture: endShown, input: endPicker, onChoose: file => void choose(file, 'end'),
+        onRemove: () => { pickedEnd.current = null; setEnd(null) },
+        empty: looping ? 'Follows the first frame, while Loop is on.' : 'Optional: a PNG or JPEG the clip ends on.' + (image ? '' : ' The clip takes its shape.'),
+        following: looping,
+        note: endShown && (
+          // The Undo of a picture's size is the first frame's, unless the end frame alone gave it.
+          <KeyframeNote picture={endShown} width={width} height={height} twoStage={twoStage} sized={unsized !== null && !image} busy={busy}
+            onFit={() => fitTo(endShown.width, endShown.height)} onUndo={undoFit} />
+        ),
+      })}
+      {endFrames && (
+        <Checkbox checked={looping} onChange={setLoop} disabled={busy || !image} label="Loop"
+          description={image ? 'The clip ends on its first frame.' : 'Needs a first frame.'} />
+      )}
       <div className="studio-pair">
         <TextField label="Width" type="number" step={16} min={128} max={1536} value={width} onChange={e => { setWidth(Number(e.target.value)); typed() }} disabled={busy} />
         <TextField label="Height" type="number" step={16} min={128} max={1536} value={height} onChange={e => { setHeight(Number(e.target.value)); typed() }} disabled={busy} />
@@ -383,7 +464,7 @@ export function VideoWindow() {
           ) : (
             <div className="studio-hint">
               <h2>Video</h2>
-              <p>LTX-2.5 through stable-diffusion.cpp, in the JVM: a prompt, and a first frame if you like, in; a clip with its own soundtrack out.</p>
+              <p>LTX-2.5 through stable-diffusion.cpp, in the JVM: a prompt, and a first or end frame if you like, in; a clip with its own soundtrack out.</p>
             </div>
           )}
           {made.length > 1 && (
