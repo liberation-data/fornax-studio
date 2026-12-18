@@ -1,0 +1,15 @@
+Fornax4j Studio
+Copyright 2026 Liberation Data
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Its installers also contain third-party software under its own licenses, among them:
+
+- Electron, Copyright (c) Electron contributors and GitHub Inc., MIT License, with Chromium and Node.js under theirs
+  (each listed in the installed app's own license files)
+- a Java runtime, linked by scripts/build-jre.sh from the JDK it is built with, under the GNU GPL version 2 with the
+  Classpath Exception
+- Fornax4j (https://github.com/liberation-data/fornax4j), Apache License 2.0, and the native libraries it builds,
+  which include MIT-licensed software listed in Fornax4j's own NOTICE
+
+Model weights are not part of Fornax4j Studio and carry their own licenses.
