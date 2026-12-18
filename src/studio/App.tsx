@@ -22,7 +22,7 @@ import { Logs } from './Logs'
 import { FIND_MODELS, Models } from './Models'
 import { Song } from './Song'
 import { Memory, useMemoryWidget } from './Memory'
-import { helpLinks, studioMenus } from './menus'
+import { ABOUT_LINKS, studioMenus } from './menus'
 import { StudioMenuBar } from './StudioMenuBar'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
@@ -76,9 +76,10 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
   icon: <img src="/icon.svg" alt="" width={96} height={96} />,
   version,
   description: 'Open-weight models as plain Java calls, on your GPU, in one JVM: chat, images, songs, video, vision and speech.',
-  links: helpLinks(hosted),
+  links: ABOUT_LINKS,
   ...(desktop ? { facts: useStudioFacts } : { note: hosted ? HOSTED_NOTE : 'What is running is told by the desktop app, and this is a browser.' }),
-  legal: 'Fornax4j is open source, under the Apache License 2.0. © Liberation Data',
+  // who made it, and its licence (package.json's), as Liberation Mail's About says it (#317)
+  legal: <>Made by Jasper Blues, with Claude as AI assistant.<br />Open source under the Apache License 2.0. © 2026 Liberation Data.</>,
   settings: {
     appearance: { scheme: true, theme: <Colours /> },
     // Hosted, models run on the host's server, whose budget isn't Studio's to set, and Desk hides every Appearance row,
