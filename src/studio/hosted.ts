@@ -22,7 +22,7 @@ export const HOSTED_HIDDEN: ReadonlySet<string> = new Set(['video', 'memory'])
 export const shownWhen = (hosted: boolean) => (id: string): boolean => !hosted || !HOSTED_HIDDEN.has(id)
 
 /** The line About adds, hosted, so nobody looks for what isn't there. */
-export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fornax4j server: it chats, inspects, makes images and songs and transcribes with the server’s models, loads, unloads and pins them there, and gets new ones when the server downloads them on request. Video and the models’ memory are in the desktop app.'
+export const HOSTED_NOTE = 'In this workspace, Studio works with the host’s Fornax4j server: it chats, inspects, makes images, songs and music, and transcribes with the server’s models, loads, unloads and pins them there, and gets new ones when the server downloads them on request. Video and the models’ memory are in the desktop app.'
 
 /**
  * Studio's own colours that follow the host's accent while its theme is worn (fornax-studio#188): inside a workspace

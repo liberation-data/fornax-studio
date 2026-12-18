@@ -100,3 +100,19 @@ it('gives a window the limits of its kind, a second one too, and none to a name 
   expect(limitsOf('toString#2')).toBeNull()
   expect(limitsOf('nope')).toBeNull()
 })
+
+it('carries the Song window\'s kept place over to Sound as it loads, before its desk opens a window (fornax-studio#310)', async () => {
+  const kept = new Map([['desk.layouts.fornax-studio', JSON.stringify({ song: { mode: 'filled' } })]])
+  const localStorage = {
+    get length() { return kept.size },
+    key: (i: number) => [...kept.keys()][i] ?? null,
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  }
+  vi.stubGlobal('window', { localStorage })
+  vi.stubGlobal('localStorage', localStorage)
+  vi.resetModules()
+  await import('./App')
+  expect(JSON.parse(kept.get('desk.layouts.fornax-studio')!)).toEqual({ sound: { mode: 'filled' } })
+})

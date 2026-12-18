@@ -11,17 +11,23 @@
  */
 export function carryOverSong(storage: Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'> | null): void {
   if (!storage) return
+  let keys: string[]
   try {
-    const keys: string[] = []
+    keys = []
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
       if (key !== null) keys.push(key)
     }
-    for (const key of keys) {
+  } catch {
+    return
+  }
+  // Each key on its own: one that can't be carried over (not JSON, full storage) leaves the others to carry over.
+  for (const key of keys) {
+    try {
       if (/^desk\.(?:[^.]+\.)?layouts\.fornax-studio$/.test(key)) {
-        const layouts = JSON.parse(storage.getItem(key) ?? '{}') as Record<string, unknown> | null
-        if (!layouts || typeof layouts !== 'object' || !('song' in layouts)) continue
-        const { song, ...rest } = layouts
+        const layouts: unknown = JSON.parse(storage.getItem(key) ?? '{}')
+        if (!layouts || typeof layouts !== 'object' || Array.isArray(layouts) || !('song' in layouts)) continue
+        const { song, ...rest } = layouts as Record<string, unknown>
         storage.setItem(key, JSON.stringify('sound' in rest ? rest : { ...rest, sound: song }))
       } else if (/^desk\.(?:[^.]+\.)?split\.fornax-studio\.song$/.test(key)) {
         const sound = key.slice(0, -'song'.length) + 'sound'
@@ -29,8 +35,8 @@ export function carryOverSong(storage: Pick<Storage, 'length' | 'key' | 'getItem
         if (storage.getItem(sound) === null && width !== null) storage.setItem(sound, width)
         storage.removeItem(key)
       }
+    } catch {
+      // A layout that isn't JSON, private windows, full storage: Sound opens as a new window would.
     }
-  } catch {
-    // A layout that isn't JSON, private windows, full storage: Sound opens as a new window would.
   }
 }

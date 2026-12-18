@@ -57,4 +57,11 @@ describe('carryOverSong (fornax-studio#310)', () => {
     expect(JSON.parse(s.map.get('desk.layouts.other-app')!)).toEqual({ song: floating })
     expect(() => carryOverSong(null)).not.toThrow()
   })
+
+  it('still carries the pane\'s width over when the kept layouts can\'t be read', () => {
+    const s = storage({ 'desk.layouts.fornax-studio': 'not json', 'desk.split.fornax-studio.song': '420' })
+    carryOverSong(s)
+    expect(s.map.get('desk.split.fornax-studio.sound')).toBe('420')
+    expect(s.map.has('desk.split.fornax-studio.song')).toBe(false)
+  })
 })
