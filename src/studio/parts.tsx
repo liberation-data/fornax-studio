@@ -72,7 +72,7 @@ export const loadEstimate = (loadSeconds: number | null): string | null => (load
 
 /** What the window asks a model for, to say when it loads: "it loads with your next message". */
 const ASKED_FOR: Record<PickedKind, string> = {
-  chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript',
+  chat: 'message', image: 'image', song: 'track', video: 'clip', vision: 'look', transcription: 'transcript',
 }
 
 /** The chosen model's state, said beside the picker: "Loaded", "Loading… (about 8 s)", or when it will load. */

@@ -58,7 +58,7 @@ describe('chosenWords', () => {
   })
 
   it('names what each window asks for', () => {
-    const asked: Record<PickedKind, string> = { chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript' }
+    const asked: Record<PickedKind, string> = { chat: 'message', image: 'image', song: 'track', video: 'clip', vision: 'look', transcription: 'transcript' }
     for (const [kind, words] of Object.entries(asked)) expect(chosenWords(model('a'), kind as PickedKind)).toBe(`Not loaded: it loads with your next ${words}`)
   })
 })

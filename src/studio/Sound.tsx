@@ -143,7 +143,7 @@ export function Sound() {
       <SegmentedControl label="Make" size="small" width="fill" value={mode} onChange={v => setMode(v as Mode)} disabled={busy}
         options={MODES.map(m => ({ value: m.value, label: m.label }))} />
       <ModelPicker kind="song" disabled={busy} />
-      {refused && <p className="studio-failure">{refused}</p>}
+      {refused && <p className="studio-failure-inline" role="alert">{refused}</p>}
       <LicenseNote model={model} />
       <TextArea label="Style" rows={3} value={caption} onChange={e => setCaption(e.target.value)} disabled={busy}
         help={music ? 'Genre, instruments, mood: no voice.' : yue2 ? 'Genre, voice, instruments, mood, and the tempo and key in words.' : 'Genre, voice, instruments, mood.'} />
@@ -187,7 +187,7 @@ export function Sound() {
           )}
           {made.length === 0 && !busy && (
             <div className="studio-hint">
-              <h2>Sound</h2>
+              <h2>{music ? 'Music' : 'Song'}</h2>
               <p>{serverMode.on
                 ? `On ${serverMode.on}: its song models make the sound there, and it comes back here.`
                 : music

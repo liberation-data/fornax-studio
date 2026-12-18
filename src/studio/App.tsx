@@ -205,7 +205,7 @@ function Studio({ hosted }: { hosted: boolean }) {
                 <h2>{STUDIO_NAME}</h2>
                 <p>{hosted
                   ? 'Open-weight models as plain Java calls, on this machine’s Fornax4j server. Try a chat model, an image model, a vision model or a speech-to-text model.'
-                  : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
+                  : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song or music model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
                 <div className="studio-hint-actions">
                   {WORK.filter(shown).map(id => <Button key={id} onClick={() => desk.open(id)}>{title(id)}</Button>)}
                 </div>
