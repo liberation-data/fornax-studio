@@ -1,5 +1,5 @@
 import type { Placement } from './api'
-import { createElement } from 'react'
+import { Fragment, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
@@ -7,7 +7,7 @@ import { AboutContent, DeskProvider, SettingsContent } from '@liberation-data/de
 import { createDesk } from '@liberation-data/desk'
 import { App, dockFor, limitsOf, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
-import { HELP_LINKS } from './menus'
+import { ABOUT_LINKS } from './menus'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -27,9 +27,10 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   const app = studioApp(true)
   expect(app.name).toBe('Fornax4j Studio')
   expect(app.version).toBe(version)
-  expect(app.links).toEqual(HELP_LINKS)
-  // Hosted, About's links have no star: Studio promotes nothing in someone else's workspace (#269).
-  expect(studioApp(false, true).links?.map(link => link.label)).toEqual(['Fornax4j Website', 'Report an Issue…'])
+  // About links the website and Studio's source, hosted or not, and promotes nothing (#317, #269).
+  expect(app.links).toEqual(ABOUT_LINKS)
+  expect(studioApp(false, true).links?.map(link => link.label)).toEqual(['Website', 'Source code'])
+  expect(renderToStaticMarkup(createElement(Fragment, null, app.legal))).toBe('Made by Jasper Blues, with Claude as AI assistant.<br/>Open source under the Apache License 2.0. © 2026 Liberation Data.')
   expect(app.facts).toBeTypeOf('function')
   expect(app.note).toBeUndefined()
   // In a browser: no facts to read, and a note that says why.

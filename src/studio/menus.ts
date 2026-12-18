@@ -16,6 +16,12 @@ export const HELP_LINKS: readonly { label: string; url: string }[] = [
   { label: 'Report an Issue…', url: 'https://github.com/liberation-data/fornax-studio/issues/new' },
 ]
 
+/** About's links: the website, and the source of Studio itself (#317). Help's menu keeps its own. */
+export const ABOUT_LINKS: readonly { label: string; url: string }[] = [
+  { label: 'Website', url: 'https://fornax4j.org' },
+  { label: 'Source code', url: 'https://github.com/liberation-data/fornax-studio' },
+]
+
 /** Help's links where Studio runs: hosted, in someone else's workspace, without the star, as Studio promotes nothing there (#269). */
 export const helpLinks = (hosted: boolean): readonly { label: string; url: string }[] => (hosted ? HELP_LINKS.filter(link => link !== STAR_LINK) : HELP_LINKS)
 
