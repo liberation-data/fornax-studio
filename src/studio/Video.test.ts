@@ -230,7 +230,7 @@ describe('the Video window', () => {
     expect(html).toContain('End frame')
     expect(html).toContain('Optional: a PNG or JPEG the clip ends on.')
     expect(html).toContain('Loop')
-    expect(html).toContain('Needs a first frame.')
+    expect(html).toContain('The clip ends on its first frame. Choose a first frame to use it.')
   })
   it('has neither for a model that takes no end frame', () => {
     expect(draw({})).not.toMatch(/End frame|Loop/)
@@ -427,7 +427,7 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     model('video:ltx-2.5-distilled')
     await chooseEnd(1024, 1024)
     expect(size()).toEqual([544, 544])
-    expect(loopBox()).toMatchObject({ disabled: true, checked: false, description: 'Needs a first frame.' })
+    expect(loopBox()).toMatchObject({ disabled: true, checked: false, description: 'The clip ends on its first frame. Choose a first frame to use it.' })
     const sent = await generate()
     expect(sent.endImage).toBe('1024x1024.png')
     expect(sent).not.toHaveProperty('image')
@@ -459,6 +459,9 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     const sent = await generate()
     expect(sent).not.toHaveProperty('image')
     expect(sent.endImage).toBe('1024x1024.png')   // its own again
+    await choose(1344, 896)
+    expect(loopBox()).toMatchObject({ disabled: false, checked: false })   // off with the first frame, not back on with the next
+    expect(endButton().disabled).toBeFalsy()
   })
   it('sends no end frame for a model that takes none', async () => {
     model('video:ltx-2.5-distilled')

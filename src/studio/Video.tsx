@@ -371,7 +371,8 @@ export function VideoWindow() {
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} help="What is seen, how the camera moves, and what is heard." />
       {frameField({
         label: 'First frame', picture: image, input: picker, onChoose: file => void choose(file),
-        onRemove: () => { picked.current = null; setImage(null) },
+        // Loop goes off with the first frame, so a first frame chosen later doesn't turn it back on, hiding the end frame.
+        onRemove: () => { picked.current = null; setImage(null); setLoop(false) },
         empty: 'Optional: a PNG or JPEG the clip starts from. The clip takes its shape.',
         note: image && (
           <KeyframeNote picture={image} width={width} height={height} twoStage={twoStage} sized={unsized !== null} busy={busy}
@@ -391,7 +392,7 @@ export function VideoWindow() {
       })}
       {endFrames && (
         <Checkbox checked={looping} onChange={setLoop} disabled={busy || !image} label="Loop"
-          description={image ? 'The clip ends on its first frame.' : 'Needs a first frame.'} />
+          description={'The clip ends on its first frame.' + (image ? '' : ' Choose a first frame to use it.')} />
       )}
       <div className="studio-pair">
         <TextField label="Width" type="number" step={16} min={128} max={1536} value={width} onChange={e => { setWidth(Number(e.target.value)); typed() }} disabled={busy} />
