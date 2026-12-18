@@ -9,6 +9,7 @@ Its installers also contain third-party software under its own licenses, among t
   (each listed in the installed app's own license files)
 - a Java runtime, linked by scripts/build-jre.sh from the JDK it is built with, under the GNU GPL version 2 with the
   Classpath Exception
+- the npm packages its page is built from (Next.js, React, Desk and others), each under its own license
 - Fornax4j (https://github.com/liberation-data/fornax4j), Apache License 2.0, and the native libraries it builds,
   which include MIT-licensed software listed in Fornax4j's own NOTICE
 
