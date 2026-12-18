@@ -178,8 +178,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
     and the request as the engine resolved it. Two engines: ACE-Step 1.5, and YuE2 (style, lyrics and length only; it
     also shows the ABC score it composes first). YuE2's weights are CC BY-NC 4.0, no commercial use, which the window
     says when it is chosen.
-  - **Music:** a style and length in, music with no voice out, through ACE-Step 1.5 (asked for `[Instrumental]`
-    lyrics). YuE2 only sings lyrics, so the window says to choose an ACE-Step model instead.
+  - **Music:** a style, length, BPM and key in, music with no voice out, through ACE-Step 1.5 (asked for
+    `[Instrumental]` lyrics). YuE2 only sings lyrics, so the window says to choose an ACE-Step model instead.
 
   Splitting a track into stems joins as a third mode once Studio's backend can run it (fornax4j#1031); sound effects
   once there's a model for them.

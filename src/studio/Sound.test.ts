@@ -50,6 +50,9 @@ describe('stoppedSong (fornax-studio#143)', () => {
   it('says a server finishes the song anyway when the page stops waiting, and what stopping does here', () => {
     expect(stoppedSong('http://127.0.0.1:54154')).toBe("Stopped waiting. http://127.0.0.1:54154 finishes the song anyway, and it isn't shown here.")
     expect(stoppedSong(null)).toContain('The backend finishes the song anyway')
+    // In Music mode it names the music (fornax-studio#310).
+    expect(stoppedSong('http://127.0.0.1:54154', 'music')).toBe("Stopped waiting. http://127.0.0.1:54154 finishes the music anyway, and it isn't shown here.")
+    expect(stoppedSong(null, 'music')).toContain('The backend finishes the music anyway')
   })
 })
 

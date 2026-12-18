@@ -8,7 +8,7 @@ const LIMITS: Record<string, { minWidth: number; minHeight: number }> = {
   models: { minWidth: 720, minHeight: 360 },
   chat: { minWidth: 480, minHeight: 400 },
   image: { minWidth: 720, minHeight: 480 },
-  song: { minWidth: 720, minHeight: 480 },
+  sound: { minWidth: 720, minHeight: 480 },
   video: { minWidth: 760, minHeight: 520 },
   inspect: { minWidth: 860, minHeight: 520 },
   transcribe: { minWidth: 720, minHeight: 440 },
@@ -102,6 +102,9 @@ describe('an odd screen', () => {
   it('gives a window it doesn\'t know a size too', () => {
     expect(openingFrame('constructor', 0, room(2560, 1440)).width).toBe(960)
     expect(openingFrame('chat#2', 0, room(2560, 1440)).width).toBe(860)
+  })
+  it('opens Sound as wide as the Song window was, as Image (fornax-studio#310)', () => {
+    expect(openingFrame('sound', 0, room(2560, 1440)).width).toBe(1240)
   })
 })
 

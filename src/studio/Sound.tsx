@@ -45,10 +45,10 @@ Chrome on his knuckles and his eyes burned bright
 Oh, he's a machine with a honky-tonk heart
 Runs on diesel and a broken old part`
 
-/** Said when the page stops waiting: the song is finished anyway, here or on the server, as the engines can't be stopped. */
-export const stoppedSong = (on: string | null): string => on
-  ? serverFinishes(on, 'song')
-  : 'Stopped waiting. The backend finishes the song anyway (the song engines report no progress to stop at).'
+/** Said when the page stops waiting: the song or music is finished anyway, here or on the server, as the engines can't be stopped. */
+export const stoppedSong = (on: string | null, mode: Mode = 'song'): string => on
+  ? serverFinishes(on, mode)
+  : `Stopped waiting. The backend finishes the ${mode} anyway (the song engines report no progress to stop at).`
 
 /**
  * The request the form makes, as the backend's /api/song takes it (it writes the engine's own from it): for YuE2, the
@@ -129,7 +129,7 @@ export function Sound() {
         }
       }, controller.signal)
     } catch (e) {
-      setProblem(controller.signal.aborted ? stoppedSong(serverMode.on) : e instanceof Error ? e.message : String(e))
+      setProblem(controller.signal.aborted ? stoppedSong(serverMode.on, mode) : e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
       setPhase(null)
