@@ -20,7 +20,8 @@ import type { SignIn } from './hosted'
 import { InspectWindow } from './Inspect'
 import { Logs } from './Logs'
 import { FIND_MODELS, Models } from './Models'
-import { Song } from './Song'
+import { Sound } from './Sound'
+import { carryOverSong } from './soundRename'
 import { Memory, useMemoryWidget } from './Memory'
 import { ABOUT_LINKS, studioMenus } from './menus'
 import { StudioMenuBar } from './StudioMenuBar'
@@ -40,7 +41,7 @@ import { migrateMode } from './theme'
 import type { Palette } from './theme'
 import { badged } from './unseen'
 
-const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', logs: 'Logs', memory: 'Memory' }
+const TITLES: Record<string, string> = { models: 'Models', chat: 'Chat', image: 'Image', sound: 'Sound', video: 'Video', inspect: 'Inspect', transcribe: 'Transcribe', logs: 'Logs', memory: 'Memory' }
 /** A window's title: its kind's, or for a model's anatomy, the model's (`anatomy#2` is another model's). */
 const title = (id: string) => (windowType(id) === ANATOMY ? anatomyTitle(id) : TITLES[id] ?? id)
 
@@ -48,7 +49,7 @@ const LIMITS: Record<string, WindowLimits> = {
   models: { minWidth: 720, minHeight: 360 },
   chat: { minWidth: 480, minHeight: 400 },
   image: { minWidth: 720, minHeight: 480 },
-  song: { minWidth: 720, minHeight: 480 },
+  sound: { minWidth: 720, minHeight: 480 },
   video: { minWidth: 760, minHeight: 520 },
   inspect: { minWidth: 860, minHeight: 520 },
   transcribe: { minWidth: 720, minHeight: 440 },
@@ -60,6 +61,8 @@ const LIMITS: Record<string, WindowLimits> = {
 /** A window's limits, a second one's too (`chat#2` is a chat). */
 export const limitsOf = (id: string): WindowLimits | null => limitsOfKind(LIMITS, id)
 
+// Before the desk reads a kept layout: the Song window's carries over to Sound (fornax-studio#310).
+carryOverSong(typeof window === 'undefined' ? null : (() => { try { return window.localStorage } catch { return null } })())
 const desk = roomyDesk(createDesk, LIMITS)
 
 // The light or dark Studio kept before Desk's Appearance, moved to Desk's key; the page's head script has done it already.
@@ -107,7 +110,7 @@ function infoOf(id: string): ReactNode {
   if (id === 'models') return 'What in the Hugging Face cache Fornax can run: every GGUF chat model, and the image, song, video, vision and transcription presets whose files are all downloaded. Fornax’s ModelPool keeps what is loaded between uses, within a memory budget.'
   if (id === 'chat') return 'A GGUF model through llama.cpp, streamed token by token from a Java callback. Tools offers the model a clock and a calculator through LlamaModel.chatJson, the OpenAI-style tool-calling API.'
   if (id === 'image') return 'stable-diffusion.cpp through Fornax’s DiffusionModel: FLUX.2 [klein] and Qwen-Image. Each step is reported as it finishes.'
-  if (id === 'song') return 'ACE-Step 1.5 through Fornax’s AceStepModel, or YuE2 through its Yue2Model: a style and lyrics in, a 48 kHz stereo song out. YuE2’s weights are CC BY-NC 4.0: no commercial use.'
+  if (id === 'sound') return 'Songs and music. ACE-Step 1.5 through Fornax’s AceStepModel, or YuE2 through its Yue2Model: a style and lyrics in, a 48 kHz stereo song out; or with ACE-Step, a style in and music with no voice out. YuE2’s weights are CC BY-NC 4.0: no commercial use.'
   if (id === 'video') return 'LTX-2.5 through Fornax’s DiffusionModel.generateVideo, with the two-stage recipe: a draft, the x2 latent upscaler, then a refine. Picture and sound are made together; ffmpeg makes the .mp4.'
   if (windowType(id) === ANATOMY) return 'What a model is made of, from the catalogue and its files’ headers: a set’s parts and how data flows through them, or a single file’s architecture, layers, context and tokenizer.'
   if (id === 'logs') return isHosted()
@@ -123,7 +126,7 @@ function renderWindow(id: string): ReactNode {
   if (id === 'models') return <Models />
   if (id === 'chat') return <Chat />
   if (id === 'image') return <ImageWindow />
-  if (id === 'song') return <Song />
+  if (id === 'sound') return <Sound />
   if (id === 'video') return <VideoWindow />
   if (id === 'inspect') return <InspectWindow />
   if (id === 'transcribe') return <TranscribeWindow />
@@ -143,7 +146,7 @@ const DOCK = [
   dockItem({ id: 'models', label: 'Models', description: 'What is in the cache, what is loaded, the memory in use, and models to get', icon: icon(DOCK_ICONS.models) }),
   dockItem({ id: 'chat', label: 'Chat', description: 'Chat with a GGUF model, and watch it call tools', icon: icon(DOCK_ICONS.chat) }),
   dockItem({ id: 'image', label: 'Image', description: 'A prompt in, an image out', icon: icon(DOCK_ICONS.image) }),
-  dockItem({ id: 'song', label: 'Song', description: 'A style and lyrics in, a song out', icon: icon(DOCK_ICONS.song) }),
+  dockItem({ id: 'sound', label: 'Sound', description: 'A style and lyrics in, a song out; or a style in, music out', icon: icon(DOCK_ICONS.sound) }),
   dockItem({ id: 'video', label: 'Video', description: 'A prompt in, a clip with sound out', icon: icon(DOCK_ICONS.video) }),
   dockItem({ id: 'inspect', label: 'Inspect', description: 'An image and a question in, an answer or JSON out', icon: icon(DOCK_ICONS.inspect) }),
   dockItem({ id: 'transcribe', label: 'Transcribe', description: 'A recording in, its text out', icon: icon(DOCK_ICONS.transcribe) }),
@@ -202,7 +205,7 @@ function Studio({ hosted }: { hosted: boolean }) {
                 <h2>{STUDIO_NAME}</h2>
                 <p>{hosted
                   ? 'Open-weight models as plain Java calls, on this machine’s Fornax4j server. Try a chat model, an image model, a vision model or a speech-to-text model.'
-                  : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
+                  : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song or music model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
                 <div className="studio-hint-actions">
                   {WORK.filter(shown).map(id => <Button key={id} onClick={() => desk.open(id)}>{title(id)}</Button>)}
                 </div>
@@ -231,7 +234,7 @@ export function HintPanel({ children }: { children: ReactNode }) {
 }
 
 /** The buttons on an empty desk, in their order. */
-const WORK = ['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe']
+const WORK = ['models', 'chat', 'image', 'sound', 'video', 'inspect', 'transcribe']
 
 /** Hosted, a window Studio has no place for is never drawn, even asked for by a link (openFromQuery) or a kept layout. */
 export function renderHostedWindow(id: string): ReactNode {
@@ -277,9 +280,12 @@ export function App() {
   )
 }
 
+/** A window's id as it is now, for an older link: the Song window became Sound (fornax-studio#310). */
+const renamed = (id: string): string => (id === 'song' ? 'sound' : id)
+
 /** For a screenshot or a link: the windows to open at start, from ?open=chat,models (the last is in front). */
 export function openFromQuery(search: string, desk: Desk, openSettings: () => void) {
-  const ids = new URLSearchParams(search).get('open')?.split(',').filter(id => (Object.hasOwn(TITLES, id) && shownWhen(isHosted())(id)) || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
+  const ids = new URLSearchParams(search).get('open')?.split(',').map(renamed).filter(id => (Object.hasOwn(TITLES, id) && shownWhen(isHosted())(id)) || id === SETTINGS_WINDOW || id === ABOUT_WINDOW) ?? []
   // Desk's own panels open as its dock and menu open them.
   for (const id of ids) {
     if (id === SETTINGS_WINDOW) openSettings()

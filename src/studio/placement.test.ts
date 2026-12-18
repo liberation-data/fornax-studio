@@ -8,14 +8,14 @@ const LIMITS: Record<string, { minWidth: number; minHeight: number }> = {
   models: { minWidth: 720, minHeight: 360 },
   chat: { minWidth: 480, minHeight: 400 },
   image: { minWidth: 720, minHeight: 480 },
-  song: { minWidth: 720, minHeight: 480 },
+  sound: { minWidth: 720, minHeight: 480 },
   video: { minWidth: 760, minHeight: 520 },
   inspect: { minWidth: 860, minHeight: 520 },
   transcribe: { minWidth: 720, minHeight: 440 },
 }
 const openingFrame = (id: string, step: number, r: Frame) => frameAt(id, step, r, LIMITS)
 
-const IDS = ['models', 'chat', 'image', 'song', 'video', 'inspect']
+const IDS = ['models', 'chat', 'image', 'sound', 'video', 'inspect']
 /** A desk's room on a screen of this size, with the title bar, menu bar, dock and gaps taken off, as the app measures it. */
 const room = (width: number, height: number): Frame => ({ x: 88, y: 12, width: width - 100, height: height - 90 })
 const SCREENS: [string, Frame][] = [
@@ -102,6 +102,9 @@ describe('an odd screen', () => {
   it('gives a window it doesn\'t know a size too', () => {
     expect(openingFrame('constructor', 0, room(2560, 1440)).width).toBe(960)
     expect(openingFrame('chat#2', 0, room(2560, 1440)).width).toBe(860)
+  })
+  it('opens Sound as wide as the Song window was, as Image (fornax-studio#310)', () => {
+    expect(openingFrame('sound', 0, room(2560, 1440)).width).toBe(1240)
   })
 })
 

@@ -78,7 +78,7 @@ describe('the words for a count', () => {
   it('are the window’s own, one and many', () => {
     expect(unseenWords('image', 1)).toBe('1 new image')
     expect(unseenWords('image', 2)).toBe('2 new images')
-    expect(unseenWords('song', 3)).toBe('3 new songs')
+    expect(unseenWords('sound', 3)).toBe('3 new tracks')
     expect(unseenWords('video', 1)).toBe('1 new clip')
     expect(unseenWords('video#2', 2)).toBe('2 new clips')
     expect(unseenWords('transcribe', 1)).toBe('1 new transcript')

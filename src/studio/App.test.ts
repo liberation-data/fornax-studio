@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals())
 it('has every kind of work in the dock, then Memory, and Desk\'s gear and About, and offers the work on an empty desk', () => {
   vi.stubGlobal('window', {})
   const html = renderToStaticMarkup(createElement(App))
-  const work = ['Models', 'Chat', 'Image', 'Song', 'Video', 'Inspect', 'Transcribe']
+  const work = ['Models', 'Chat', 'Image', 'Sound', 'Video', 'Inspect', 'Transcribe']
   const dock = [...html.matchAll(/<button[^>]*class="desk-dock-item"[^>]*>/g)].map(([b]) => /aria-label="([^"]*)"/.exec(b)?.[1])
   expect(dock).toEqual([...work, 'Memory', 'Settings', 'About'])
   // Logs only in the desktop app, which has a log to show (#267).
@@ -99,4 +99,20 @@ it('gives a window the limits of its kind, a second one too, and none to a name 
   expect(limitsOf('constructor')).toBeNull()
   expect(limitsOf('toString#2')).toBeNull()
   expect(limitsOf('nope')).toBeNull()
+})
+
+it('carries the Song window\'s kept place over to Sound as it loads, before its desk opens a window (fornax-studio#310)', async () => {
+  const kept = new Map([['desk.layouts.fornax-studio', JSON.stringify({ song: { mode: 'filled' } })]])
+  const localStorage = {
+    get length() { return kept.size },
+    key: (i: number) => [...kept.keys()][i] ?? null,
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  }
+  vi.stubGlobal('window', { localStorage })
+  vi.stubGlobal('localStorage', localStorage)
+  vi.resetModules()
+  await import('./App')
+  expect(JSON.parse(kept.get('desk.layouts.fornax-studio')!)).toEqual({ sound: { mode: 'filled' } })
 })

@@ -65,7 +65,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. The window's title
   bar names the server once, by host and port (fornax-studio#236); off a desk, with no title bar, the footer does. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
-  Song and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
+  Sound and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
   goes, and a run's figures say which server it ran on. A server's word times come without how sure it was of each, and where a
   model there times nothing the transcript says so; stopping only stops waiting: the server finishes the work. The Video window, and any window whose
   feature the backend doesn't run on the server, says "Not supported in server mode yet" and runs nothing, here or there. Embedding, speech, stems and rerank models,
@@ -172,10 +172,17 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
   An editor (Qwen-Image-Edit) takes a reference image to edit, and FLUX.2 klein up to four to draw from: dropped on or
   chosen, the first one's shape sizing the image unless a size was typed.
-- **Song**: a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took and
-  the request as the engine resolved it. Two engines: ACE-Step 1.5, and YuE2 (style, lyrics and length only; it also
-  shows the ABC score it composes first). YuE2's weights are CC BY-NC 4.0, no commercial use, which the window says
-  when it is chosen.
+- **Sound**: songs and music, in two modes chosen at the top of the window (it was the Song window: links and its kept
+  place and pane width carry over).
+  - **Song:** a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took
+    and the request as the engine resolved it. Two engines: ACE-Step 1.5, and YuE2 (style, lyrics and length only; it
+    also shows the ABC score it composes first). YuE2's weights are CC BY-NC 4.0, no commercial use, which the window
+    says when it is chosen.
+  - **Music:** a style, length, BPM and key in, music with no voice out, through ACE-Step 1.5 (asked for
+    `[Instrumental]` lyrics). YuE2 only sings lyrics, so the window says to choose an ACE-Step model instead.
+
+  Splitting a track into stems joins as a third mode once Studio's backend can run it (fornax4j#1031); sound effects
+  once there's a model for them.
 - **Video**: LTX-2.5 through stable-diffusion.cpp: a prompt, an optional first frame, size, frames, fps, and sound on or
   off in; an .mp4 out, played in the window. Two-stage (the default) is Fornax's VideoClip recipe: a draft, the x2 latent
   upscaler, a refine at twice the size. It's for the recommended model only; the experimental one renders in one pass. A
@@ -240,7 +247,7 @@ Each window's model picker lists the models of its kind in the cache, the loaded
 loaded says it loads when used, and about how long its last load took. The chosen model's light is on the picker (green loaded,
 amber loading), and its state is said in words beside it.
 
-An image, song, clip or transcript that finishes while its window is behind another or minimised, or Studio is hidden or behind another app,
+An image, track, clip or transcript that finishes while its window is behind another or minimised, or Studio is hidden or behind another app,
 puts a count on that window's dock item ("Image, 2 new images" to a screen reader), until the window is in front again.
 Closing the window lets its results go, and the count with them.
 
@@ -290,7 +297,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, Arrange, then its Help links under a
-header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Song and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
+header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
 
 | Field | |
 |---|---|
