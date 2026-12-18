@@ -15,7 +15,7 @@ const LIMITS: Record<string, { minWidth: number; minHeight: number }> = {
 }
 const openingFrame = (id: string, step: number, r: Frame) => frameAt(id, step, r, LIMITS)
 
-const IDS = ['models', 'chat', 'image', 'song', 'video', 'inspect']
+const IDS = ['models', 'chat', 'image', 'sound', 'video', 'inspect']
 /** A desk's room on a screen of this size, with the title bar, menu bar, dock and gaps taken off, as the app measures it. */
 const room = (width: number, height: number): Frame => ({ x: 88, y: 12, width: width - 100, height: height - 90 })
 const SCREENS: [string, Frame][] = [

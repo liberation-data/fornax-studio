@@ -13,7 +13,7 @@ import { licenseName } from './parts'
 import { SERVER_ACCESS, ServerCantDownload } from './ServerAccess'
 
 const KIND: Record<CatalogueSet['kind'], string> = {
-  chat: 'Chat', vision: 'Vision', speech: 'Speech', transcription: 'Transcription', image: 'Image', song: 'Song', video: 'Video',
+  chat: 'Chat', vision: 'Vision', speech: 'Speech', transcription: 'Transcription', image: 'Image', song: 'Sound', video: 'Video',
   embedding: 'Embedding', rerank: 'Rerank',
 }
 

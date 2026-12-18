@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals())
 it('has every kind of work in the dock, then Memory, and Desk\'s gear and About, and offers the work on an empty desk', () => {
   vi.stubGlobal('window', {})
   const html = renderToStaticMarkup(createElement(App))
-  const work = ['Models', 'Chat', 'Image', 'Song', 'Video', 'Inspect', 'Transcribe']
+  const work = ['Models', 'Chat', 'Image', 'Sound', 'Video', 'Inspect', 'Transcribe']
   const dock = [...html.matchAll(/<button[^>]*class="desk-dock-item"[^>]*>/g)].map(([b]) => /aria-label="([^"]*)"/.exec(b)?.[1])
   expect(dock).toEqual([...work, 'Memory', 'Settings', 'About'])
   // Logs only in the desktop app, which has a log to show (#267).
