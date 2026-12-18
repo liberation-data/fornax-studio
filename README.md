@@ -183,10 +183,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
 
   Splitting a track into stems joins as a third mode once Studio's backend can run it (fornax4j#1031); sound effects
   once there's a model for them.
-- **Video**: LTX-2.5 through stable-diffusion.cpp: a prompt, an optional first frame, size, frames, fps, and sound on or
-  off in; an .mp4 out, played in the window. Two-stage (the default) is Fornax's VideoClip recipe: a draft, the x2 latent
+- **Video**: LTX-2.5 through stable-diffusion.cpp: a prompt, an optional first frame and end frame (or Loop, which ends
+  the clip on its first frame), size, frames, fps, and sound on or off in; an .mp4 out, played in the window. Two-stage
+  (the default) is Fornax's VideoClip recipe: a draft, the x2 latent
   upscaler, a refine at twice the size. It's for the recommended model only; the experimental one renders in one pass. A
-  clip takes its first frame's shape, unless you typed a size (Undo puts the size back), and says how much of the picture a typed size cuts off. Low
+  clip takes its first frame's shape (its end frame's, without a first), unless you typed a size (Undo puts the size back), and says how much of each picture a typed size cuts off. Low
   frame rates are marked: faces and textures break up. Progress shows each stage's steps. A clip takes minutes; Stop cancels it at the
   next step. Needs `ffmpeg` (on the `PATH`, in `/opt/homebrew/bin` or `/usr/local/bin`, or `FORNAX_STUDIO_FFMPEG`) to make
   the .mp4.
