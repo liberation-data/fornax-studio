@@ -463,6 +463,42 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     expect(loopBox()).toMatchObject({ disabled: false, checked: false })   // off with the first frame, not back on with the next
     expect(endButton().disabled).toBeFalsy()
   })
+  it('is the first frame’s, while it is still being read, over an end frame read before it', async () => {
+    model('video:ltx-2.5-distilled')
+    await pick(1024, 1024)
+    await pickEnd(448, 672)
+    pictures.pop()!()   // the end frame, read first
+    await settle()
+    expect(size()).toEqual([672, 448])
+    await read()
+    expect(size()).toEqual([544, 544])
+  })
+  it('is the end frame’s once a first frame still being read is removed, or can’t be read', async () => {
+    model('video:ltx-2.5-distilled')
+    await choose(1344, 896)
+    await pick(1024, 1024)
+    remove()
+    await pickEnd(448, 672)
+    pictures.pop()!()
+    await settle()
+    expect(size()).toEqual([448, 672])
+    await read()   // the removed one, dropped
+    expect(size()).toEqual([448, 672])
+    cells = []
+    model('video:ltx-2.5-distilled')
+    await choose(9000, 9000)
+    await chooseEnd(1024, 1024)
+    expect(size()).toEqual([544, 544])
+  })
+  it('is the model’s for one that takes no end frame, which the end frame keeps for the model that does', async () => {
+    model('video:ltx-2.5-distilled')
+    await chooseEnd(1024, 1024)
+    model('video:x', 512, 320)
+    expect(size()).toEqual([512, 320])
+    model('video:ltx-2.5-distilled')
+    expect(all(tree).some(n => (n.props as { alt?: string }).alt === 'End frame: 1024x1024.png')).toBe(true)
+    expect(await generate()).toMatchObject({ endImage: '1024x1024.png' })
+  })
   it('sends no end frame for a model that takes none', async () => {
     model('video:ltx-2.5-distilled')
     await chooseEnd(1024, 1024)

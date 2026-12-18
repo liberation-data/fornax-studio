@@ -194,6 +194,9 @@ export function VideoWindow() {
   // The picture chosen last for each frame: one still being read is dropped when another is chosen, or it is removed.
   const picked = useRef<File | null>(null)
   const pickedEnd = useRef<File | null>(null)
+  // The first frame as last drawn, for an end frame read after it: the one in choose's closure may be stale by then.
+  const imageNow = useRef<Picture | null>(null)
+  imageNow.current = image
   const { canTwoStage, cfgFixed } = recipe(model?.defaults)
   const twoStage = wantsTwoStage && canTwoStage
   const [audio, setAudio] = useState(true)
@@ -227,7 +230,8 @@ export function VideoWindow() {
     if (!model || defaultsFor.current === model.id) return
     defaultsFor.current = model.id
     const d = model.defaults
-    if (!typedSize.current && !image && !end) {
+    // An end frame the new model doesn't take is hidden, so the clip isn't left in its shape.
+    if (!typedSize.current && !image && !endShown) {
       if (typeof d.width === 'number') setWidth(d.width)
       if (typeof d.height === 'number') setHeight(d.height)
       setUnsized(null)   // what a removed picture replaced
@@ -236,7 +240,7 @@ export function VideoWindow() {
     if (typeof d.fps === 'number') setFps(d.fps)
     if (typeof d.steps === 'number') setSteps(d.steps)
     if (typeof d.cfg === 'number') setCfg(d.cfg)
-  }, [model, image, end])
+  }, [model, image, endShown])
 
   useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null) } : null)
 
@@ -259,14 +263,19 @@ export function VideoWindow() {
       if (latest.current !== file) return
       const many = pixelsTooMany(file.name, w, h)
       if (many) {
+        // Nothing is being read for this frame now, so an end frame chosen next isn't waiting for a first one.
+        latest.current = null
         setProblem(many)
         return
       }
       ;(which === 'first' ? setImage : setEnd)({ name: file.name, url, width: w, height: h })
       setProblem(null)
-      if (!typedSize.current && !keyframeProblem(w, h) && (which === 'first' || picked.current === null)) fitTo(w, h)
+      if (!typedSize.current && !keyframeProblem(w, h) && (which === 'first' || (picked.current === null && imageNow.current === null))) fitTo(w, h)
     } catch {
-      if (latest.current === file) setProblem(`${file.name} could not be read as a picture.`)
+      if (latest.current === file) {
+        latest.current = null
+        setProblem(`${file.name} could not be read as a picture.`)
+      }
     }
   }
   /** The clip's size from a picture's shape, at about the model's own number of pixels. */
