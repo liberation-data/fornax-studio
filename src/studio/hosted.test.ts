@@ -25,14 +25,14 @@ describe('hosted', () => {
   })
 
   it('leaves out video and Memory, and keeps the rest, songs included (fornax-studio#143); unhosted, everything', () => {
-    expect(['models', 'chat', 'image', 'song', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
+    expect(['models', 'chat', 'image', 'sound', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
     expect(['video', 'memory'].some(shownWhen(true))).toBe(false)
-    expect(['song', 'video', 'memory'].every(shownWhen(false))).toBe(true)
+    expect(['sound', 'video', 'memory'].every(shownWhen(false))).toBe(true)
   })
 
   it('has a dock of the work the host’s server does, and sends no tile of its own for the host to draw (#165)', () => {
     const items = dockFor(true).filter(entry => entry.type === 'item')
-    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'song', 'inspect', 'transcribe'])
+    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'sound', 'inspect', 'transcribe'])
     for (const item of items) expect(item.type === 'item' && item.image).toBeUndefined()
     expect(dockFor(false)).toHaveLength(dockFor(true).length + 2)
   })
@@ -57,7 +57,7 @@ describe('hosted', () => {
 
   it('standalone, keeps its own tiles: every item drawn from its glyph, and no picture for a host', () => {
     const items = dockFor(false).filter(entry => entry.type === 'item')
-    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'song', 'video', 'inspect', 'transcribe', 'memory'])
+    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'sound', 'video', 'inspect', 'transcribe', 'memory'])
     for (const item of items) {
       expect(item.type === 'item' && item.icon).toBeTruthy()
       expect(item.type === 'item' && item.image).toBeUndefined()
@@ -77,12 +77,12 @@ describe('hosted', () => {
     vi.stubGlobal('deskHost', bridge())
     const desk = createDesk()
     openFromQuery('?open=song,video,memory,chat', desk, () => {})
-    expect(desk.getState().windows.map(w => w.id)).toEqual(['song', 'chat'])
+    expect(desk.getState().windows.map(w => w.id)).toEqual(['sound', 'chat'])
   })
 
   it('draws nothing for a window it has no place for, however it was opened', () => {
     for (const id of ['video', 'memory']) expect(renderHostedWindow(id)).toBeNull()
-    for (const id of ['models', 'chat', 'image', 'song', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
+    for (const id of ['models', 'chat', 'image', 'sound', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
   })
 
   it('says in About what a workspace leaves out', () => {

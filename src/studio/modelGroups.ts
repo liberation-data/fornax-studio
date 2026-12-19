@@ -13,7 +13,7 @@ export interface ModelGroup {
 
 /** A kind as the Models window names it. */
 export const KIND_WORDS: Record<Kind, string> = {
-  chat: 'Chat', image: 'Image', song: 'Song', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding',
+  chat: 'Chat', image: 'Image', song: 'Sound', video: 'Video', vision: 'Vision', transcription: 'Transcription', embedding: 'Embedding',
   speech: 'Speech', stems: 'Stems', rerank: 'Rerank',
 }
 

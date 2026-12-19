@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, Placement } from './api'
 import { ImageWindow } from './Image'
-import { Song } from './Song'
+import { Sound } from './Sound'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 
@@ -52,8 +52,8 @@ describe('a window whose feature the placement has unsupported with a server (fo
     }
   })
 
-  it('says so in the Song and Video windows, and turns their Generate off only then', () => {
-    for (const [window, feature, words] of [[Song, 'song', 'songs'], [VideoWindow, 'video', 'videos']] as const) {
+  it('says so in the Sound and Video windows, and turns their Generate off only then', () => {
+    for (const [window, feature, words] of [[Sound, 'song', 'songs'], [VideoWindow, 'video', 'videos']] as const) {
       const model = { ...image, id: `${feature}:x`, kind: feature }
       studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
       placement.current = { ...placed('unsupported'), features: { [feature]: 'unsupported' } }
@@ -90,12 +90,12 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     expect(renderToStaticMarkup(createElement(ImageWindow))).toContain('stable-diffusion.cpp, in the JVM.')
   })
 
-  it('says so in the Song window', () => {
+  it('says so in the Sound window', () => {
     const model = { ...image, id: 'song:x', kind: 'song' as const }
     studio.current = { ...studio.current, status: { models: [model], stubs: [], server: SERVER }, chosen: () => model }
     placement.current = { ...placed('server'), features: { song: 'server' } }
-    const html = renderToStaticMarkup(createElement(Song))
-    expect(html).toContain(`On ${SERVER}: its song models write the song there, and it comes back here.`)
+    const html = renderToStaticMarkup(createElement(Sound))
+    expect(html).toContain(`On ${SERVER}: its song models make the sound there, and it comes back here.`)
     expect(html).not.toContain('in the JVM')
     // the backend sends a server the style, lyrics, length, steps and seed alone
     expect(html).toContain('A server takes no BPM or key: put the tempo and key in the style.')

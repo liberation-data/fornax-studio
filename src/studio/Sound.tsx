@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, CodeBlock, Pane, Slider, Split, TextField } from '@liberation-data/desk/react'
+import { Button, CodeBlock, Pane, SegmentedControl, Slider, Split, TextField } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, SongDone } from './api'
 import { bytes, seconds, serverFinishes } from './format'
@@ -12,7 +12,27 @@ interface Made extends SongDone {
   caption: string
   loadSeconds: number | null
   modelName: string
+  mode: Mode
 }
+
+/**
+ * What the Sound window makes (fornax-studio#310): a song, with lyrics and a voice, or music, without. Stems (#1031)
+ * and effects join once Studio can run them.
+ */
+export type Mode = 'song' | 'music'
+
+/** The modes, in the order the segmented control shows them. */
+export const MODES: readonly { value: Mode; label: string }[] = [
+  { value: 'song', label: 'Song' },
+  { value: 'music', label: 'Music' },
+]
+
+/** The lyrics that ask ACE-Step for music with no voice: every ACE-Step set takes them, with its lyric LM or without. */
+export const INSTRUMENTAL = '[Instrumental]'
+
+/** Why a model can't make music, or null if it can: YuE2 only sings lyrics. Says what to do instead (HIG §7). */
+export const musicRefusal = (model: { name: string; engine?: string } | null | undefined): string | null =>
+  model && isYue2(model.engine) ? `${model.name} only makes songs with lyrics. For music, choose an ACE-Step model.` : null
 
 /** YuE2 takes a style and lyrics only: its style says the tempo and key, in words. */
 export const isYue2 = (engine: string | undefined) => engine === 'yue2.cpp'
@@ -25,10 +45,10 @@ Chrome on his knuckles and his eyes burned bright
 Oh, he's a machine with a honky-tonk heart
 Runs on diesel and a broken old part`
 
-/** Said when the page stops waiting: the song is finished anyway, here or on the server, as the engines can't be stopped. */
-export const stoppedSong = (on: string | null): string => on
-  ? serverFinishes(on, 'song')
-  : 'Stopped waiting. The backend finishes the song anyway (the song engines report no progress to stop at).'
+/** Said when the page stops waiting: the song or music is finished anyway, here or on the server, as the engines can't be stopped. */
+export const stoppedSong = (on: string | null, mode: Mode = 'song'): string => on
+  ? serverFinishes(on, mode)
+  : `Stopped waiting. The backend finishes the ${mode} anyway (the song engines report no progress to stop at).`
 
 /**
  * The request the form makes, as the backend's /api/song takes it (it writes the engine's own from it): for YuE2, the
@@ -41,14 +61,23 @@ export function songRequest(model: string, form: { caption: string; lyrics: stri
   return { ...common, bpm: form.bpm, keyscale: form.keyscale.trim() || 'C major', steps: form.steps }
 }
 
-/** A description and lyrics in, a song out, through acestep.cpp or yue2.cpp, or on a server: played here, with how long it took to make. */
-export function Song() {
+/**
+ * The Sound window: a song (a style and lyrics in) or music (a style alone, no voice), through acestep.cpp or
+ * yue2.cpp, or on a server, played here, with how long it took to make.
+ */
+export function Sound() {
   const { chosen, refresh } = useStudio()
   const finished = useFinished()
   const serverMode = useServerMode('song')
   const model = chosen('song')
   const yue2 = isYue2(model?.engine)
-  const [caption, setCaption] = useState('modern country rock, male baritone vocal with a southern twang, telecaster, pedal steel, driving drums, big singalong chorus')
+  const [mode, setMode] = useState<Mode>('song')
+  const music = mode === 'music'
+  const refused = music ? musicRefusal(model) : null
+  const [songCaption, setSongCaption] = useState('modern country rock, male baritone vocal with a southern twang, telecaster, pedal steel, driving drums, big singalong chorus')
+  const [musicCaption, setMusicCaption] = useState('mellow lo-fi hip hop, warm Rhodes piano, soft vinyl crackle, brushed drums, relaxed')
+  const caption = music ? musicCaption : songCaption
+  const setCaption = music ? setMusicCaption : setSongCaption
   const [lyrics, setLyrics] = useState(LYRICS)
   const [duration, setDuration] = useState(30)
   const [bpm, setBpm] = useState(96)
@@ -72,7 +101,7 @@ export function Song() {
 
 
   const generate = useCallback(async () => {
-    if (!model || busy) return
+    if (!model || busy || refused) return
     setBusy(true)
     setProblem(null)
     setPhase('Starting…')
@@ -81,7 +110,7 @@ export function Song() {
     let loadSeconds: number | null = null
     const controller = new AbortController()
     abort.current = controller
-    const request = songRequest(model.id, { caption, lyrics, duration, bpm, keyscale, steps, seed }, model.engine)
+    const request = songRequest(model.id, { caption, lyrics: music ? INSTRUMENTAL : lyrics, duration, bpm, keyscale, steps, seed }, model.engine)
     try {
       await postStream('/api/song', request, e => {
         const data = e.data as Record<string, unknown>
@@ -89,34 +118,38 @@ export function Song() {
           const s = data as unknown as LoadStatus
           if (s.state === 'loading') setPhase(`Loading ${model.name} (${bytes(s.sizeBytes)})…`)
           if (s.state === 'loaded') loadSeconds = s.loadSeconds ?? null
-          if (s.state === 'generating') setPhase(serverMode.on ? `Writing the song on ${serverMode.on}…` : 'Writing the song…')
+          const what = music ? 'the music' : 'the song'
+          if (s.state === 'generating') setPhase(serverMode.on ? `Making ${what} on ${serverMode.on}…` : `Making ${what}…`)
         } else if (e.event === 'done') {
           const done = data as unknown as SongDone
-          setMade(all => [{ ...done, caption: request.caption, loadSeconds, modelName: model.name }, ...all])
+          setMade(all => [{ ...done, caption: request.caption, loadSeconds, modelName: model.name, mode }, ...all])
           finished(done.url)
         } else if (e.event === 'error') {
           setProblem(String(data.message ?? 'failed'))
         }
       }, controller.signal)
     } catch (e) {
-      setProblem(controller.signal.aborted ? stoppedSong(serverMode.on) : e instanceof Error ? e.message : String(e))
+      setProblem(controller.signal.aborted ? stoppedSong(serverMode.on, mode) : e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
       setPhase(null)
       abort.current = null
       refresh()
     }
-  }, [model, busy, caption, lyrics, duration, bpm, keyscale, steps, seed, refresh, finished, serverMode.on])
+  }, [model, busy, refused, music, mode, caption, lyrics, duration, bpm, keyscale, steps, seed, refresh, finished, serverMode.on])
 
   const form = (
-    <Pane label="Song settings" padded>
+    <Pane label="Sound settings" padded>
+      <SegmentedControl label="Make" size="small" width="fill" value={mode} onChange={v => setMode(v as Mode)} disabled={busy}
+        options={MODES.map(m => ({ value: m.value, label: m.label }))} />
       <ModelPicker kind="song" disabled={busy} />
+      {refused && <p className="studio-failure-inline" role="alert">{refused}</p>}
       <LicenseNote model={model} />
       <TextArea label="Style" rows={3} value={caption} onChange={e => setCaption(e.target.value)} disabled={busy}
-        help={yue2 ? 'Genre, voice, instruments, mood, and the tempo and key in words.' : 'Genre, voice, instruments, mood.'} />
-      <TextArea label="Lyrics" rows={9} value={lyrics} onChange={e => setLyrics(e.target.value)} disabled={busy} help="[Verse], [Chorus] and [Bridge] mark the sections." />
+        help={music ? 'Genre, instruments, mood: no voice.' : yue2 ? 'Genre, voice, instruments, mood, and the tempo and key in words.' : 'Genre, voice, instruments, mood.'} />
+      {!music && <TextArea label="Lyrics" rows={9} value={lyrics} onChange={e => setLyrics(e.target.value)} disabled={busy} help="[Verse], [Chorus] and [Bridge] mark the sections." />}
       <Slider label="Length" min={10} max={240} step={5} value={duration} onChange={setDuration} disabled={busy} format={v => `${v} s`} />
-      {yue2 ? (
+      {yue2 && !music ? (
         <TextField label="Seed" inputMode="numeric" placeholder="Random" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy} />
       ) : (
         <>
@@ -132,7 +165,7 @@ export function Song() {
         </>
       )}
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || busy || !caption.trim() || serverMode.unsupported} onClick={() => void generate()}>{busy ? 'Generating…' : 'Generate'}</Button>
+        <Button intent="default" disabled={!model || busy || !caption.trim() || serverMode.unsupported || refused !== null} onClick={() => void generate()}>{busy ? 'Generating…' : 'Generate'}</Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop waiting</Button>}
       </div>
     </Pane>
@@ -142,8 +175,8 @@ export function Song() {
     <div className="studio-window">
       <StubNotice kind="song" />
       <ServerModeNotice feature="song" mode={serverMode} />
-      <Split side={form} size={360} remember="fornax-studio.song" label="Resize the settings">
-        <Pane label="Songs made" padded>
+      <Split side={form} size={360} remember="fornax-studio.sound" label="Resize the settings">
+        <Pane label="Made" padded>
           {problem && <p className="studio-failure">{problem}</p>}
           {busy && (
             <div className="studio-working">
@@ -153,14 +186,16 @@ export function Song() {
           )}
           {made.length === 0 && !busy && (
             <div className="studio-hint">
-              <h2>Song</h2>
+              <h2>{music ? 'Music' : 'Song'}</h2>
               <p>{serverMode.on
-                ? `On ${serverMode.on}: its song models write the song there, and it comes back here.`
-                : 'ACE-Step 1.5 through acestep.cpp, or YuE2 through yue2.cpp, in the JVM: a style and lyrics in, 48 kHz stereo out.'}</p>
+                ? `On ${serverMode.on}: its song models make the sound there, and it comes back here.`
+                : music
+                  ? 'ACE-Step 1.5 through acestep.cpp, in the JVM: a style in, 48 kHz stereo music with no voice out.'
+                  : 'ACE-Step 1.5 through acestep.cpp, or YuE2 through yue2.cpp, in the JVM: a style and lyrics in, a 48 kHz stereo song out.'}</p>
             </div>
           )}
           {made.map((m, i) => (
-            <article key={m.url} className="studio-song" aria-label={`Song ${made.length - i}`}>
+            <article key={m.url} className="studio-song" aria-label={`${m.mode === 'music' ? 'Music' : 'Song'} ${made.length - i}`}>
               <audio controls src={m.url} preload="metadata" />
               <Figures items={[
                 ['Generated', seconds(m.seconds)],

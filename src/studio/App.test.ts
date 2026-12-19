@@ -1,5 +1,5 @@
 import type { Placement } from './api'
-import { createElement } from 'react'
+import { Fragment, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
@@ -7,14 +7,14 @@ import { AboutContent, DeskProvider, SettingsContent } from '@liberation-data/de
 import { createDesk } from '@liberation-data/desk'
 import { App, dockFor, limitsOf, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
-import { HELP_LINKS } from './menus'
+import { ABOUT_LINKS } from './menus'
 
 afterEach(() => vi.unstubAllGlobals())
 
 it('has every kind of work in the dock, then Memory, and Desk\'s gear and About, and offers the work on an empty desk', () => {
   vi.stubGlobal('window', {})
   const html = renderToStaticMarkup(createElement(App))
-  const work = ['Models', 'Chat', 'Image', 'Song', 'Video', 'Inspect', 'Transcribe']
+  const work = ['Models', 'Chat', 'Image', 'Sound', 'Video', 'Inspect', 'Transcribe']
   const dock = [...html.matchAll(/<button[^>]*class="desk-dock-item"[^>]*>/g)].map(([b]) => /aria-label="([^"]*)"/.exec(b)?.[1])
   expect(dock).toEqual([...work, 'Memory', 'Settings', 'About'])
   // Logs only in the desktop app, which has a log to show (#267).
@@ -27,9 +27,10 @@ it('declares itself to Desk: name, version and Help\'s links for About, Appearan
   const app = studioApp(true)
   expect(app.name).toBe('Fornax4j Studio')
   expect(app.version).toBe(version)
-  expect(app.links).toEqual(HELP_LINKS)
-  // Hosted, About's links have no star: Studio promotes nothing in someone else's workspace (#269).
-  expect(studioApp(false, true).links?.map(link => link.label)).toEqual(['Fornax4j Website', 'Report an Issue…'])
+  // About links the website and Studio's source, hosted or not, and promotes nothing (#317, #269).
+  expect(app.links).toEqual(ABOUT_LINKS)
+  expect(studioApp(false, true).links?.map(link => link.label)).toEqual(['Website', 'Source code'])
+  expect(renderToStaticMarkup(createElement(Fragment, null, app.legal))).toBe('Made by Jasper Blues, with Claude as AI assistant.<br/>Open source under the Apache License 2.0. © 2026 Liberation Data.')
   expect(app.facts).toBeTypeOf('function')
   expect(app.note).toBeUndefined()
   // In a browser: no facts to read, and a note that says why.
@@ -98,4 +99,20 @@ it('gives a window the limits of its kind, a second one too, and none to a name 
   expect(limitsOf('constructor')).toBeNull()
   expect(limitsOf('toString#2')).toBeNull()
   expect(limitsOf('nope')).toBeNull()
+})
+
+it('carries the Song window\'s kept place over to Sound as it loads, before its desk opens a window (fornax-studio#310)', async () => {
+  const kept = new Map([['desk.layouts.fornax-studio', JSON.stringify({ song: { mode: 'filled' } })]])
+  const localStorage = {
+    get length() { return kept.size },
+    key: (i: number) => [...kept.keys()][i] ?? null,
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  }
+  vi.stubGlobal('window', { localStorage })
+  vi.stubGlobal('localStorage', localStorage)
+  vi.resetModules()
+  await import('./App')
+  expect(JSON.parse(kept.get('desk.layouts.fornax-studio')!)).toEqual({ sound: { mode: 'filled' } })
 })
