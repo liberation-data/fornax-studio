@@ -17,6 +17,8 @@
         "java.net.http",
         "jdk.httpserver",
         "jdk.incubator.vector",
+        "jdk.jfr",
+        "jdk.management",
         "jdk.security.auth",
         "jdk.unsupported"
       ],
