@@ -7,8 +7,8 @@ runs the engines (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whispe
 desktop app around it, the sibling of [Drivine Studio](https://github.com/liberation-data/drivine-studio) and built the
 same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@liberation-data/desk).
 
-> **Kiln Studio is now Fornax4j Studio.** It's the same app under a new name, so it installs alongside Kiln Studio rather
-> than upgrading it. Uninstall Kiln Studio, then install Fornax4j Studio. Your settings (`~/.config/Kiln Studio`) and
+> **Kiln Studio is now Fornax4j Studio.** It's the same app under a new name. On Linux its package replaces Kiln Studio's;
+> on macOS and Windows it installs alongside it, so uninstall Kiln Studio there first. Your settings (`~/.config/Kiln Studio`) and
 > outputs (`~/.kiln-studio`) carry over: Fornax4j Studio keeps using them until it has its own. The command it installs is
 > now `fornax`, not `kiln`. On disk it keeps the name Fornax Studio, so an update stays where it is installed: `Fornax
 > Studio.app`, `/opt/Fornax Studio`, and its settings in `~/.config/Fornax Studio`.
@@ -17,25 +17,40 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 
 ## Install on Linux
 
-Studio doesn't update itself yet. Until it does, the same command installs it and upgrades an older install to the latest
-release, and your settings (`~/.config/Fornax Studio`) carry over. `dnf` or `apt` also installs what it needs (the Vulkan loader, a
-Vulkan driver and OpenMP).
+Add Liberation Data's package repository once, and install from it. Then `sudo dnf upgrade` or `sudo apt upgrade` brings
+each new release, and your settings (`~/.config/Fornax Studio`) carry over. `dnf` or `apt` also installs what Studio
+needs: the Vulkan loader, a Vulkan driver and OpenMP.
 
 Fedora, RHEL:
 
 ```sh
-sudo dnf install https://github.com/liberation-data/fornax-studio/releases/latest/download/fornax-studio-linux-x86_64.rpm
+sudo curl -fsSLo /etc/yum.repos.d/liberation-data.repo https://packages.liberation-data.com/liberation-data.repo && sudo dnf install fornax-studio
 ```
-
-dnf warns that it skips the OpenPGP check for a package given on the command line: the `.rpm` comes from this
-repository's releases rather than a signed package repository.
 
 Debian, Ubuntu:
 
 ```sh
-curl -LO https://github.com/liberation-data/fornax-studio/releases/latest/download/fornax-studio-linux-amd64.deb
-sudo apt install ./fornax-studio-linux-amd64.deb
+sudo curl -fsSLo /etc/apt/keyrings/liberation-data.asc https://packages.liberation-data.com/liberation-data.asc && sudo curl -fsSLo /etc/apt/sources.list.d/liberation-data.sources https://packages.liberation-data.com/liberation-data.sources && sudo apt update && sudo apt install fornax-studio
 ```
+
+**The signing key:**
+- **dnf** shows the key's fingerprint when it first imports it; check it against the one on
+  [packages.liberation-data.com](https://packages.liberation-data.com).
+- **apt** trusts the key only for this repository (`Signed-By:` in the `.sources` file).
+- **Older systems:** on Debian before 12 or Ubuntu before 22.04, run `sudo install -d -m 0755 /etc/apt/keyrings`
+  first.
+
+**Earlier versions:** the newest three releases stay in the repository.
+- Fedora: `sudo dnf downgrade fornax-studio`.
+- Ubuntu/Debian: `sudo apt install --allow-downgrades fornax-studio=<version>`.
+
+**Kiln Studio:** the repository's package replaces an installed `kiln-studio`: `dnf upgrade` does, and
+`apt install fornax-studio` removes it.
+
+**Without the repository:** each release's own `.rpm` and `.deb` are still on its
+[release page](https://github.com/liberation-data/fornax-studio/releases/latest). Install one with
+`sudo dnf install <url of the .rpm>`, or download the `.deb` and run `sudo apt install ./fornax-studio-linux-amd64.deb`.
+An install made this way isn't updated by `dnf upgrade` or `apt upgrade`.
 
 Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https://github.com/liberation-data/fornax-studio/releases/latest) page.
 
@@ -386,6 +401,22 @@ that must be the commit of the Fornax release of the same version, and `package.
 
 By hand (Actions, Run workflow) the two packaging workflows keep what they built as the run's artifacts; on a published release (a `v*` tag)
 they attach it to the release. Models are never bundled: the app finds them in the Hugging Face cache.
+
+**`packages.yml`** hands a release's `.deb` and `.rpm` to the package repository,
+[liberation-data/packages](https://github.com/liberation-data/packages), which serves
+packages.liberation-data.com.
+- **When:** a release is promoted from pre-release to full release (step 9), or by hand with a tag.
+- **What it sends:** a `repository_dispatch` (`publish-packages`, payload `{repo, tag, package: "fornax-studio"}`).
+  That repository's workflow signs the `.rpm` and rebuilds the signed dnf and apt indexes. The packages stay on this
+  repository's release, so nothing is built or signed here.
+- **Approval:** it runs in the `release` environment, so each hand-over waits for a maintainer, as the release's
+  downloads do.
+- **Switching it on:** it needs two settings, which only a maintainer sets:
+  - the secret `PACKAGES_DISPATCH_TOKEN` in the `release` environment: a fine-grained token, owned by liberation-data,
+    for `liberation-data/packages` only, with Contents: Read and write;
+  - the repository variable `PACKAGES_PUBLISH` set to `true`.
+- **The marker:** the package repository refuses a package without its installed-by-package marker
+  (`/usr/share/fornax-studio/installed-by-package`; see #312). So the first release handed over must carry it.
 
 The workflows read the Fornax repository with a deploy key: a read-only deploy key on `liberation-data/fornax4j`,
 its private half in this repository's `KILN_DEPLOY_KEY` secret.
