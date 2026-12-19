@@ -16,7 +16,7 @@ present() {
   test -x /usr/bin/fornax-studio || { echo "$1: no /usr/bin/fornax-studio"; return 1; }
   # the package owns the marker that tells Studio dnf updates it (package-install.cjs)
   grep -qx 'manager=dnf' "$marker" 2>/dev/null && grep -qx 'package=fornax-studio' "$marker" \
-    && grep -qx 'prefix=/opt/Fornax Studio' "$marker" || { echo "$1: $marker isn't dnf's for /opt/Fornax Studio"; return 1; }
+    && grep -qx 'prefix=/opt/Fornax Studio' "$marker" && grep -qx 'setup=https://packages.liberation-data.com' "$marker" || { echo "$1: $marker isn't dnf's for /opt/Fornax Studio"; return 1; }
   head -n 5 /usr/bin/fornax | grep -q '^# fornax-studio-launcher' || { echo "$1: /usr/bin/fornax isn't the package's"; return 1; }
   out=$(env -u JAVA_HOME PATH=/usr/bin:/bin fornax --version); echo "$1: fornax --version: $out"
   [ -z "${FORNAX_VERSION:-}" ] || [ "${out##* }" = "$FORNAX_VERSION" ] || { echo "$1: expected $FORNAX_VERSION"; return 1; }

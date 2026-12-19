@@ -376,7 +376,9 @@ that must be the commit of the Fornax release of the same version, and `package.
   jlink'd Java runtime, and checks that all seven libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
   unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
-  upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`).
+  upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`). Each owns
+  `/usr/share/fornax-studio/installed-by-package` (`build/linux/`), which tells Studio that apt or dnf updates it
+  (`package-install.cjs`), and the checks hold both packages to it.
 - `macos-signed.yml`: a `.dmg` and a `.zip` for Apple silicon (Intel Macs aren't supported), Metal, signed with a Developer ID and
   notarized, in the `apple-signing` environment.
 - `main-backend.yml`: only the Linux backend, on a push to main that changes it, for the caches pull requests start from.

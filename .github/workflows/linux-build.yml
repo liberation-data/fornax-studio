@@ -154,10 +154,11 @@ jobs:
           set -euo pipefail
           marker="$(dpkg-deb --fsys-tarfile dist/*.deb | tar -xOf - ./usr/share/fornax-studio/installed-by-package)"
           printf '%s\n' "$marker"
-          for line in 'manager=apt' 'package=fornax-studio' 'prefix=/opt/Fornax Studio'; do
+          for line in 'manager=apt' 'package=fornax-studio' 'prefix=/opt/Fornax Studio' 'setup=https://packages.liberation-data.com'; do
             grep -qxF "$line" <<< "$marker" || { echo "::error::the .deb's installed-by-package has no '$line'"; exit 1; }
           done
-          dpkg-deb -c dist/*.deb | grep -qF './opt/Fornax Studio/fornax-studio' \
+          # not grep -q: it would stop reading, and under pipefail dpkg-deb's broken pipe fails the step
+          dpkg-deb -c dist/*.deb | grep -F './opt/Fornax Studio/fornax-studio' > /dev/null \
             || { echo "::error::the .deb doesn't install /opt/Fornax Studio, the marker's prefix"; exit 1; }
 
       # The .deb writes /usr/bin/fornax, the fornax command on the app's own Java, and removing it takes that away. Installed
