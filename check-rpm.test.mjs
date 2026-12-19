@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'check-rpm-'))
 afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 const usrBin = path.join(tmp, 'usr/bin'), stubs = path.join(tmp, 'stubs'), calls = path.join(tmp, 'calls')
+const share = path.join(tmp, 'usr/share/fornax-studio')
 const script = path.join(tmp, 'check-rpm.sh')
 mkdirSync(stubs)
 const stub = (name, body) => writeFileSync(path.join(stubs, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 })
@@ -15,16 +16,20 @@ stub('rpm', `case "$*" in *NAME*) echo fornax-studio ;; *) echo "\${@: -1}" | se
 stub('dnf', `case "$*" in *" install "*) verb=install ;; *" remove "*) verb=remove ;; esac
 last="\${@: -1}"; echo "$verb \${last##*/}" >> "$CALLS"
 n=$(wc -l < "$CALLS"); if [ "$n" = "$AT" ]; then echo "$SAYS"; [ -z "$FAIL" ] || exit 1; fi
-if [ $verb = remove ]; then rm -f "$BIN/fornax" "$BIN/fornax-studio"; [ -z "$LEAVE" ] || [ "$n" -lt "$LEAVE_FROM" ] || ln -s /nonexistent "$BIN/$LEAVE"; exit 0; fi
+if [ $verb = remove ]; then rm -f "$BIN/fornax" "$BIN/fornax-studio"; [ -n "$KEEP_MARKER" ] || rm -f "$SHARE/installed-by-package"; [ -z "$LEAVE" ] || [ "$n" -lt "$LEAVE_FROM" ] || ln -s /nonexistent "$BIN/$LEAVE"; exit 0; fi
+mkdir -p "$SHARE"; printf 'manager=%s\\npackage=fornax-studio\\nprefix=/opt/Fornax Studio\\n%s\\n' "$MANAGER" "$SETUP" > "$SHARE/installed-by-package"
 printf '#!/bin/sh\\n%s\\necho fornax %s\\n' "$MARKER" "\${last##*/}" > "$BIN/fornax"; chmod +x "$BIN/fornax"
 rm -f "$BIN/fornax-studio"; [ "$n" = "$UNLINKED" ] || ln -s /bin/sh "$BIN/fornax-studio"
 exit 0`)
-writeFileSync(script, readFileSync('scripts/check-rpm.sh', 'utf8').replaceAll('/usr/bin', usrBin).replaceAll('/tmp/dnf.log', path.join(tmp, 'dnf.log')))
+writeFileSync(script, readFileSync('scripts/check-rpm.sh', 'utf8').replaceAll('/usr/bin', usrBin)
+  .replaceAll('/usr/share/fornax-studio', share).replaceAll('/tmp/dnf.log', path.join(tmp, 'dnf.log')))
 
 const run = (versions, env = {}) => {
   rmSync(usrBin, { recursive: true, force: true }); mkdirSync(usrBin, { recursive: true }); writeFileSync(calls, '')
+  rmSync(share, { recursive: true, force: true })
   const r = spawnSync('bash', [script, ...versions.map(v => `/rpms/${v}`)], { encoding: 'utf8',
-    env: { PATH: `${stubs}:/usr/bin:/bin`, BIN: usrBin, CALLS: calls, MARKER: '# fornax-studio-launcher', AT: '', SAYS: '', FAIL: '', LEAVE: '', LEAVE_FROM: '1', UNLINKED: '', ...env } })
+    env: { PATH: `${stubs}:/usr/bin:/bin`, BIN: usrBin, SHARE: share, CALLS: calls, MARKER: '# fornax-studio-launcher', MANAGER: 'dnf', SETUP: 'setup=https://packages.liberation-data.com', KEEP_MARKER: '',
+      AT: '', SAYS: '', FAIL: '', LEAVE: '', LEAVE_FROM: '1', UNLINKED: '', ...env } })
   return { ok: r.status === 0, out: r.stdout + r.stderr, calls: readFileSync(calls, 'utf8').trim().split('\n') }
 }
 
@@ -54,6 +59,11 @@ describe('scripts/check-rpm.sh', () => {
   it('fails on a fornax command that isn’t the package’s, or is another version', () => {
     expect(run(['0.3.2'], { MARKER: '# another' })).toMatchObject({ ok: false, out: expect.stringMatching(/isn't the package's/) })
     expect(run(['0.3.2'], { FORNAX_VERSION: '0.3.3' })).toMatchObject({ ok: false, out: expect.stringMatching(/expected 0.3.3/) })
+  })
+  it('fails without dnf’s installed-by-package marker, or when removing it leaves the marker', () => {
+    expect(run(['0.3.2'], { MANAGER: 'apt' })).toMatchObject({ ok: false, out: expect.stringMatching(/installed-by-package isn't dnf's/) })
+    expect(run(['0.3.2'], { SETUP: '' })).toMatchObject({ ok: false, out: expect.stringMatching(/installed-by-package isn't dnf's/) })
+    expect(run(['0.3.2'], { KEEP_MARKER: '1' })).toMatchObject({ ok: false, out: expect.stringMatching(/removed: .*installed-by-package is still there/) })
   })
   it('fails on what removing it leaves', () => {
     for (const LEAVE of ['fornax', 'fornax-studio'])  // a dangling link, which -e doesn't see
