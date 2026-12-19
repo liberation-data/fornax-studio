@@ -7,8 +7,8 @@ runs the engines (llama.cpp, stable-diffusion.cpp, acestep.cpp, yue2.cpp, whispe
 desktop app around it, the sibling of [Drivine Studio](https://github.com/liberation-data/drivine-studio) and built the
 same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@liberation-data/desk).
 
-> **Kiln Studio is now Fornax4j Studio.** It's the same app under a new name, so it installs alongside Kiln Studio rather
-> than upgrading it. Uninstall Kiln Studio, then install Fornax4j Studio. Your settings (`~/.config/Kiln Studio`) and
+> **Kiln Studio is now Fornax4j Studio.** It's the same app under a new name. On Linux its package replaces Kiln Studio's;
+> on macOS and Windows it installs alongside it, so uninstall Kiln Studio there first. Your settings (`~/.config/Kiln Studio`) and
 > outputs (`~/.kiln-studio`) carry over: Fornax4j Studio keeps using them until it has its own. The command it installs is
 > now `fornax`, not `kiln`. On disk it keeps the name Fornax Studio, so an update stays where it is installed: `Fornax
 > Studio.app`, `/opt/Fornax Studio`, and its settings in `~/.config/Fornax Studio`.
@@ -43,6 +43,9 @@ sudo curl -fsSLo /etc/apt/keyrings/liberation-data.asc https://packages.liberati
 **Earlier versions:** the newest three releases stay in the repository.
 - Fedora: `sudo dnf downgrade fornax-studio`.
 - Ubuntu/Debian: `sudo apt install --allow-downgrades fornax-studio=<version>`.
+
+**Kiln Studio:** the repository's package replaces an installed `kiln-studio`: `dnf upgrade` does, and
+`apt install fornax-studio` removes it.
 
 **Without the repository:** each release's own `.rpm` and `.deb` are still on its
 [release page](https://github.com/liberation-data/fornax-studio/releases/latest). Install one with
