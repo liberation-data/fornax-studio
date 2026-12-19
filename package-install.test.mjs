@@ -53,5 +53,6 @@ describe('installedByPackage', () => {
     const link = path.join(dir, 'link')
     fs.symlinkSync(app, link)
     expect(ask({ execPath: path.join(link, 'fornax-studio') })).toBe('dnf')
+    write('dnf', { prefix: link + '/' }); expect(ask()).toBe('dnf')  // the prefix itself a link, with a trailing slash
   })
 })
