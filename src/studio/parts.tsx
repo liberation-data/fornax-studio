@@ -1,9 +1,9 @@
 'use client'
 
 import { Led, PopUpButton } from '@liberation-data/desk/react'
-import { useId } from 'react'
-import type { TextareaHTMLAttributes } from 'react'
-import type { Model, PickedKind } from './api'
+import { useId, useRef, useState } from 'react'
+import type { ReactNode, TextareaHTMLAttributes } from 'react'
+import type { Kind, Model, PickedKind } from './api'
 import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
 import { pickerEmpty, sizeWords, unavailableWords } from './modelList'
@@ -72,7 +72,7 @@ export const loadEstimate = (loadSeconds: number | null): string | null => (load
 
 /** What the window asks a model for, to say when it loads: "it loads with your next message". */
 const ASKED_FOR: Record<PickedKind, string> = {
-  chat: 'message', image: 'image', song: 'song', video: 'clip', vision: 'look', transcription: 'transcript',
+  chat: 'message', image: 'image', song: 'track', video: 'clip', vision: 'look', transcription: 'transcript',
 }
 
 /** The chosen model's state, said beside the picker: "Loaded", "Loading… (about 8 s)", or when it will load. */
@@ -202,4 +202,42 @@ export function loadNote(state: { loading: boolean; loadSeconds: number | null; 
   if (state.loading) return `Loading the model${state.sizeBytes ? ` (${bytes(state.sizeBytes)})` : ''}…`
   if (state.loadSeconds != null) return `Loaded in ${seconds(state.loadSeconds)}`
   return null
+}
+
+/**
+ * A place to drop PNGs or JPEGs on, or to click (or press Enter or Space on) to choose some: the files go to `onFiles`,
+ * all of them, whatever their type, for the window to sort. Nothing is taken while `busy`.
+ */
+export function DropZone({ label, busy, multiple, className, onFiles, children }: {
+  label: string
+  busy: boolean
+  multiple?: boolean
+  className?: string
+  onFiles: (files: File[]) => void
+  children?: ReactNode
+}) {
+  const picker = useRef<HTMLInputElement | null>(null)
+  const [dragging, setDragging] = useState(false)
+  return (
+    <>
+      <div
+        className={className ? `studio-inspect-drop ${className}` : 'studio-inspect-drop'}
+        data-dragging={dragging || undefined}
+        role="button"
+        tabIndex={0}
+        aria-label={label}
+        aria-disabled={busy || undefined}
+        onClick={() => !busy && picker.current?.click()}
+        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !busy) { e.preventDefault(); picker.current?.click() } }}
+        onDragEnter={e => { e.preventDefault(); setDragging(true) }}
+        onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={e => { e.preventDefault(); setDragging(false); if (!busy) onFiles([...e.dataTransfer.files]) }}
+      >
+        {children}
+      </div>
+      <input ref={picker} type="file" accept="image/png,image/jpeg" multiple={multiple} hidden
+        onChange={e => { onFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
+    </>
+  )
 }

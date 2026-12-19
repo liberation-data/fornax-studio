@@ -45,7 +45,7 @@ export function settle(unseen: Unseen, desk: DeskState): Unseen {
 // A Map, so a window kind named like an inherited property (`constructor`) finds no words, not a function (fornax-studio#85).
 const WORDS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['image', ['image', 'images']],
-  ['song', ['song', 'songs']],
+  ['sound', ['track', 'tracks']],
   ['video', ['clip', 'clips']],
   ['transcribe', ['transcript', 'transcripts']],
 ])
