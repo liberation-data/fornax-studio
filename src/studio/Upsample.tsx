@@ -12,10 +12,12 @@ import type { Pull } from './Finetune'
 import { localDownloads } from './modelDownloads'
 import { postStream } from './sse'
 
-/** What the checkbox says, by where the image is drawn and whether the upsampler is on this computer's disk. */
+/**
+ * What the checkbox says, by where the image is drawn. That the upsampler isn't on this computer's disk is said beside
+ * what gets it, not here: a disabled checkbox's words are dimmed, and that is the line the person needs to read.
+ */
 export function upsampleWords(u: Upsampler, server: string | null): string {
   if (server) return `${server} rewrites it with its own copy of the prompt upsampler, which it needs downloaded there: ${u.command}.`
-  if (u.onDisk === false) return 'It needs the prompt upsampler, which isn’t downloaded.'
   return 'The prompt upsampler writes a detailed prompt from yours, and the image is drawn from that. It runs before the image model loads, so the image takes longer.'
 }
 
@@ -44,8 +46,11 @@ export function UpsampleField({ upsampler, checked, onChange, disabled, server, 
       <Checkbox checked={checked && can} onChange={onChange} disabled={disabled || !can} label="Rewrite the prompt first"
         description={upsampleWords(upsampler, server)} />
       {missing && (canPull && upsampler.pull
-        ? <UpsamplerPull key={`${upsampler.pull.id} ${upsampler.pull.with.join(',')}`} upsampler={upsampler} pull={upsampler.pull} disabled={disabled} onPulled={onPulled} />
-        : <p className="desk-text-small">To get it, run <code>{upsampler.command}</code>.</p>)}
+        ? <>
+          <p className="desk-text-small">It needs the prompt upsampler, which isn’t downloaded.</p>
+          <UpsamplerPull key={`${upsampler.pull.id} ${upsampler.pull.with.join(',')}`} upsampler={upsampler} pull={upsampler.pull} disabled={disabled} onPulled={onPulled} />
+        </>
+        : <p className="desk-text-small">It needs the prompt upsampler, which isn’t downloaded. To get it, run <code>{upsampler.command}</code>.</p>)}
     </div>
   )
 }

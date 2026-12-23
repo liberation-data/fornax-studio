@@ -72,12 +72,15 @@ describe('the upsampler checkbox', () => {
     expect(offered).toContain('isn’t downloaded')
     const told = field(missing, null, false)
     expect(told).not.toContain('Download the upsampler')
-    expect(told).toContain('<code>fornax pull flux3-klein --with pup</code>')
+    expect(told).toContain('It needs the prompt upsampler, which isn’t downloaded. To get it, run <code>fornax pull flux3-klein --with pup</code>.')
+    // said as text of its own, not in the disabled checkbox's dimmed words
+    expect(upsampleWords(missing, null)).not.toContain('downloaded')
   })
 
   it('keys the download by its pull, so another model’s upsampler starts unasked and unpulled', () => {
     const pullOf = (u: Upsampler) => ([UpsampleField({ upsampler: u, checked: false, onChange: () => {}, disabled: false, server: null, canPull: true,
-      onPulled: () => {} }).props.children].flat() as { type: unknown; key: string | null }[]).find(c => c?.type === UpsamplerPull)?.key
+      onPulled: () => {} }).props.children].flat().flatMap(c => c?.props?.children ?? c).flat() as { type: unknown; key: string | null }[])
+      .find(c => c?.type === UpsamplerPull)?.key
     expect(pullOf(missing)).toBe('flux3-klein pup')
     expect(pullOf({ ...missing, pull: { id: 'other-image', with: ['pup'] } })).toBe('other-image pup')
   })
