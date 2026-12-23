@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageWindow, stoppedImage } from './Image'
+import { UpsampleField } from './Upsample'
 
-const { studio, hooks } = vi.hoisted(() => ({
+const { studio, hooks, streams } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
+  // the image requests sent, each with what hears its events, ended by its own end()
+  streams: [] as { url: string; body: Record<string, unknown>; send: (event: string, data: unknown) => void; end: () => void }[],
   // React's hooks as the window's own, when it is driven: there is no DOM here for React to do it (as Video.test's).
   hooks: { current: null as null | Record<'useState' | 'useRef' | 'useEffect' | 'useCallback', (...args: never[]) => unknown> },
 }))
@@ -17,6 +20,11 @@ vi.mock('@liberation-data/desk/react', async original => {
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
+vi.mock('./sse', async original => ({
+  ...await original<object>(),
+  postStream: (url: string, body: Record<string, unknown>, onEvent: (e: { event: string; data: unknown }) => void) =>
+    new Promise<void>(end => streams.push({ url, body, send: (event, data) => onEvent({ event, data }), end })),
+}))
 
 describe('the image’s size and Generate, as reference images are dropped, removed, sizes typed and models changed', () => {
   type Node = { type: unknown; props: Record<string, never> & { children?: unknown } }
@@ -73,6 +81,7 @@ describe('the image’s size and Generate, as reference images are dropped, remo
 
   beforeEach(() => {
     cells = []
+    streams.length = 0
     vi.stubGlobal('window', {})
     vi.stubGlobal('FileReader', class {
       result = ''
@@ -237,6 +246,51 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     await settle()
     expect(field().refs.map(r => r.name)).toEqual(['1024x1024.png'])
     expect(field().problem).toBe("broken.png can't be read as an image.")
+  })
+
+  describe('the prompt upsampler (fornax-studio#226)', () => {
+    const upsampler = { onDisk: true, sizeBytes: 1, pull: { id: 'flux3-klein', with: ['pup'] }, command: 'fornax pull flux3-klein --with pup' }
+    const upsampleField = () => find(n => n.type === UpsampleField) as { checked: boolean; onChange: (on: boolean) => void; upsampler: { onDisk: boolean } }
+    const texts = () => all(tree).map(n => n.props.children).filter(c => typeof c === 'string')
+    const go = () => { (find(n => n.props.children as unknown === 'Generate').onClick as () => void)(); render() }
+
+    it('is offered only for a model whose preset has one', () => {
+      expect(all(tree).some(n => n.type === UpsampleField)).toBe(false)
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler })
+      expect(upsampleField().checked).toBe(false)
+    })
+
+    it('rewrites the prompt when ticked, says so while it does, and shows what the image was drawn from', async () => {
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler })
+      upsampleField().onChange(true)
+      render()
+      go()
+      expect(streams.map(s => [s.url, s.body.upsample])).toEqual([['/api/image', true]])
+      streams[0]!.send('status', { state: 'upsampling', model: 'image:flux3-klein', sizeBytes: 1 })
+      render()
+      expect(texts()).toContain('Rewriting the prompt…')
+      streams[0]!.send('status', { state: 'loading', model: 'FLUX 3 Image Klein', sizeBytes: 1 })
+      render()
+      expect(texts()).not.toContain('Rewriting the prompt…')
+      streams[0]!.send('done', { url: '/api/outputs/a.png', file: 'a.png', width: 1024, height: 1024, steps: 4, cfg: 1, seed: 1, seconds: 1,
+        secondsPerStep: 0.25, stub: false, revisedPrompt: 'A red fox, <b>bold</b>,\nin snow' })
+      streams[0]!.end()
+      await settle()
+      expect(texts()).toContain('Drawn from the rewritten prompt')
+      expect(texts()).toContain('A red fox, <b>bold</b>,\nin snow')   // as the model wrote it: text, never markup
+    })
+
+    it('sends nothing of it when not ticked, or when the upsampler isn’t on disk', async () => {
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler })
+      go()
+      streams[0]!.end()
+      await settle()
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler: { ...upsampler, onDisk: false } })
+      upsampleField().onChange(true)
+      render()
+      go()
+      expect(streams.map(s => 'upsample' in s.body)).toEqual([false, false])
+    })
   })
 })
 
