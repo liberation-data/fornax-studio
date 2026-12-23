@@ -14,7 +14,7 @@ afterEach(() => { host.welcome = null; vi.unstubAllGlobals() })
 const text = (props: Parameters<typeof WelcomeText>[0]) => renderToStaticMarkup(createElement(WelcomeText, props))
 
 it('shows Studio\'s own words, hosted or not, when the host says no welcome (fornax-studio#194)', () => {
-  expect(text({ hosted: true, given: null })).toBe(`<h2>Fornax4j Studio</h2><p>${defaultWelcome(true).replace(/’/g, '’')}</p>`)
+  expect(text({ hosted: true, given: null })).toBe(`<h2>Fornax4j Studio</h2><p>${defaultWelcome(true)}</p>`)
   expect(text({ hosted: false, given: null })).toContain(defaultWelcome(false))
 })
 
