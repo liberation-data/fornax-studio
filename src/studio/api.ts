@@ -217,8 +217,10 @@ const sized = (body: { id: string }, contextLength: number | undefined) => (cont
 // ---- what the streams say ----
 
 export interface LoadStatus {
-  /** structuring: an OCR model has read the image, and another model now fills the schema from its text. */
-  /** upsampling: the image model's prompt upsampler is writing the prompt it draws from (fornax-studio#226). */
+  /**
+   * structuring: an OCR model has read the image, and another model now fills the schema from its text. upsampling: the
+   * image model's prompt upsampler is writing the prompt it draws from (fornax-studio#226).
+   */
   state: 'loading' | 'loaded' | 'generating' | 'encoding' | 'structuring' | 'upsampling'
   model?: string
   sizeBytes?: number

@@ -283,8 +283,11 @@ describe('the image’s size and Generate, as reference images are dropped, remo
     it('sends nothing of it when not ticked, or when the upsampler isn’t on disk', async () => {
       model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler })
       go()
+      streams[0]!.send('done', { url: '/api/outputs/a.png', file: 'a.png', width: 1024, height: 1024, steps: 4, cfg: 1, seed: 1, seconds: 1,
+        secondsPerStep: 0.25, stub: false, revisedPrompt: null })
       streams[0]!.end()
       await settle()
+      expect(texts()).not.toContain('Drawn from the rewritten prompt')   // null here, absent from an older backend
       model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler: { ...upsampler, onDisk: false } })
       upsampleField().onChange(true)
       render()
