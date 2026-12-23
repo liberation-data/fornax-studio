@@ -17,6 +17,9 @@ html, body { height: 100%; margin: 0; }
 .studio-welcome h2 { font-size: var(--desk-text-hero); overflow-wrap: anywhere; }
 /* The host's welcome is plain text with its line breaks (#194); a long word in it or its title (a link, say) wraps rather than leaving the panel. */
 .studio-host-welcome { white-space: pre-line; overflow-wrap: anywhere; }
+/* A link on the empty desk, the host's welcome's: the panel's ink, underlined, so it reads on any wall or wallpaper (#194). */
+.studio-hint a { color: inherit; }
+.studio-hint a:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
 /* An empty desk's words, together: on a picture (a host's wallpaper, or Fornax's wall), Desk's panel (.desk-on-wallpaper) sized to them (App.tsx, HintPanel). */
 .studio-hint-panel { display: flex; flex-direction: column; align-items: center; gap: var(--desk-space-2); }
 /* The panel's ink, the stage ink, reaches its title too: .studio-hint h2's own colour would beat what it inherits. */
