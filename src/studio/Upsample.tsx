@@ -80,7 +80,9 @@ export function UpsamplerPull({ upsampler, pull: wanted, disabled, onPulled }: {
     const abort = new AbortController()
     stop.current = abort
     setPull({ state: 'pulling', progress: null })
-    postStream('/api/models/pull', { id: wanted.id, with: wanted.with }, e => setPull(p => pullAfter(p, e)), abort.signal)
+    // Cancelled from Get models, which lists it under the set: no failure, and it is offered again.
+    postStream('/api/models/pull', { id: wanted.id, with: wanted.with },
+      e => setPull(p => e.event === 'cancelled' ? { state: 'idle' } : pullAfter(p, e)), abort.signal)
       .then(() => { if (!abort.signal.aborted) setPull(pullEnded) })
       .catch((err: unknown) => { if (!abort.signal.aborted) setPull({ state: 'failed', why: err instanceof Error ? err.message : String(err) }) })
   }

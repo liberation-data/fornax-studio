@@ -122,6 +122,7 @@ describe('the upsampler’s download, from its sheet to on disk', () => {
   let pulled: number
   let planned: { status: number; body: unknown }
   let asked: unknown[]
+  let upsampler: Upsampler
 
   const render = () => {
     const effects: (() => void)[] = []
@@ -145,7 +146,7 @@ describe('the upsampler’s download, from its sheet to on disk', () => {
         return cells[i]
       },
     } as never
-    tree = UpsamplerPull({ upsampler: missing, pull: { id: 'flux3-klein', with: ['pup'] }, disabled: false, onPulled })
+    tree = UpsamplerPull({ upsampler, pull: { id: 'flux3-klein', with: ['pup'] }, disabled: false, onPulled })
     hooks.current = null
     effects.forEach(f => f())
   }
@@ -165,6 +166,7 @@ describe('the upsampler’s download, from its sheet to on disk', () => {
     cleanups = {}
     pulled = 0
     asked = []
+    upsampler = missing
     streams.length = 0
     planned = { status: 200, body: { bytesToDownload: 10_500_000_000, freeBytes: 50_000_000_000, bytesTotal: 10_500_000_000 } }
     vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
@@ -225,6 +227,34 @@ describe('the upsampler’s download, from its sheet to on disk', () => {
     await settle()
     expect(words()).toContain('the connection ended before it said it was done')
     expect(pulled).toBe(0)
+  })
+
+  it('offers it again, with no failure, when the download is cancelled from Get models', async () => {
+    await download()
+    streams[0]!.send('cancelled', { id: 'flux3-klein' })
+    streams[0]!.end()
+    await settle()
+    expect(words()).not.toContain('Couldn’t download it')
+    expect(button()).toBeDefined()
+    expect(pulled).toBe(0)
+  })
+
+  it('says why when the backend can’t be reached, for the plan or the pull', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('fetch failed') })
+    await ask()
+    expect(sheet()!.asking.failure?.message).toBe('fetch failed')
+    sheet()!.onGet()
+    render()
+    streams[0]!.fail(new TypeError('network error'))
+    await settle()
+    expect(words()).toContain('Couldn’t download it: network error')
+  })
+
+  it('names an untitled group in the sheet’s title', async () => {
+    upsampler = { ...missing, title: null }
+    render()
+    await ask()
+    expect(sheet()!.asking.set.title).toBe('the prompt upsampler')
   })
 
   it('stops watching when the form goes, and says nothing after', async () => {

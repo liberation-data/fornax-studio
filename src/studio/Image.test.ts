@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageWindow, stoppedImage } from './Image'
 import { UpsampleField } from './Upsample'
 
-const { studio, hooks, streams } = vi.hoisted(() => ({
+const { studio, hooks, streams, place } = vi.hoisted(() => ({
+  // where the window is: the server images are made on, and whether a host holds the page
+  place: { server: null as string | null, hosted: false },
   studio: { current: {} as Record<string, unknown> },
   // the image requests sent, each with what hears its events, ended by its own end()
   streams: [] as { url: string; body: Record<string, unknown>; send: (event: string, data: unknown) => void; end: () => void }[],
@@ -19,7 +21,9 @@ vi.mock('@liberation-data/desk/react', async original => {
   return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
-vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
+vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null,
+  useServerMode: () => ({ unsupported: false, server: place.server, on: place.server }) }))
+vi.mock('./hosted', async original => ({ ...await original<object>(), isHosted: () => place.hosted }))
 vi.mock('./sse', async original => ({
   ...await original<object>(),
   postStream: (url: string, body: Record<string, unknown>, onEvent: (e: { event: string; data: unknown }) => void) =>
@@ -82,6 +86,8 @@ describe('the image’s size and Generate, as reference images are dropped, remo
   beforeEach(() => {
     cells = []
     streams.length = 0
+    place.server = null
+    place.hosted = false
     vi.stubGlobal('window', {})
     vi.stubGlobal('FileReader', class {
       result = ''
@@ -278,6 +284,40 @@ describe('the image’s size and Generate, as reference images are dropped, remo
       await settle()
       expect(texts()).toContain('Drawn from the rewritten prompt')
       expect(texts()).toContain('A red fox, <b>bold</b>,\nin snow')   // as the model wrote it: text, never markup
+    })
+
+    it('stops saying it is rewriting at the first step, and after a failure', async () => {
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler })
+      upsampleField().onChange(true)
+      render()
+      go()
+      streams[0]!.send('status', { state: 'upsampling' })
+      streams[0]!.send('progress', { step: 1, steps: 4, secondsPerStep: 1 })   // the image model already loaded: no status between
+      render()
+      expect(texts()).not.toContain('Rewriting the prompt…')
+      streams[0]!.send('status', { state: 'upsampling' })
+      streams[0]!.send('error', { message: 'The upsampler wrote nothing.' })
+      streams[0]!.end()
+      await settle()
+      go()
+      expect(texts()).not.toContain('Rewriting the prompt…')
+    })
+
+    it('leaves the download to Studio only here, unhosted; with a server, asks it to upsample', () => {
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler })
+      const canPull = () => (upsampleField() as unknown as { canPull: boolean }).canPull
+      expect(canPull()).toBe(true)
+      place.hosted = true
+      render()
+      expect(canPull()).toBe(false)
+      place.hosted = false
+      place.server = 'http://127.0.0.1:8080'
+      model('FLUX 3 Image Klein', 'optional', 1024, 1024, { upsampler: { ...upsampler, onDisk: null, pull: null } })
+      expect(canPull()).toBe(false)
+      upsampleField().onChange(true)
+      render()
+      go()
+      expect(streams[0]!.body.upsample).toBe(true)
     })
 
     it('sends nothing of it when not ticked, or when the upsampler isn’t on disk', async () => {
