@@ -1,8 +1,15 @@
 import { createElement } from 'react'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { App } from './App'
 import { defaultWelcome, WelcomeAction, WelcomeText } from './Welcome'
+import type { GivenWelcome } from './Welcome'
+
+// The host's welcome as Desk's hook would give it, for the App's empty desk: no DOM here, so no host connects.
+const { host } = vi.hoisted(() => ({ host: { welcome: null as GivenWelcome } }))
+vi.mock('@liberation-data/desk/react', async original => ({ ...await original<object>(), useHostWelcome: () => host.welcome }))
+afterEach(() => { host.welcome = null; vi.unstubAllGlobals() })
 
 const text = (props: Parameters<typeof WelcomeText>[0]) => renderToStaticMarkup(createElement(WelcomeText, props))
 
@@ -33,4 +40,17 @@ it('opens a link action as any link, and sends a command action back to the host
   button.props.onClick()
   expect(run).toHaveBeenCalledOnce()
   expect(text({ hosted: true, given: { welcome: { body: 'Hi.' }, run } })).not.toMatch(/<a |<button/)
+})
+
+it('shows the host\'s welcome on the App\'s empty desk, its work buttons still under it, and Studio\'s own words again once the host says none', () => {
+  vi.stubGlobal('window', {})
+  host.welcome = { welcome: { title: 'Models in this workspace', body: 'Open a model from the dock.', action: { label: 'Open the library', command: 'library' } }, run: () => {} }
+  const html = renderToStaticMarkup(createElement(App))
+  expect(html).toContain('<h2>Models in this workspace</h2>')
+  expect(html).toContain('Open a model from the dock.')
+  expect(html).not.toContain(defaultWelcome(false))
+  expect(html).toMatch(/<button[^>]*class="desk-button[^>]*>Open the library</)
+  for (const name of ['Models', 'Chat', 'Image', 'Sound', 'Video', 'Inspect', 'Transcribe']) expect(html).toMatch(new RegExp(`<button[^>]*class="desk-button[^>]*>${name}<`))
+  host.welcome = null
+  expect(renderToStaticMarkup(createElement(App))).toContain(defaultWelcome(false))
 })
