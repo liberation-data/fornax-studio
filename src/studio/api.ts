@@ -217,8 +217,11 @@ const sized = (body: { id: string }, contextLength: number | undefined) => (cont
 // ---- what the streams say ----
 
 export interface LoadStatus {
-  /** structuring: an OCR model has read the image, and another model now fills the schema from its text. */
-  state: 'loading' | 'loaded' | 'generating' | 'encoding' | 'structuring'
+  /**
+   * structuring: an OCR model has read the image, and another model now fills the schema from its text. upsampling: the
+   * image model's prompt upsampler is writing the prompt it draws from (fornax-studio#226).
+   */
+  state: 'loading' | 'loaded' | 'generating' | 'encoding' | 'structuring' | 'upsampling'
   model?: string
   sizeBytes?: number
   loadSeconds?: number
@@ -270,6 +273,38 @@ export interface ImageDone {
   stub: boolean
   /** Where it ran: "this computer", or the server's address (fornax-studio#143); absent from an older backend. */
   ranOn?: string
+  /** The prompt the upsampler wrote and the image was drawn from (fornax-studio#226); null or absent when not upsampled. */
+  revisedPrompt?: string | null
+}
+
+/**
+ * An image preset's prompt upsampler, as its `upsampler` default gives it (fornax-studio#226): whether it is on this
+ * computer's disk, its size there, the pull that gets it and the command that does, and its title and licence. With a
+ * server, `onDisk`, `sizeBytes` and `pull` are null: Studio can't see the server's disk, or download to it with a group.
+ */
+export interface Upsampler {
+  onDisk: boolean | null
+  sizeBytes: number | null
+  pull: { id: string; with: readonly string[] } | null
+  command: string
+  title: string | null
+  license: string | null
+}
+
+/** A preset's upsampler from its defaults; null for one without, or from a backend that doesn't say. */
+export function upsamplerOf(defaults: Model['defaults'] | undefined): Upsampler | null {
+  const u = (defaults as Record<string, unknown> | undefined)?.upsampler as Record<string, unknown> | null | undefined
+  if (!u || typeof u !== 'object' || typeof u.command !== 'string') return null
+  const pull = u.pull as { id?: unknown; with?: unknown } | null | undefined
+  const groups = Array.isArray(pull?.with) && pull.with.every(g => typeof g === 'string') ? pull.with as string[] : null
+  return {
+    onDisk: typeof u.onDisk === 'boolean' ? u.onDisk : null,
+    sizeBytes: typeof u.sizeBytes === 'number' ? u.sizeBytes : null,
+    pull: pull && typeof pull.id === 'string' && groups ? { id: pull.id, with: groups } : null,
+    command: u.command,
+    title: typeof u.title === 'string' ? u.title : null,
+    license: typeof u.license === 'string' ? u.license : null,
+  }
 }
 
 export interface SongDone {
@@ -515,9 +550,12 @@ export async function lookupModel(name: string): Promise<ModelLookup> {
   return body
 }
 
-/** What getting the set would download, and the free disk; a gated set the Hub refuses fails with its termsUrl. */
-export async function planPull(id: string): Promise<PullPlan> {
-  const res = await fetch('/api/models/plan', { method: 'POST', body: JSON.stringify({ id }), cache: 'no-store' })
+/**
+ * What getting the set would download, with any of its optional groups (`fornax pull <set> --with <group>`), and the free
+ * disk; a gated set the Hub refuses fails with its termsUrl.
+ */
+export async function planPull(id: string, groups: readonly string[] = []): Promise<PullPlan> {
+  const res = await fetch('/api/models/plan', { method: 'POST', body: JSON.stringify(groups.length ? { id, with: groups } : { id }), cache: 'no-store' })
   const body = (await res.json().catch(() => ({}))) as PullPlan & Partial<PullFailure> & { error?: string }
   if (!res.ok) {
     const message = failureWords(body, res)

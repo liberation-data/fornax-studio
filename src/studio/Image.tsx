@@ -2,13 +2,16 @@
 
 import { Button, Pane, Slider, Split, TextField, useWindowProgress } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { upsamplerOf } from './api'
 import type { ImageDone, LoadStatus } from './api'
 import { bytes, seconds, serverFinishes } from './format'
+import { isHosted } from './hosted'
 import { DropZone, Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
 import { IMAGE_SIZES, naturalSize, readAsDataUrl, refHelp, refProblem, refsMost, refsNext, refsStart, refsTaken, sizeFor } from './pictures'
 import type { RefImage, RefRead, RefsAction, RefsState, RefsTaken } from './pictures'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
+import { UpsampleField, canUpsample } from './Upsample'
 
 interface Made extends ImageDone {
   prompt: string
@@ -17,14 +20,17 @@ interface Made extends ImageDone {
 
 /**
  * The request the form makes, as the backend's /api/image takes it: with the reference images as `image`, as OpenAI's
- * images-edit request has them beside its prompt, when the model takes them and there are some.
+ * images-edit request has them beside its prompt, when the model takes them and there are some; and `upsample` when the
+ * prompt upsampler is to rewrite the prompt first (fornax-studio#226), left out otherwise, as an older backend has it.
  */
-export function imageRequest(model: string, form: { prompt: string; width: number; height: number; steps: number; cfg: number; seed: string },
+export function imageRequest(model: string,
+  form: { prompt: string; width: number; height: number; steps: number; cfg: number; seed: string; upsample?: boolean },
   refs: readonly string[] = []) {
   const seed = form.seed.trim() === '' ? -1 : Number(form.seed)
   return {
     model, prompt: form.prompt.trim(), width: form.width, height: form.height, steps: form.steps, cfg: form.cfg, seed: Number.isFinite(seed) ? seed : -1,
     ...(refs.length ? { image: [...refs] } : {}),
+    ...(form.upsample ? { upsample: true } : {}),
   }
 }
 
@@ -51,6 +57,9 @@ export function ImageWindow() {
   const [steps, setSteps] = useState(12)
   const [cfg, setCfg] = useState(4)
   const [seed, setSeed] = useState('')
+  const [wantsUpsample, setWantsUpsample] = useState(false)
+  const upsampler = upsamplerOf(model?.defaults)
+  const upsample = wantsUpsample && upsampler != null && canUpsample(upsampler, serverMode.on)
   // The reference images, as pictures.ts's refsNext has them; the ref is them as they are now, for drops read one after
   // another (each waits for the one before) and a change of model meanwhile. Changed only through act.
   const startRefs = refsStart(refsMost(model?.defaults), refsTaken(model?.defaults, model?.capabilities))
@@ -75,6 +84,7 @@ export function ImageWindow() {
   }
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState<LoadStatus | null>(null)
+  const [upsampling, setUpsampling] = useState(false)
   const [progress, setProgress] = useState<{ step: number; steps: number; secondsPerStep: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [made, setMade] = useState<Made[]>([])
@@ -139,15 +149,17 @@ export function ImageWindow() {
     let loadSeconds: number | null = null
     const controller = new AbortController()
     abort.current = controller
-    const request = imageRequest(model.id, { prompt, width, height, steps, cfg, seed }, taken ? refs.map(r => r.url) : [])
+    const request = imageRequest(model.id, { prompt, width, height, steps, cfg, seed, upsample }, taken ? refs.map(r => r.url) : [])
     try {
       await postStream('/api/image', request, e => {
         const data = e.data as Record<string, unknown>
         if (e.event === 'status') {
           const s = data as unknown as LoadStatus
           setLoading(s.state === 'loading' ? s : null)
+          setUpsampling(s.state === 'upsampling')
           if (s.state === 'loaded') loadSeconds = s.loadSeconds ?? null
         } else if (e.event === 'progress') {
+          setUpsampling(false)
           setProgress(data as { step: number; steps: number; secondsPerStep: number })
         } else if (e.event === 'done') {
           const done = data as unknown as ImageDone
@@ -163,16 +175,21 @@ export function ImageWindow() {
     } finally {
       setBusy(false)
       setLoading(null)
+      setUpsampling(false)
       abort.current = null
       refresh()
     }
-  }, [model, busy, prompt, width, height, steps, cfg, seed, refs, taken, refresh, finished, serverMode.on])
+  }, [model, busy, prompt, width, height, steps, cfg, seed, upsample, refs, taken, refresh, finished, serverMode.on])
 
   const current = made[shown]
   const form = (
     <Pane label="Image settings" padded>
       <ModelPicker kind="image" disabled={busy} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
+      {upsampler && (
+        <UpsampleField upsampler={upsampler} checked={wantsUpsample} onChange={setWantsUpsample} disabled={busy} server={serverMode.on}
+          canPull={!serverMode.on && !isHosted()} onPulled={refresh} />
+      )}
       {taken && (
         <RefImagesField taken={taken} most={most} refs={refs} busy={busy} problem={refsState.message ?? refsBlock} failed={refsState.message != null}
           onAdd={addRefs} onRemove={removeRef} />
@@ -203,7 +220,7 @@ export function ImageWindow() {
           {problem && <p className="studio-failure">{problem}</p>}
           {busy ? (
             <div className="studio-working">
-              <p>{loading ? `Loading ${model?.name} (${bytes(loading.sizeBytes)})…` : progress ? `Step ${progress.step} of ${progress.steps}` : serverMode.on ? `Making it on ${serverMode.on}…` : 'Starting…'}</p>
+              <p>{upsampling ? 'Rewriting the prompt…' : loading ? `Loading ${model?.name} (${bytes(loading.sizeBytes)})…` : progress ? `Step ${progress.step} of ${progress.steps}` : serverMode.on ? `Making it on ${serverMode.on}…` : 'Starting…'}</p>
               {serverMode.on && !progress && <p className="desk-text-small desk-text-muted">The server says nothing until the image is made.</p>}
               {progress && (
                 <>
@@ -227,6 +244,12 @@ export function ImageWindow() {
                   ...ranOnFigure(current.ranOn),
                 ]} />
                 <p className="desk-text-small desk-text-muted">{current.prompt}</p>
+                {current.revisedPrompt && (
+                  <div className="studio-revised">
+                    <p className="desk-text-small"><strong>Drawn from the rewritten prompt</strong></p>
+                    <p className="desk-text-small studio-revised-text">{current.revisedPrompt}</p>
+                  </div>
+                )}
                 {window.studioNative && <Button size="small" intent="quiet" onClick={() => window.studioNative?.showFile(current.file)}>Show in Folder</Button>}
               </figcaption>
             </figure>

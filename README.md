@@ -171,7 +171,10 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   instead). Thinking stays plain text.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
   An editor (Qwen-Image-Edit) takes a reference image to edit, and FLUX.2 klein up to four to draw from: dropped on or
-  chosen, the first one's shape sizing the image unless a size was typed.
+  chosen, the first one's shape sizing the image unless a size was typed. FLUX 3 Image Klein can rewrite the prompt
+  first with its prompt upsampler ("Rewrite the prompt first"), and the image then shows the prompt it was drawn from,
+  as the upsampler wrote it. The upsampler is an optional download (`fornax pull flux3-klein --with pup`, about
+  10 GB), which the window offers when it isn't on disk.
 - **Sound**: songs and music, in two modes chosen at the top of the window (it was the Song window: links and its kept
   place and pane width carry over).
   - **Song:** a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took
