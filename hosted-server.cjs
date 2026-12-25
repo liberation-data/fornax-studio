@@ -9,6 +9,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 
 /** The workspace id the host gives Studio, and the session cookie's name in its registration. */
@@ -25,9 +26,15 @@ class LaunchError extends Error {}
 
 /**
  * The launch message, checked, or a LaunchError saying what is wrong (never echoing a secret). Its shape, from the host:
- * { schema: 1, deskSession: { secret, workspace, origin }, listen: { host, port }, fornax: { origin, key } | null, dataDir,
- * java? }, where `java`, if given and not null, is the absolute path of the host's java executable (not its Java home) to run
- * the backend on.
+ * { schema: 1, deskSession: { secret, workspace, origin }, listen: { host, port },
+ * fornax: { origin, key } | { engine: "shared", serverCommand? } | null, dataDir, java? }, where `java`, if given and not
+ * null, is the absolute path of the host's java executable (not its Java home) to run the backend on.
+ *
+ * `fornax` is the host's Fornax4j server and its key; or `{ engine: "shared" }`, the Fornax4j Server this user's apps share
+ * on this computer, which the backend joins, or starts when none runs (FORNAX_STUDIO_ENGINE=shared), with no other field
+ * but `serverCommand`: if given, the absolute path of a regular file, not a symlink, the host's own launcher of its
+ * `fornax`, which starts that server (FORNAX_STUDIO_SERVER_COMMAND); without it, only an installed Fornax4j can start it
+ * (#343); or null when the host has none.
  */
 function parseLaunch(line) {
   let message;
@@ -48,7 +55,15 @@ function parseLaunch(line) {
   }
   if (session.workspace !== WORKSPACE) throw new LaunchError(`deskSession.workspace must be "${WORKSPACE}".`);
   if (session.origin !== origin) throw new LaunchError(`deskSession.origin must be ${origin}, the address Studio listens on.`);
-  if (fornax !== null) {
+  if (typeof fornax === 'object' && fornax !== null && !Array.isArray(fornax) && Object.hasOwn(fornax, 'engine')) {
+    if (fornax.engine !== 'shared') throw new LaunchError('fornax.engine must be "shared".');
+    if (Object.keys(fornax).some(field => field !== 'engine' && field !== 'serverCommand')) {
+      throw new LaunchError('fornax with engine "shared" takes only engine and serverCommand.');
+    }
+    if (Object.hasOwn(fornax, 'serverCommand') && !sharedServerCommand(fornax.serverCommand)) {
+      throw new LaunchError('fornax.serverCommand must be an absolute path to a file.');
+    }
+  } else if (fornax !== null) {
     let url;
     try {
       url = new URL(fornax?.origin);
@@ -61,13 +76,40 @@ function parseLaunch(line) {
     if (typeof fornax.key !== 'string' || !KEY.test(fornax.key)) throw new LaunchError('fornax.key must be 43 characters of base64url.');
   }
   if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new LaunchError('dataDir must be an absolute path.');
-  // No control characters, nor U+2028/U+2029 (the line breaks that aren't control characters): spawn throws on a NUL
-  // rather than reporting it, and a line break would put lines of the launch's own into Studio's log when it says the
-  // backend could not start.
-  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || /[\p{Cc}\u2028\u2029]/u.test(java))) {
+  if (java !== null && !isPlainPath(java)) {
     throw new LaunchError('java must be an absolute path to a Java of at least 25.');
   }
-  return { secret: session.secret, origin, port: listen.port, fornax: fornax && { origin: fornax.origin, key: fornax.key }, dataDir, ...(java === null ? {} : { java }) };
+  return { secret: session.secret, origin, port: listen.port, fornax: launchFornax(fornax), dataDir, ...(java === null ? {} : { java }) };
+}
+
+/** The launch's `fornax`, once checked, with only the fields it may have. */
+function launchFornax(fornax) {
+  if (fornax === null) return null;
+  if (fornax.engine === 'shared') return { engine: 'shared', ...(Object.hasOwn(fornax, 'serverCommand') ? { serverCommand: fornax.serverCommand } : {}) };
+  return { origin: fornax.origin, key: fornax.key };
+}
+
+/**
+ * Whether a value is an absolute path with no control characters, nor U+2028/U+2029 (the line breaks that aren't control
+ * characters): spawn throws on a NUL rather than reporting it, and a line break would put lines of the launch's own into
+ * Studio's log when it says the backend could not start.
+ */
+function isPlainPath(value) {
+  return typeof value === 'string' && path.isAbsolute(value) && !/[\p{Cc}\u2028\u2029]/u.test(value);
+}
+
+/**
+ * Whether the shared server's launcher is an absolute path to an existing regular file, by lstat, so a symlink is refused
+ * rather than followed; a plain path, as `java`, with no space at either end, which the backend strips, so that the file
+ * checked here is the one it runs.
+ */
+function sharedServerCommand(command) {
+  if (!isPlainPath(command) || /^\s|\s$/u.test(command)) return false;
+  try {
+    return fs.lstatSync(command).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /** The first line of a stream, at most MAX_LAUNCH bytes; the stream stays open, as the host's lease. */
