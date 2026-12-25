@@ -20,7 +20,7 @@ const path = require('node:path');
 const readline = require('node:readline');
 const { spawn } = require('node:child_process');
 const { LaunchError, parseLaunch, readLine, createGate, redact } = require('./hosted-server.cjs');
-const { backendCommand, waitForServer } = require('./server-start.cjs');
+const { backendCommand, waitForServer, LOCALE_VARS } = require('./server-start.cjs');
 
 /** How long the backend may take to answer before Studio listens anyway, and its page says what is wrong. */
 const BACKEND_WAIT_MS = 25_000;
@@ -44,12 +44,14 @@ const freePort = () => new Promise((resolve, reject) => {
  * The backend's environment, built here rather than passed on: the host's is minimal and holds nothing of Studio's. The
  * backend is placed on the host's server (provided: Settings can't change it), or on the server this user's apps share
  * (FORNAX_STUDIO_ENGINE=shared, with the host's launcher as FORNAX_STUDIO_SERVER_COMMAND when it gives one), never local;
- * with no server it says it is not connected.
+ * with no server it says it is not connected. The host's locale passes on, for the JVM's path encoding: backendCommand
+ * gives it C.UTF-8 when that locale isn't UTF-8 (#347).
  */
 function backendEnv(launch, base = process.env) {
   return {
     PATH: base.PATH ?? '',
     HOME: base.HOME ?? launch.dataDir,
+    ...Object.fromEntries(LOCALE_VARS.filter(name => base[name]).map(name => [name, base[name]])),
     FORNAX_STUDIO_HOME: launch.dataDir,
     FORNAX_LOCAL: 'off',
     ...(launch.fornax?.engine === 'shared'

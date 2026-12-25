@@ -153,6 +153,13 @@ describe('the backend’s environment', () => {
     expect(off).toEqual({ PATH: '/bin', HOME: '/data/fornax-studio', FORNAX_STUDIO_HOME: '/data/fornax-studio', FORNAX_LOCAL: 'off' })
   })
 
+  it('passes the host’s locale on, for the JVM’s path encoding (#347)', () => {
+    const env = backendEnv(parseLaunch(JSON.stringify(launch())), { PATH: '/bin', LANG: 'en_AU.UTF-8', LC_CTYPE: 'C.UTF-8', LC_ALL: '', LC_MESSAGES: 'de_DE.UTF-8' })
+    expect(env).toMatchObject({ LANG: 'en_AU.UTF-8', LC_CTYPE: 'C.UTF-8' })
+    expect(env).not.toHaveProperty('LC_ALL')
+    expect(env).not.toHaveProperty('LC_MESSAGES')
+  })
+
   it('runs it on the host’s Java when the launch names one, and never on one from the host’s environment', () => {
     const base = { PATH: '/bin', FORNAX_STUDIO_JAVA: '/elsewhere/java', JAVA_HOME: '/elsewhere' }
     expect(backendEnv(parseLaunch(JSON.stringify(launch({ java: '/opt/jdk-25/bin/java' }))), base).FORNAX_STUDIO_JAVA).toBe('/opt/jdk-25/bin/java')
@@ -263,6 +270,38 @@ describe('the lease', () => {
       fs.rmSync(dir, { recursive: true, force: true })
     }
   }, 10_000)
+
+  // A real JVM, if there is one here: JAVA_HOME's, or the PATH's. Linux only: elsewhere the JVM doesn't take its path
+  // encoding from the locale, and macOS's /usr/bin/java is there even with no JDK.
+  const realJava = [process.env.JAVA_HOME && path.join(process.env.JAVA_HOME, 'bin', 'java'), ...(process.env.PATH ?? '').split(path.delimiter).map(d => d && path.join(d, 'java'))]
+    .find(p => p && fs.existsSync(p))
+  it.skipIf(!realJava || process.platform !== 'linux')('starts a JVM that can use a non-ASCII data folder, from a host with no locale (#347)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
+    const dataDir = path.join(dir, 'zoë')
+    fs.mkdirSync(dataDir)
+    // The launch's java runs a probe in place of the backend: it writes into the data folder through Path.of, which a JVM
+    // without a UTF-8 locale on Linux refuses.
+    fs.writeFileSync(path.join(dir, 'Probe.java'), 'public class Probe { public static void main(String[] a) throws Exception {'
+      + ' java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("FORNAX_STUDIO_HOME"), "probe"), System.getProperty("sun.jnu.encoding")); } }\n')
+    const java = path.join(dir, 'java')
+    fs.writeFileSync(java, `#!/bin/sh\nexec "${realJava}" "${path.join(dir, 'Probe.java')}"\n`, { mode: 0o755 })
+    const child = spawn(process.execPath, [waitingDeskServer(dir)], {
+      env: { PATH: process.env.PATH, HOME: dir, FORNAX_STUDIO_JAR: path.join(dir, 'none.jar') },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    })
+    const port = 40000 + Math.floor(Math.random() * 20000)
+    child.stdin.write(`${JSON.stringify(launch({
+      deskSession: { secret: SECRET, workspace: 'fornax-studio', origin: `http://127.0.0.1:${port}` }, listen: { host: '127.0.0.1', port }, fornax: null, dataDir, java,
+    }))}\n`)
+    const probe = path.join(dataDir, 'probe')
+    try {
+      for (let i = 0; i < 300 && !fs.existsSync(probe); i++) await new Promise(resolve => setTimeout(resolve, 50))
+      expect(fs.readFileSync(probe, 'utf8')).toBe('UTF-8')
+    } finally {
+      child.kill('SIGKILL')
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }, 20_000)
 
   it('takes the backend with it when Studio fails to start', async () => {
     // desk-server alone, without the Next build beside it, fails just after starting the backend.
