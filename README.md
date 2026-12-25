@@ -294,6 +294,11 @@ makes a secret each launch and passes it, in the environment, to both servers as
 server adds it to every request it passes on, and the backend refuses a request without it. `npm run electron:dev` makes
 no secret, so it works with a backend and dev server started on their own.
 
+On Linux the backend's JVM reads and writes paths in the locale's character set, so it is started with a UTF-8 one: the
+environment's own `LC_ALL`, `LC_CTYPE` or `LANG` when that names UTF-8, else `LC_ALL=C.UTF-8`. Without one, a data folder
+with a non-ASCII name, `/home/zoë/...` for example, fails at start (`-Dsun.jnu.encoding` and `-Dfile.encoding` don't change
+it). Hosted, the host's `LANG`, `LC_ALL` and `LC_CTYPE` pass on to the backend.
+
 ### Hosted in a Desk host
 
 A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin
