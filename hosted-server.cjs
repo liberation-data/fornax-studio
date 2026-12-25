@@ -76,10 +76,7 @@ function parseLaunch(line) {
     if (typeof fornax.key !== 'string' || !KEY.test(fornax.key)) throw new LaunchError('fornax.key must be 43 characters of base64url.');
   }
   if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new LaunchError('dataDir must be an absolute path.');
-  // No control characters, nor U+2028/U+2029 (the line breaks that aren't control characters): spawn throws on a NUL
-  // rather than reporting it, and a line break would put lines of the launch's own into Studio's log when it says the
-  // backend could not start.
-  if (java !== null && (typeof java !== 'string' || !path.isAbsolute(java) || /[\p{Cc}\u2028\u2029]/u.test(java))) {
+  if (java !== null && !isPlainPath(java)) {
     throw new LaunchError('java must be an absolute path to a Java of at least 25.');
   }
   return { secret: session.secret, origin, port: listen.port, fornax: launchFornax(fornax), dataDir, ...(java === null ? {} : { java }) };
@@ -93,12 +90,21 @@ function launchFornax(fornax) {
 }
 
 /**
+ * Whether a value is an absolute path with no control characters, nor U+2028/U+2029 (the line breaks that aren't control
+ * characters): spawn throws on a NUL rather than reporting it, and a line break would put lines of the launch's own into
+ * Studio's log when it says the backend could not start.
+ */
+function isPlainPath(value) {
+  return typeof value === 'string' && path.isAbsolute(value) && !/[\p{Cc}\u2028\u2029]/u.test(value);
+}
+
+/**
  * Whether the shared server's launcher is an absolute path to an existing regular file, by lstat, so a symlink is refused
- * rather than followed; with no control characters or line breaks, as `java`, and no space at either end, which the
- * backend strips, so that the file checked here is the one it runs.
+ * rather than followed; a plain path, as `java`, with no space at either end, which the backend strips, so that the file
+ * checked here is the one it runs.
  */
 function sharedServerCommand(command) {
-  if (typeof command !== 'string' || !path.isAbsolute(command) || /[\p{Cc}\u2028\u2029]|^\s|\s$/u.test(command)) return false;
+  if (!isPlainPath(command) || /^\s|\s$/u.test(command)) return false;
   try {
     return fs.lstatSync(command).isFile();
   } catch {
