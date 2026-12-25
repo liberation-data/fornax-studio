@@ -205,10 +205,11 @@ describe('the lease', () => {
     }
   }, 10_000)
 
-  // A real JVM, if there is one here: JAVA_HOME's, or the PATH's.
+  // A real JVM, if there is one here: JAVA_HOME's, or the PATH's. Linux only: elsewhere the JVM doesn't take its path
+  // encoding from the locale, and macOS's /usr/bin/java is there even with no JDK.
   const realJava = [process.env.JAVA_HOME && path.join(process.env.JAVA_HOME, 'bin', 'java'), ...(process.env.PATH ?? '').split(path.delimiter).map(d => d && path.join(d, 'java'))]
     .find(p => p && fs.existsSync(p))
-  it.skipIf(!realJava || process.platform === 'win32')('starts a JVM that can use a non-ASCII data folder, from a host with no locale (#347)', async () => {
+  it.skipIf(!realJava || process.platform !== 'linux')('starts a JVM that can use a non-ASCII data folder, from a host with no locale (#347)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-server-'))
     const dataDir = path.join(dir, 'zoë')
     fs.mkdirSync(dataDir)

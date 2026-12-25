@@ -73,15 +73,19 @@ const LOCALE_VARS = ['LC_ALL', 'LC_CTYPE', 'LANG'];
 
 /**
  * What to add to env so the backend's JVM reads and writes paths as UTF-8. On Linux the JVM takes its path encoding
- * (sun.jnu.encoding) from the locale alone: with none, or C or POSIX, it is ASCII, and Path.of throws on a data folder
- * such as /home/zoë/... Neither -Dsun.jnu.encoding nor -Dfile.encoding changes it on JDK 25, so a locale that isn't
- * UTF-8 is overridden with LC_ALL=C.UTF-8, which glibc has built in. macOS's and Windows's JVMs don't take it from the
- * locale, so nothing is added there.
+ * (sun.jnu.encoding) from the locale's character set alone: with none, or C or POSIX, it is ASCII, and Path.of throws on
+ * a data folder such as /home/zoë/... Neither -Dsun.jnu.encoding nor -Dfile.encoding changes it on JDK 25. So a
+ * character set that isn't UTF-8 becomes C.UTF-8, which glibc has built in: through LC_CTYPE alone, so the language and
+ * number format stay the user's, or through LC_ALL when that is what sets it (usually C or POSIX, so nothing else is
+ * lost). An empty variable counts as unset, as in glibc. macOS's and Windows's JVMs don't take the path encoding from
+ * the locale, so nothing is added there.
  */
 function utf8Locale(env, platform = process.platform) {
   if (platform !== 'linux') return {};
-  const locale = LOCALE_VARS.map(name => env[name]).find(Boolean) ?? '';
-  return /\.utf-?8(@|$)/i.test(locale) ? {} : { LC_ALL: 'C.UTF-8' };
+  const name = LOCALE_VARS.find(v => env[v]);
+  // language[_territory][.codeset][@modifier]: only the codeset counts
+  if (name && /^[^.@]*\.utf-?8(@|$)/i.test(env[name])) return {};
+  return name === 'LC_ALL' ? { LC_ALL: 'C.UTF-8' } : { LC_CTYPE: 'C.UTF-8' };
 }
 
 // The folder to use for something that was named after Kiln before the rename: the new one, or the old one when only
