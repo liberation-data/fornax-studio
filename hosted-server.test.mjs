@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { createRequire } from 'node:module'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const { LaunchError, parseLaunch, readLine, cookieValues, createGate, redact, SESSION_COOKIE } = require('./hosted-server.cjs')
@@ -76,6 +76,54 @@ describe('the launch message', () => {
     }
   })
 
+  describe('naming the shared server (#343)', () => {
+    let dir
+    beforeAll(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-shared-'))
+      fs.writeFileSync(path.join(dir, 'fornax'), '#!/bin/sh\n')
+      fs.mkdirSync(path.join(dir, 'folder'))
+      fs.symlinkSync(path.join(dir, 'fornax'), path.join(dir, 'link'))
+      // A regular file whose name, stripped as the backend strips FORNAX_STUDIO_SERVER_COMMAND, is the symlink.
+      fs.writeFileSync(path.join(dir, 'link '), '#!/bin/sh\n')
+    })
+    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+
+    it('gives the shared engine, with the host’s launcher or without one', () => {
+      const command = path.join(dir, 'fornax')
+      expect(parseLaunch(JSON.stringify(launch({ fornax: { engine: 'shared', serverCommand: command } }))).fornax)
+        .toEqual({ engine: 'shared', serverCommand: command })
+      expect(parseLaunch(JSON.stringify(launch({ fornax: { engine: 'shared' } }))).fornax).toEqual({ engine: 'shared' })
+    })
+
+    it('refuses another engine, a launcher that isn’t an absolute path to a regular file, and any other field, never echoing a value', () => {
+      const missing = path.join(dir, 'missing-launcher')
+      const cases = [
+        [{ engine: 'server' }, 'fornax.engine must be "shared".', 'server'],
+        [{ engine: 'Shared' }, 'fornax.engine must be "shared".', 'Shared'],
+        [{ engine: null }, 'fornax.engine must be "shared".', null],
+        [{ engine: 'shared', serverCommand: 'bin/fornax-relative' }, 'fornax.serverCommand must be an absolute path to a file.', 'fornax-relative'],
+        [{ engine: 'shared', serverCommand: missing }, 'fornax.serverCommand must be an absolute path to a file.', 'missing-launcher'],
+        [{ engine: 'shared', serverCommand: path.join(dir, 'folder') }, 'fornax.serverCommand must be an absolute path to a file.', dir],
+        [{ engine: 'shared', serverCommand: path.join(dir, 'link') }, 'fornax.serverCommand must be an absolute path to a file.', dir],
+        [{ engine: 'shared', serverCommand: `${path.join(dir, 'fornax')}\n` }, 'fornax.serverCommand must be an absolute path to a file.', dir],
+        [{ engine: 'shared', serverCommand: `${path.join(dir, 'link')} ` }, 'fornax.serverCommand must be an absolute path to a file.', dir],
+        [{ engine: 'shared', serverCommand: '' }, 'fornax.serverCommand must be an absolute path to a file.', null],
+        [{ engine: 'shared', serverCommand: null }, 'fornax.serverCommand must be an absolute path to a file.', null],
+        [{ engine: 'shared', serverCommand: 7 }, 'fornax.serverCommand must be an absolute path to a file.', null],
+        [{ engine: 'shared', origin: 'http://127.0.0.1:47214' }, 'fornax with engine "shared" takes only engine and serverCommand.', '47214'],
+        [{ engine: 'shared', key: KEY }, 'fornax with engine "shared" takes only engine and serverCommand.', KEY],
+        [{ engine: 'shared', extraFieldName: 'x' }, 'fornax with engine "shared" takes only engine and serverCommand.', 'extraFieldName'],
+      ]
+      for (const [fornax, reason, value] of cases) {
+        const line = JSON.stringify(launch({ fornax }))
+        expect(() => parseLaunch(line), line).toThrow(new LaunchError(reason))
+        if (value !== null) {
+          try { parseLaunch(line) } catch (error) { expect(error.message, line).not.toContain(value) }
+        }
+      }
+    })
+  })
+
   it('is read as one line, leaving the stream open, and no longer than the limit', async () => {
     const stream = new PassThrough()
     const line = readLine(stream)
@@ -111,6 +159,24 @@ describe('the backend’s environment', () => {
     const own = backendEnv(parseLaunch(JSON.stringify(launch())), base)
     expect(own).not.toHaveProperty('FORNAX_STUDIO_JAVA')
     expect(own).not.toHaveProperty('JAVA_HOME')
+  })
+
+  it('places it on the shared server, with the host’s launcher when it gives one, and no server or key (#343)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-shared-'))
+    try {
+      const command = path.join(dir, 'fornax')
+      fs.writeFileSync(command, '#!/bin/sh\n')
+      const base = { PATH: '/bin', HOME: '/home/s', FORNAX_SERVER: 'http://elsewhere:1', FORNAX_API_KEY: KEY, FORNAX_STUDIO_SERVER_COMMAND: '/elsewhere/fornax' }
+      expect(backendEnv(parseLaunch(JSON.stringify(launch({ fornax: { engine: 'shared', serverCommand: command } }))), base)).toEqual({
+        PATH: '/bin', HOME: '/home/s', FORNAX_STUDIO_HOME: '/data/fornax-studio', FORNAX_LOCAL: 'off',
+        FORNAX_STUDIO_ENGINE: 'shared', FORNAX_STUDIO_SERVER_COMMAND: command,
+      })
+      expect(backendEnv(parseLaunch(JSON.stringify(launch({ fornax: { engine: 'shared' } }))), base)).toEqual({
+        PATH: '/bin', HOME: '/home/s', FORNAX_STUDIO_HOME: '/data/fornax-studio', FORNAX_LOCAL: 'off', FORNAX_STUDIO_ENGINE: 'shared',
+      })
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('never runs its models in a server of its own, whatever the host’s environment says (fornax4j#728)', () => {
