@@ -76,9 +76,10 @@ const LOCALE_VARS = ['LC_ALL', 'LC_CTYPE', 'LANG'];
  * (sun.jnu.encoding) from the locale's character set alone: with none, or C or POSIX, it is ASCII, and Path.of throws on
  * a data folder such as /home/zoë/... Neither -Dsun.jnu.encoding nor -Dfile.encoding changes it on JDK 25. So a
  * character set that isn't UTF-8 becomes C.UTF-8, which glibc has built in: through LC_CTYPE alone, so the language and
- * number format stay the user's, or through LC_ALL when that is what sets it (usually C or POSIX, so nothing else is
- * lost). An empty variable counts as unset, as in glibc. macOS's and Windows's JVMs don't take the path encoding from
- * the locale, so nothing is added there.
+ * number format stay the user's (the JVM's format locale takes its language from LC_CTYPE, so day and month names are
+ * English), or through LC_ALL when that is what sets it (usually C or POSIX, so nothing else is lost). An empty
+ * variable counts as unset, as in glibc. macOS's and Windows's JVMs don't take the path encoding from the locale, so
+ * nothing is added there.
  */
 function utf8Locale(env, platform = process.platform) {
   if (platform !== 'linux') return {};
