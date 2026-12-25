@@ -83,6 +83,8 @@ describe('the launch message', () => {
       fs.writeFileSync(path.join(dir, 'fornax'), '#!/bin/sh\n')
       fs.mkdirSync(path.join(dir, 'folder'))
       fs.symlinkSync(path.join(dir, 'fornax'), path.join(dir, 'link'))
+      // A regular file whose name, stripped as the backend strips FORNAX_STUDIO_SERVER_COMMAND, is the symlink.
+      fs.writeFileSync(path.join(dir, 'link '), '#!/bin/sh\n')
     })
     afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
@@ -104,6 +106,8 @@ describe('the launch message', () => {
         [{ engine: 'shared', serverCommand: path.join(dir, 'folder') }, 'fornax.serverCommand must be an absolute path to a file.', dir],
         [{ engine: 'shared', serverCommand: path.join(dir, 'link') }, 'fornax.serverCommand must be an absolute path to a file.', dir],
         [{ engine: 'shared', serverCommand: `${path.join(dir, 'fornax')}\n` }, 'fornax.serverCommand must be an absolute path to a file.', dir],
+        [{ engine: 'shared', serverCommand: `${path.join(dir, 'link')} ` }, 'fornax.serverCommand must be an absolute path to a file.', dir],
+        [{ engine: 'shared', serverCommand: '' }, 'fornax.serverCommand must be an absolute path to a file.', null],
         [{ engine: 'shared', serverCommand: null }, 'fornax.serverCommand must be an absolute path to a file.', null],
         [{ engine: 'shared', serverCommand: 7 }, 'fornax.serverCommand must be an absolute path to a file.', null],
         [{ engine: 'shared', origin: 'http://127.0.0.1:47214' }, 'fornax with engine "shared" takes only engine and serverCommand.', '47214'],

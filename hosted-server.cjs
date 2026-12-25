@@ -94,10 +94,11 @@ function launchFornax(fornax) {
 
 /**
  * Whether the shared server's launcher is an absolute path to an existing regular file, by lstat, so a symlink is refused
- * rather than followed; with no control characters or line breaks, as `java`.
+ * rather than followed; with no control characters or line breaks, as `java`, and no space at either end, which the
+ * backend strips, so that the file checked here is the one it runs.
  */
 function sharedServerCommand(command) {
-  if (typeof command !== 'string' || !path.isAbsolute(command) || /[\p{Cc}\u2028\u2029]/u.test(command)) return false;
+  if (typeof command !== 'string' || !path.isAbsolute(command) || /[\p{Cc}\u2028\u2029]|^\s|\s$/u.test(command)) return false;
   try {
     return fs.lstatSync(command).isFile();
   } catch {
