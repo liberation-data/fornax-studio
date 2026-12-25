@@ -79,7 +79,8 @@ const LOCALE_VARS = ['LC_ALL', 'LC_CTYPE', 'LANG'];
  * number format stay the user's (the JVM's format locale takes its language from LC_CTYPE, so day and month names are
  * English), or through LC_ALL when that is what sets it (usually C or POSIX, so nothing else is lost). An empty
  * variable counts as unset, as in glibc. macOS's and Windows's JVMs don't take the path encoding from the locale, so
- * nothing is added there.
+ * nothing is added there. Only the variable's name for the locale is looked at: a UTF-8 one that isn't installed is left as
+ * it is, and the JVM then falls back to ASCII.
  */
 function utf8Locale(env, platform = process.platform) {
   if (platform !== 'linux') return {};
