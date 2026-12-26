@@ -16,6 +16,7 @@ const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
 const { otherApps } = require('./other-apps.cjs');
 const { external, keepOnPage } = require('./external-links.cjs');
+const { guardPermissions } = require('./permissions.cjs');
 
 const PORT = process.env.PORT ?? '5190';
 const URL = `http://localhost:${PORT}`;
@@ -218,9 +219,13 @@ function createWindow() {
     callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } });
   });
 
+  // The clipboard write and full screen, for Studio's own page only; every other permission is refused (permissions.cjs).
+  guardPermissions(win.webContents.session, URL);
+
   menuBar.watch(win.webContents);
 
-  // Links open in the system's browser, web and mail only, and never navigate this window off Studio's page.
+  // Links open in the system's browser, web and mail only and never an address on this computer, and never navigate this
+  // window off Studio's page.
   keepOnPage(win.webContents, URL, url => shell.openExternal(url));
 
   if (BACKGROUND) {

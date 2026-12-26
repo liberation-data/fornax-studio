@@ -2,13 +2,36 @@
 
 // What leaves Studio's window for the system: a web page or a new mail, opened in the system's browser or mail app.
 // Model replies are drawn in Studio's page (#69), and a link in one is untrusted, so anything else (javascript:, file:,
-// a custom app scheme) is never handed to the system, and nothing navigates Studio's own window away from its page.
+// a custom app scheme) is never handed to the system, nor is an address on this computer (#352), and nothing navigates
+// Studio's own window away from its page.
 
-/** Whether `url` may be opened outside Studio: http, https or mailto only. */
+/**
+ * Whether a URL's hostname, as `new URL` gives it, names this computer: localhost and any *.localhost, 127.0.0.0/8,
+ * 0.0.0.0, and ::1, :: or an IPv4-mapped one of those in brackets. `new URL` has already taken off any user:password@,
+ * lowercased the name and written 127.1, 2130706433 or 0x7f.0.0.1 as 127.0.0.1; trailing dots are taken off here.
+ */
+function loopback(hostname) {
+  const host = hostname.replace(/\.+$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const v4 = /^(\d+)\.\d+\.\d+\.\d+$/.exec(host);
+  if (v4) return v4[1] === '127' || host === '0.0.0.0';
+  if (host === '[::1]' || host === '[::]') return true;
+  // ::ffff:127.0.0.1 is written [::ffff:7f00:1], and ::ffff:0.0.0.0 [::ffff:0:0].
+  const mapped = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/.exec(host);
+  if (!mapped) return false;
+  const high = parseInt(mapped[1], 16);
+  return high >> 8 === 127 || (high === 0 && parseInt(mapped[2], 16) === 0);
+}
+
+/**
+ * Whether `url` may be opened outside Studio: http, https or mailto only, and never an address on this computer. Studio's
+ * own pages are reached in Studio, and a link to another local server in a model's reply has no business in the browser.
+ */
 function external(url) {
   try {
-    const { protocol } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:';
+    const { protocol, hostname } = new URL(url);
+    if (protocol === 'mailto:') return true;
+    return (protocol === 'http:' || protocol === 'https:') && !loopback(hostname);
   } catch {
     return false;
   }
@@ -33,4 +56,4 @@ function keepOnPage(webContents, home, openExternal) {
   });
 }
 
-module.exports = { external, keepOnPage };
+module.exports = { external, loopback, keepOnPage };

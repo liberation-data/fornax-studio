@@ -400,6 +400,20 @@ describe('the gate', () => {
     expect(response.text).not.toBe('next')
   })
 
+  it('says nosniff on every reply, its own refusals and Next\'s alike (#352)', async () => {
+    await serve()
+    const replies = [
+      await ask('/'),
+      await ask('/', { headers: { Host: 'evil.example:47213' } }),
+      await ask('//['),
+      await ask('/api/status'),
+      await ask('/desk/session'),
+      await ask('/desk/session', { method: 'POST', headers: { Origin: PORT_ORIGIN }, body: '{}' }),
+    ]
+    expect(replies.map(r => r.status)).toEqual([200, 403, 400, 401, 405, 403])
+    for (const reply of replies) expect(reply.headers['x-content-type-options']).toBe('nosniff')
+  })
+
   it('keeps /api for a page that has signed in, with the host’s token traded once for a session cookie', async () => {
     await serve()
     expect((await ask('/api/status')).status).toBe(401)

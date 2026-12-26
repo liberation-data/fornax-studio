@@ -185,6 +185,8 @@ function createGate({ desk, secret, origin, workspace = WORKSPACE, cookie = SESS
   const seen = new desk.SpentNonces();
   const sessions = new Set();
   return async function gate(req, res) {
+    // On the gate's own answers too, not only on Next's (next.config.ts): every reply is read as the type it says (#352).
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (!desk.requestAllowed({ method: req.method, host: req.headers.host, origin: req.headers.origin }, origin)) {
       log(`refused ${req.method} with Host ${JSON.stringify(req.headers.host ?? null)}, Origin ${JSON.stringify(req.headers.origin ?? null)}`);
       // Unanswered: the host cancels it.
