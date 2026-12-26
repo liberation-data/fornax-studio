@@ -181,6 +181,7 @@
       "about.cjs",
       "log.cjs",
       "external-links.cjs",
+      "permissions.cjs",
       "package.json",
       "!node_modules/**/*"
     ],

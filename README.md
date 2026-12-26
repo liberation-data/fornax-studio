@@ -167,8 +167,9 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   **Copy** copies that. Chat shows exactly what the model emits, drawn as markdown: Studio is for trying models, so it
   changes nothing in a reply (an application that puts a model to work does that in its own framework). Links open as
   written, a mail link with all it carries, and only web (http, https) and mail links are handed to the system; any
-  other is shown as text. HTML in a reply shows as text, and an image isn't fetched (its alt text and address show
-  instead). Thinking stays plain text.
+  other is shown as text. A web link to this computer (localhost, 127.0.0.1, ::1 and the like) isn't opened; the Logs
+  window says so. HTML in a reply shows as text, and an image isn't fetched (its alt text and address show instead).
+  Thinking stays plain text.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
   An editor (Qwen-Image-Edit) takes a reference image to edit, and FLUX.2 klein up to four to draw from: dropped on or
   chosen, the first one's shape sizing the image unless a size was typed. FLUX 3 Image Klein can rewrite the prompt
@@ -292,7 +293,10 @@ server answers `/api/*` only for a loopback `Host` (not a DNS-rebound name), an 
 `Sec-Fetch-Site` of `same-origin` or `none`. The backend refuses any `Origin` and any non-loopback `Host`. The app also
 makes a secret each launch and passes it, in the environment, to both servers as `FORNAX_STUDIO_SECRET`. The studio's
 server adds it to every request it passes on, and the backend refuses a request without it. `npm run electron:dev` makes
-no secret, so it works with a backend and dev server started on their own.
+no secret, so it works with a backend and dev server started on their own. The studio's server sends
+`X-Content-Type-Options: nosniff` on every reply, hosted or not. The app's window grants Studio's own page two
+permissions, the clipboard write (the Copy buttons) and full screen (the video player), and refuses every other request,
+and any request from another page.
 
 On Linux the backend's JVM reads and writes paths in the locale's character set, so it is started with a UTF-8 one: the
 environment's own `LC_ALL`, `LC_CTYPE` or `LANG` (the first one set) when that names UTF-8, else `LC_CTYPE=C.UTF-8`, which
