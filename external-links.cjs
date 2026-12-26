@@ -28,44 +28,41 @@ function loopback(hostname) {
   return high >> 8 === 127 || (high === 0 && parseInt(mapped[2], 16) === 0);
 }
 
-/** Whether `url` is a web address on this computer, as loopback() has it. */
-function onThisComputer(url) {
+/** `url` parsed, or null when it isn't a URL. */
+function parsed(url) {
   try {
-    const { protocol, hostname } = new URL(url);
-    return (protocol === 'http:' || protocol === 'https:') && loopback(hostname);
+    return new URL(url);
   } catch {
-    return false;
+    return null;
   }
 }
+
+const web = ({ protocol }) => protocol === 'http:' || protocol === 'https:';
 
 /**
  * Whether `url` may be opened outside Studio: http, https or mailto only, and never an address on this computer. Studio's
  * own pages are reached in Studio, and a link to another local server in a model's reply has no business in the browser.
  */
 function external(url) {
-  try {
-    const { protocol, hostname } = new URL(url);
-    if (protocol === 'mailto:') return true;
-    // A host of dots only (http://./) names nothing.
-    return (protocol === 'http:' || protocol === 'https:') && hostname.replace(/\.+$/, '') !== '' && !loopback(hostname);
-  } catch {
-    return false;
-  }
+  const link = parsed(url);
+  if (!link) return false;
+  if (link.protocol === 'mailto:') return true;
+  // A host of dots only (http://./) names nothing.
+  return web(link) && link.hostname.replace(/\.+$/, '') !== '' && !loopback(link.hostname);
 }
 
 /**
  * The one way a link leaves Studio: a function that hands a URL external() allows to `openExternal`, and gives
- * `logError` a refusal of `openExternal`'s. A web link to this computer is refused with a line in the log, without its
- * user and password; other refusals (javascript:, file:, ...) are quiet. keepOnPage() and the Help menu use it.
+ * `logError` a refusal of `openExternal`'s. A web link to this computer is refused with a line in the log, its origin and
+ * path only; other refusals (javascript:, file:, ...) are quiet. keepOnPage() and the Help menu use it.
  */
 function outside(openExternal, { logError } = {}) {
   return url => {
     if (!external(url)) {
-      if (onThisComputer(url)) {
-        const shown = new URL(url);
-        shown.username = '';
-        shown.password = '';
-        logError?.(`[Electron] Not opened: ${shown.href} is an address on this computer`);
+      const link = parsed(url);
+      // Its origin and path only: a user, a password, a query or a fragment can carry a key.
+      if (link && web(link) && loopback(link.hostname)) {
+        logError?.(`[Electron] Not opened: ${link.origin}${link.pathname} is an address on this computer`);
       }
       return;
     }

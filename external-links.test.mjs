@@ -98,14 +98,16 @@ describe('links out of Studio (#69)', () => {
     expect(opened.mock.calls.flat()).toEqual(urls)
   })
 
-  it('logs a link to this computer it doesn\'t open, without its user and password (#352)', () => {
+  it('logs a link to this computer it doesn\'t open, its origin and path only (#352)', () => {
     const opened = vi.fn(), logError = vi.fn()
-    outside(opened, { logError })('http://me:hunter2@LOCALHOST.LOCALDOMAIN:5191/api/models?q=1')
+    outside(opened, { logError })('http://me:hunter2@LOCALHOST.LOCALDOMAIN:5191/api/models?key=s3cret#t0ken')
+    outside(opened, { logError })('http://[::1]/')
     expect(opened).not.toHaveBeenCalled()
     expect(logError.mock.calls).toEqual([
-      ['[Electron] Not opened: http://localhost.localdomain:5191/api/models?q=1 is an address on this computer'],
+      ['[Electron] Not opened: http://localhost.localdomain:5191/api/models is an address on this computer'],
+      ['[Electron] Not opened: http://[::1]/ is an address on this computer'],
     ])
-    expect(String(logError.mock.calls[0])).not.toMatch(/me:|hunter2/)
+    expect(String(logError.mock.calls)).not.toMatch(/me:|hunter2|s3cret|t0ken/)
   })
 
   it('logs a link the system won\'t open, whether its open rejects or throws (#352)', async () => {
