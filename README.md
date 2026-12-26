@@ -33,19 +33,23 @@ Debian, Ubuntu:
 sudo curl -fsSLo /etc/apt/keyrings/liberation-data.asc https://packages.liberation-data.com/liberation-data.asc && sudo curl -fsSLo /etc/apt/sources.list.d/liberation-data.sources https://packages.liberation-data.com/liberation-data.sources && sudo apt update && sudo apt install fornax-studio
 ```
 
-**The signing key:**
-- **dnf** shows the key's fingerprint when it first imports it; check it against the one on
-  [packages.liberation-data.com](https://packages.liberation-data.com).
-- **apt** trusts the key only for this repository (`Signed-By:` in the `.sources` file).
-- **Older systems:** on Debian before 12 or Ubuntu before 22.04, run `sudo install -d -m 0755 /etc/apt/keyrings`
-  first.
+These commands were checked on Fedora 45 and on Ubuntu 24.04 and 26.04.
 
-**Earlier versions:** the newest three releases stay in the repository.
+**The signing key's fingerprint** is `F1B7 69C4 8B39 0A28 3C8C  42F7 110B B7F8 963A B3E8`; check it against the one on
+[packages.liberation-data.com](https://packages.liberation-data.com).
+- **dnf** shows the key's fingerprint when it first imports it. It may ask twice, for the repository's metadata and for
+  the package: both show the same fingerprint.
+- **apt** trusts the key only for this repository (`Signed-By:` in the `.sources` file).
+- **`/etc/apt/keyrings`** is there by default on Ubuntu 24.04 and later. If your system doesn't have it, run
+  `sudo install -d -m 0755 /etc/apt/keyrings` first.
+
+**Earlier versions:** the repository keeps the newest three releases.
 - Fedora: `sudo dnf downgrade fornax-studio`.
 - Ubuntu/Debian: `sudo apt install --allow-downgrades fornax-studio=<version>`.
 
-**Kiln Studio:** the repository's package replaces an installed `kiln-studio`: `dnf upgrade` does, and
-`apt install fornax-studio` removes it.
+**Kiln Studio:** the repository has no `kiln-studio` package, but each Fornax4j Studio package declares that it replaces
+it (rpm `Obsoletes:`, deb `Replaces:` and `Conflicts:`), so dnf and apt remove an installed Kiln Studio when they
+install Fornax4j Studio.
 
 **Without the repository:** each release's own `.rpm` and `.deb` are still on its
 [release page](https://github.com/liberation-data/fornax-studio/releases/latest). Install one with
