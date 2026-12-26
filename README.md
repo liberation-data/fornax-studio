@@ -293,7 +293,10 @@ server answers `/api/*` only for a loopback `Host` (not a DNS-rebound name), an 
 `Sec-Fetch-Site` of `same-origin` or `none`. The backend refuses any `Origin` and any non-loopback `Host`. The app also
 makes a secret each launch and passes it, in the environment, to both servers as `FORNAX_STUDIO_SECRET`. The studio's
 server adds it to every request it passes on, and the backend refuses a request without it. `npm run electron:dev` makes
-no secret, so it works with a backend and dev server started on their own.
+no secret, so it works with a backend and dev server started on their own. The studio's server sends
+`X-Content-Type-Options: nosniff` on every reply, hosted or not. The app's window grants Studio's own page two
+permissions, the clipboard write (the Copy buttons) and full screen (the video player), and refuses every other request,
+and any request from another page.
 
 On Linux the backend's JVM reads and writes paths in the locale's character set, so it is started with a UTF-8 one: the
 environment's own `LC_ALL`, `LC_CTYPE` or `LANG` (the first one set) when that names UTF-8, else `LC_CTYPE=C.UTF-8`, which
