@@ -2,9 +2,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { external, loopback, keepOnPage } = require('./external-links.cjs')
+const { external, loopback, openOutside, keepOnPage } = require('./external-links.cjs')
 
 const HOME = 'http://localhost:51800'
+
+/** A dns.promises.lookup over `names` (name to address or addresses), failing as getaddrinfo does for any other name. */
+const resolver = names => vi.fn(async name => {
+  if (!(name in names)) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), { code: 'ENOTFOUND' })
+  return [names[name]].flat().map(address => ({ address, family: address.includes(':') ? 6 : 4 }))
+})
+const WEB = { 'example.com': '93.184.215.14', 'evil.com': '203.0.113.9' }
+
+/** Lets the lookups a handler started finish. */
+const settle = () => new Promise(resolve => setImmediate(resolve))
 
 /** A webContents with only what keepOnPage uses, keeping the handlers it is given. */
 const contents = () => {
@@ -27,8 +37,6 @@ describe('links out of Studio (#69)', () => {
       'http://127.0.0.1./', 'http://0.0.0.0:5190/', 'http://0/',
       'http://[::1]:5190/', 'http://[0:0:0:0:0:0:0:1]/', 'http://[::]/', 'http://[::ffff:127.0.0.1]/', 'http://[::ffff:127.9.8.7]/',
       'http://[::ffff:0.0.0.0]/',
-      'http://localhost.localdomain/', 'http://LOCALHOST4:5191/', 'http://localhost6.localdomain6./', 'http://ip6-localhost/',
-      'http://ip6-loopback/',
       'http://user:pass@localhost/', 'http://example.com@127.0.0.1/', 'http://example.com:80@[::1]/',
     ]
     expect(local.filter(external)).toEqual([])
@@ -48,29 +56,59 @@ describe('links out of Studio (#69)', () => {
       .toEqual([false, false, false, false, false, false])
   })
 
-  it('opens a new window\'s web address in the system browser, never in Studio, and drops any other', () => {
+  it('opens nothing whose name resolves to this computer: the hosts file\'s names, the user\'s own, DNS ones (#352)', async () => {
+    const lookup = resolver({
+      'localhost.localdomain': '127.0.0.1', localhost4: '127.0.0.1', 'localhost6.localdomain6': '::1', 'ip6-localhost': '::1',
+      'ip6-loopback': '::1', 'my-dev-box': '127.0.1.1', '127.0.0.1.nip.io': '127.0.0.1', 'mapped.example': '::ffff:127.0.0.1',
+      'any.example': '0.0.0.0', 'both.example': ['93.184.215.14', '127.0.0.1'], ...WEB,
+    })
+    const opened = vi.fn()
+    const urls = ['http://localhost.localdomain/', 'http://LOCALHOST4:5191/', 'http://localhost6.localdomain6./', 'http://ip6-localhost/',
+      'http://ip6-loopback/', 'http://my-dev-box:5190/api/models', 'http://127.0.0.1.nip.io/', 'https://mapped.example/',
+      'http://any.example/', 'http://both.example/']
+    expect(await Promise.all(urls.map(url => openOutside(url, opened, lookup)))).toEqual(urls.map(() => false))
+    expect(opened).not.toHaveBeenCalled()
+    expect(lookup.mock.calls.map(([name]) => name)).toContain('localhost6.localdomain6')
+  })
+
+  it('opens a web name that resolves elsewhere or not at all, and looks up no address or mail (#352)', async () => {
+    const lookup = resolver(WEB), opened = vi.fn()
+    const urls = ['https://example.com/a', 'http://not-found.invalid/', 'http://10.0.0.1/', 'http://[2001:db8::1]/', 'mailto:x@my-dev-box']
+    expect(await Promise.all(urls.map(url => openOutside(url, opened, lookup)))).toEqual(urls.map(() => true))
+    expect(opened.mock.calls.flat().sort()).toEqual([...urls].sort())
+    expect(lookup.mock.calls).toEqual([['example.com', { all: true }], ['not-found.invalid', { all: true }]])
+    expect(await openOutside('javascript:alert(1)', opened, lookup)).toBe(false)
+    expect(await openOutside('http://localhost:5190/', opened, lookup)).toBe(false)
+    expect(lookup).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens a new window\'s web address in the system browser, never in Studio, and drops any other', async () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, opened)
+    keepOnPage(wc, HOME, opened, resolver(WEB))
     expect(wc.handlers.open({ url: 'https://example.com' })).toEqual({ action: 'deny' })
     expect(wc.handlers.open({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
+    await settle()
     expect(opened.mock.calls).toEqual([['https://example.com']])
   })
 
-  it('keeps the window on Studio\'s page: a navigation away is stopped, and a web one opened outside', () => {
+  it('keeps the window on Studio\'s page: a navigation away is stopped, and a web one opened outside', async () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, opened)
+    keepOnPage(wc, HOME, opened, resolver(WEB))
     const go = url => { const event = { preventDefault: vi.fn() }; wc.handlers['will-navigate'](event, url); return event.preventDefault.mock.calls.length }
     expect([go(`${HOME}/?open=chat`), go(HOME)]).toEqual([0, 0])
     expect([go('https://example.com'), go('file:///etc/passwd'), go('http://localhost:51800@evil.com/')]).toEqual([1, 1, 1])
+    await settle()
     expect(opened.mock.calls).toEqual([['https://example.com'], ['http://localhost:51800@evil.com/']])
   })
 
-  it('stops a navigation to another local server and opens nothing (#352)', () => {
+  it('stops a navigation to another local server and opens nothing (#352)', async () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, opened)
+    keepOnPage(wc, HOME, opened, resolver({ 'my-dev-box': '127.0.1.1' }))
     const event = { preventDefault: vi.fn() }
     wc.handlers['will-navigate'](event, 'http://localhost:51900/')
     expect(wc.handlers.open({ url: 'http://127.0.0.1:5191/api/health' })).toEqual({ action: 'deny' })
+    expect(wc.handlers.open({ url: 'http://my-dev-box:5190/' })).toEqual({ action: 'deny' })
+    await settle()
     expect(event.preventDefault).toHaveBeenCalled()
     expect(opened).not.toHaveBeenCalled()
   })

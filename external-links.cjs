@@ -1,27 +1,22 @@
 'use strict';
 
+const dns = require('node:dns').promises;
+const net = require('node:net');
+
 // What leaves Studio's window for the system: a web page or a new mail, opened in the system's browser or mail app.
 // Model replies are drawn in Studio's page (#69), and a link in one is untrusted, so anything else (javascript:, file:,
 // a custom app scheme) is never handed to the system, nor is an address on this computer (#352), and nothing navigates
 // Studio's own window away from its page.
 
 /**
- * The other names a system's own /etc/hosts gives this computer out of the box: Fedora's and Red Hat's (localhost4,
- * localhost.localdomain, ...) and Debian's and Ubuntu's (ip6-localhost, ip6-loopback). The browser a link opens in looks
- * them up there, so they reach this computer as surely as localhost does.
- */
-const HOSTS_NAMES = new Set(['localhost.localdomain', 'localhost4', 'localhost4.localdomain4', 'localhost6',
-  'localhost6.localdomain6', 'ip6-localhost', 'ip6-loopback']);
-
-/**
- * Whether a URL's hostname, as `new URL` gives it, names this computer: localhost and any *.localhost, the names in
- * HOSTS_NAMES, 127.0.0.0/8,
- * 0.0.0.0, and ::1, :: or an IPv4-mapped one of those in brackets. `new URL` has already taken off any user:password@,
- * lowercased the name and written 127.1, 2130706433 or 0x7f.0.0.1 as 127.0.0.1; trailing dots are taken off here.
+ * Whether a URL's hostname, as `new URL` gives it, names this computer: localhost and any *.localhost, 127.0.0.0/8,
+ * 0.0.0.0, and ::1, :: or an IPv4-mapped one of those in brackets. Other names are looked up by openOutside(). `new URL`
+ * has already taken off any user:password@, lowercased the name and written 127.1, 2130706433 or 0x7f.0.0.1 as
+ * 127.0.0.1; trailing dots are taken off here.
  */
 function loopback(hostname) {
   const host = hostname.replace(/\.+$/, '');
-  if (host === 'localhost' || host.endsWith('.localhost') || HOSTS_NAMES.has(host)) return true;
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
   const v4 = /^(\d+)\.\d+\.\d+\.\d+$/.exec(host);
   if (v4) return v4[1] === '127' || host === '0.0.0.0';
   if (host === '[::1]' || host === '[::]') return true;
@@ -33,8 +28,9 @@ function loopback(hostname) {
 }
 
 /**
- * Whether `url` may be opened outside Studio: http, https or mailto only, and never an address on this computer. Studio's
- * own pages are reached in Studio, and a link to another local server in a model's reply has no business in the browser.
+ * Whether `url` may be opened outside Studio: http, https or mailto only, and never an address on this computer (a name
+ * that resolves to one is caught by openOutside()). Studio's own pages are reached in Studio, and a link to another
+ * local server in a model's reply has no business in the browser.
  */
 function external(url) {
   try {
@@ -47,12 +43,47 @@ function external(url) {
 }
 
 /**
- * Keeps `webContents` on Studio's page at `home`: a window a link opens goes to the system's browser when external()
+ * Whether an address `lookup` gives (127.0.0.1, ::1, ::ffff:127.0.0.1, ...) is on this computer, as loopback() has it.
+ */
+function loopbackAddress(address) {
+  try {
+    return loopback(new URL(`http://${net.isIPv6(address) ? `[${address}]` : address}/`).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opens `url` with `openExternal` when external() allows it and the name doesn't resolve to this computer (#352): any name
+ * the hosts file maps to a loopback address (localhost.localdomain, ip6-localhost, one the user added) or a DNS name that
+ * answers with one (127.0.0.1.nip.io). `lookup` is dns.promises.lookup, which reads the hosts file as the browser's lookup
+ * does. A name it can't resolve is opened: it can't reach this computer through the system's resolver, and the browser
+ * (or its proxy) may still find it.
+ */
+async function openOutside(url, openExternal, lookup = dns.lookup) {
+  if (!external(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== 'mailto:' && !net.isIP(hostname.replace(/^\[|\]$/g, ''))) {
+    let addresses = [];
+    try {
+      addresses = await lookup(hostname.replace(/\.+$/, ''), { all: true });
+    } catch {
+      // Unresolved here: see above.
+    }
+    if (addresses.some(({ address }) => loopbackAddress(address))) return false;
+  }
+  await openExternal(url);
+  return true;
+}
+
+/**
+ * Keeps `webContents` on Studio's page at `home`: a window a link opens goes to the system's browser when openOutside()
  * allows it, and is never opened in Studio; a navigation away from `home` is stopped and handled the same way.
  */
-function keepOnPage(webContents, home, openExternal) {
+function keepOnPage(webContents, home, openExternal, lookup) {
+  // The window is denied at once (the handler can't wait); the name is looked up after.
   const away = url => {
-    if (external(url)) openExternal(url);
+    openOutside(url, openExternal, lookup).catch(() => {});
   };
   webContents.setWindowOpenHandler(({ url }) => {
     away(url);
@@ -65,4 +96,4 @@ function keepOnPage(webContents, home, openExternal) {
   });
 }
 
-module.exports = { external, loopback, keepOnPage };
+module.exports = { external, loopback, openOutside, keepOnPage };
