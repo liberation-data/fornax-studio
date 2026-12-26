@@ -159,6 +159,39 @@ describe('links out of Studio (#69)', () => {
     }
   })
 
+  it('opens a name the resolver says doesn\'t exist, and nothing on any other lookup failure, saying why (#352)', async () => {
+    const failing = code => vi.fn(async name => {
+      throw Object.assign(new Error(`getaddrinfo ${code} ${name}`), code === undefined ? {} : { code })
+    })
+    const opened = vi.fn()
+    for (const code of ['ENOTFOUND', 'EAI_NONAME', 'EAI_NODATA'])
+      expect(await openOutside(`https://${code.toLowerCase()}.example/`, opened, failing(code))).toBe(true)
+    expect(opened).toHaveBeenCalledTimes(3)
+    opened.mockClear()
+    await expect(openOutside('https://again.example/', opened, failing('EAI_AGAIN'))).rejects.toThrow('Lookup of again.example failed (EAI_AGAIN)')
+    await expect(openOutside('https://fail.example/', opened, failing('ESERVFAIL'))).rejects.toThrow('(ESERVFAIL)')
+    await expect(openOutside('https://odd.example/', opened, failing('EWHATEVER'))).rejects.toThrow('(EWHATEVER)')
+    await expect(openOutside('https://bare.example/', opened, failing(undefined))).rejects.toThrow('(no code)')
+    await expect(openOutside('https://thrown.example/', opened, vi.fn(async () => { throw 'not an error' }))).rejects.toThrow('(no code)')
+    // As Node's lookup refuses an argument it won't take, such as ''.
+    const invalid = vi.fn(async () => {
+      throw Object.assign(new TypeError("The argument 'hostname' is invalid"), { code: 'ERR_INVALID_ARG_VALUE' })
+    })
+    await expect(openOutside('https://invalid.example/', opened, invalid)).rejects.toThrow('(ERR_INVALID_ARG_VALUE)')
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('logs a failed lookup without the link\'s user and password, or the error\'s own words (#352)', async () => {
+    const logError = vi.fn(), opened = vi.fn()
+    const lookup = vi.fn(async () => { throw Object.assign(new Error('getaddrinfo EAI_AGAIN me:hunter2'), { code: 'EAI_AGAIN' }) })
+    outside(opened, { lookup, logError })('https://me:hunter2@flaky.example/x')
+    await vi.waitFor(() => expect(logError).toHaveBeenCalled())
+    const said = String(logError.mock.calls[0][1])
+    expect(said).toContain('Lookup of flaky.example failed (EAI_AGAIN); https://flaky.example/x not opened')
+    expect(said).not.toMatch(/me|hunter2/)
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it('opens no web link whose host is dots only, and looks nothing up for it (#352)', async () => {
     const lookup = vi.fn(), opened = vi.fn()
     for (const url of ['http://./', 'http://../x', 'https://.:443/']) expect(await openOutside(url, opened, lookup)).toBe(false)

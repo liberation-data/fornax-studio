@@ -36,7 +36,7 @@ function external(url) {
   try {
     const { protocol, hostname } = new URL(url);
     if (protocol === 'mailto:') return true;
-    // A host of dots only (http://./) names nothing to look up.
+    // A host of dots only (http://./) names nothing: refused here, quietly, rather than by a failed lookup's log line.
     return (protocol === 'http:' || protocol === 'https:') && hostname.replace(/\.+$/, '') !== '' && !loopback(hostname);
   } catch {
     return false;
@@ -64,6 +64,12 @@ function withoutCredentials(url) {
   return shown.href;
 }
 
+/**
+ * The lookup errors that mean the name doesn't exist. Node reports getaddrinfo's EAI_NONAME and EAI_NODATA as ENOTFOUND;
+ * the raw codes are here in case a platform passes them through.
+ */
+const NOT_FOUND = new Set(['ENOTFOUND', 'EAI_NONAME', 'EAI_NODATA']);
+
 /** How long openOutside() waits for a name's lookup before giving up on the link. */
 const WAIT = 5000;
 
@@ -71,9 +77,10 @@ const WAIT = 5000;
  * Opens `url` with `openExternal` when external() allows it and the name doesn't resolve to this computer (#352): any name
  * the hosts file maps to a loopback address (localhost.localdomain, ip6-localhost, one the user added) or a DNS name that
  * answers with one (127.0.0.1.nip.io). `lookup` is dns.promises.lookup, which reads the hosts file as the browser's lookup
- * does. A name it can't resolve is opened: it can't reach this computer through the system's resolver, and the browser
- * (or its proxy) may still find it. A lookup with no answer in `wait` ms opens nothing and throws, so a link doesn't open
- * long after its click.
+ * does. A name the resolver says doesn't exist (NOT_FOUND) is opened: it can't reach this computer through the system's
+ * resolver, and the browser (or its proxy) may still find it. Any other failure (a resolver that can't answer now, a name
+ * lookup refuses, an error not known here) opens nothing and throws, as does a lookup with no answer in `wait` ms, so a
+ * link doesn't open long after its click.
  */
 async function openOutside(url, openExternal, lookup = dns.lookup, wait = WAIT) {
   if (!external(url)) return false;
@@ -85,8 +92,12 @@ async function openOutside(url, openExternal, lookup = dns.lookup, wait = WAIT) 
     let addresses;
     try {
       addresses = await Promise.race([lookup(name, { all: true }), late]);
-    } catch {
-      addresses = []; // Unresolved here: see above.
+    } catch (error) {
+      // Only a name that doesn't exist is opened: see above. The error's own message isn't passed on.
+      if (!NOT_FOUND.has(error?.code)) {
+        throw new Error(`Lookup of ${name} failed (${error?.code ?? 'no code'}); ${withoutCredentials(url)} not opened`);
+      }
+      addresses = [];
     } finally {
       clearTimeout(timer);
     }
@@ -124,4 +135,4 @@ function keepOnPage(webContents, home, away) {
   });
 }
 
-module.exports = { external, loopback, openOutside, outside, keepOnPage, WAIT };
+module.exports = { external, loopback, openOutside, outside, keepOnPage, NOT_FOUND, WAIT };
