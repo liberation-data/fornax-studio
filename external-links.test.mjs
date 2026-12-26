@@ -27,11 +27,14 @@ describe('links out of Studio (#69)', () => {
       'http://127.0.0.1./', 'http://0.0.0.0:5190/', 'http://0/',
       'http://[::1]:5190/', 'http://[0:0:0:0:0:0:0:1]/', 'http://[::]/', 'http://[::ffff:127.0.0.1]/', 'http://[::ffff:127.9.8.7]/',
       'http://[::ffff:0.0.0.0]/',
+      'http://localhost.localdomain/', 'http://LOCALHOST4:5191/', 'http://localhost6.localdomain6./', 'http://ip6-localhost/',
+      'http://ip6-loopback/',
       'http://user:pass@localhost/', 'http://example.com@127.0.0.1/', 'http://example.com:80@[::1]/',
     ]
     expect(local.filter(external)).toEqual([])
     const away = [
       'https://huggingface.co/settings/tokens', 'http://localhost.example.com/', 'http://mylocalhost/', 'http://127.0.0.1.nip.io/',
+      'http://localhost5/', 'http://example.localdomain/', 'http://ip6-localhost.example.com/',
       'http://128.0.0.1/', 'http://10.0.0.1/', 'http://1.0.0.127/', 'http://[::2]/', 'http://[::ffff:8.8.8.8]/', 'http://[2001:db8::1]/',
       'http://localhost@example.com/', 'http://127.0.0.1:5190@example.com/', 'mailto:someone@localhost',
     ]

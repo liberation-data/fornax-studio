@@ -6,13 +6,22 @@
 // Studio's own window away from its page.
 
 /**
- * Whether a URL's hostname, as `new URL` gives it, names this computer: localhost and any *.localhost, 127.0.0.0/8,
+ * The other names a system's own /etc/hosts gives this computer out of the box: Fedora's and Red Hat's (localhost4,
+ * localhost.localdomain, ...) and Debian's and Ubuntu's (ip6-localhost, ip6-loopback). The browser a link opens in looks
+ * them up there, so they reach this computer as surely as localhost does.
+ */
+const HOSTS_NAMES = new Set(['localhost.localdomain', 'localhost4', 'localhost4.localdomain4', 'localhost6',
+  'localhost6.localdomain6', 'ip6-localhost', 'ip6-loopback']);
+
+/**
+ * Whether a URL's hostname, as `new URL` gives it, names this computer: localhost and any *.localhost, the names in
+ * HOSTS_NAMES, 127.0.0.0/8,
  * 0.0.0.0, and ::1, :: or an IPv4-mapped one of those in brackets. `new URL` has already taken off any user:password@,
  * lowercased the name and written 127.1, 2130706433 or 0x7f.0.0.1 as 127.0.0.1; trailing dots are taken off here.
  */
 function loopback(hostname) {
   const host = hostname.replace(/\.+$/, '');
-  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || HOSTS_NAMES.has(host)) return true;
   const v4 = /^(\d+)\.\d+\.\d+\.\d+$/.exec(host);
   if (v4) return v4[1] === '127' || host === '0.0.0.0';
   if (host === '[::1]' || host === '[::]') return true;
