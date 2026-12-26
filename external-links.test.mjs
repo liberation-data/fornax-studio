@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { external, loopback, openOutside, keepOnPage } = require('./external-links.cjs')
+const { external, loopback, openOutside, outside, keepOnPage } = require('./external-links.cjs')
 
 const HOME = 'http://localhost:51800'
 
@@ -84,7 +84,7 @@ describe('links out of Studio (#69)', () => {
 
   it('opens a new window\'s web address in the system browser, never in Studio, and drops any other', async () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, opened, resolver(WEB))
+    keepOnPage(wc, HOME, outside(opened, { lookup: resolver(WEB) }))
     expect(wc.handlers.open({ url: 'https://example.com' })).toEqual({ action: 'deny' })
     expect(wc.handlers.open({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
     await settle()
@@ -93,7 +93,7 @@ describe('links out of Studio (#69)', () => {
 
   it('keeps the window on Studio\'s page: a navigation away is stopped, and a web one opened outside', async () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, opened, resolver(WEB))
+    keepOnPage(wc, HOME, outside(opened, { lookup: resolver(WEB) }))
     const go = url => { const event = { preventDefault: vi.fn() }; wc.handlers['will-navigate'](event, url); return event.preventDefault.mock.calls.length }
     expect([go(`${HOME}/?open=chat`), go(HOME)]).toEqual([0, 0])
     expect([go('https://example.com'), go('file:///etc/passwd'), go('http://localhost:51800@evil.com/')]).toEqual([1, 1, 1])
@@ -103,7 +103,7 @@ describe('links out of Studio (#69)', () => {
 
   it('stops a navigation to another local server and opens nothing (#352)', async () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, opened, resolver({ 'my-dev-box': '127.0.1.1' }))
+    keepOnPage(wc, HOME, outside(opened, { lookup: resolver({ 'my-dev-box': '127.0.1.1' }) }))
     const event = { preventDefault: vi.fn() }
     wc.handlers['will-navigate'](event, 'http://localhost:51900/')
     expect(wc.handlers.open({ url: 'http://127.0.0.1:5191/api/health' })).toEqual({ action: 'deny' })
@@ -111,5 +111,27 @@ describe('links out of Studio (#69)', () => {
     await settle()
     expect(event.preventDefault).toHaveBeenCalled()
     expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('reads a loopback answer with a zone id as one (#352)', async () => {
+    const lookup = resolver({ 'zoned.example': '::1%lo', 'link.example': 'fe80::1%eth0' }), opened = vi.fn()
+    expect(await openOutside('http://zoned.example/', opened, lookup)).toBe(false)
+    expect(await openOutside('http://link.example/', opened, lookup)).toBe(true)
+    expect(opened.mock.calls).toEqual([['http://link.example/']])
+  })
+
+  it('opens nothing when a lookup has no answer in time, and says so (#352)', async () => {
+    const hang = vi.fn(() => new Promise(() => {})), opened = vi.fn(), logError = vi.fn()
+    await expect(openOutside('https://slow.example/', opened, hang, 10)).rejects.toThrow('No answer for slow.example in 10 ms')
+    outside(opened, { lookup: hang, wait: 10, logError })('https://slow.example/x')
+    await vi.waitFor(() => expect(logError).toHaveBeenCalled())
+    expect(String(logError.mock.calls[0][1])).toContain('https://slow.example/x not opened')
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('logs a link the system won\'t open (#352)', async () => {
+    const logError = vi.fn(), refused = vi.fn(async () => { throw new Error('no handler') })
+    outside(refused, { lookup: resolver(WEB), logError })('https://example.com/')
+    await vi.waitFor(() => expect(logError).toHaveBeenCalledWith('[Electron] Could not open a link:', new Error('no handler')))
   })
 })

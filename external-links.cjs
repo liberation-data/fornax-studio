@@ -43,33 +43,45 @@ function external(url) {
 }
 
 /**
- * Whether an address `lookup` gives (127.0.0.1, ::1, ::ffff:127.0.0.1, ...) is on this computer, as loopback() has it.
+ * Whether an address `lookup` gives (127.0.0.1, ::1, ::ffff:127.0.0.1, ...) is on this computer, as loopback() has it. A
+ * zone id (::1%lo) is taken off first: new URL refuses one.
  */
 function loopbackAddress(address) {
+  const bare = address.replace(/%.*$/, '');
   try {
-    return loopback(new URL(`http://${net.isIPv6(address) ? `[${address}]` : address}/`).hostname);
+    return loopback(new URL(`http://${net.isIPv6(bare) ? `[${bare}]` : bare}/`).hostname);
   } catch {
     return false;
   }
 }
+
+/** How long openOutside() waits for a name's lookup before giving up on the link. */
+const WAIT = 5000;
 
 /**
  * Opens `url` with `openExternal` when external() allows it and the name doesn't resolve to this computer (#352): any name
  * the hosts file maps to a loopback address (localhost.localdomain, ip6-localhost, one the user added) or a DNS name that
  * answers with one (127.0.0.1.nip.io). `lookup` is dns.promises.lookup, which reads the hosts file as the browser's lookup
  * does. A name it can't resolve is opened: it can't reach this computer through the system's resolver, and the browser
- * (or its proxy) may still find it.
+ * (or its proxy) may still find it. A lookup with no answer in `wait` ms opens nothing and throws, so a link doesn't open
+ * long after its click.
  */
-async function openOutside(url, openExternal, lookup = dns.lookup) {
+async function openOutside(url, openExternal, lookup = dns.lookup, wait = WAIT) {
   if (!external(url)) return false;
   const { protocol, hostname } = new URL(url);
   if (protocol !== 'mailto:' && !net.isIP(hostname.replace(/^\[|\]$/g, ''))) {
-    let addresses = [];
+    const name = hostname.replace(/\.+$/, '');
+    let timer;
+    const late = new Promise(resolve => { timer = setTimeout(resolve, wait, null); });
+    let addresses;
     try {
-      addresses = await lookup(hostname.replace(/\.+$/, ''), { all: true });
+      addresses = await Promise.race([lookup(name, { all: true }), late]);
     } catch {
-      // Unresolved here: see above.
+      addresses = []; // Unresolved here: see above.
+    } finally {
+      clearTimeout(timer);
     }
+    if (addresses === null) throw new Error(`No answer for ${name} in ${wait} ms; ${url} not opened`);
     if (addresses.some(({ address }) => loopbackAddress(address))) return false;
   }
   await openExternal(url);
@@ -77,14 +89,21 @@ async function openOutside(url, openExternal, lookup = dns.lookup) {
 }
 
 /**
- * Keeps `webContents` on Studio's page at `home`: a window a link opens goes to the system's browser when openOutside()
- * allows it, and is never opened in Studio; a navigation away from `home` is stopped and handled the same way.
+ * The one way a link leaves Studio: a function that hands a URL to openOutside() without waiting for it, and gives
+ * `logError` what fails (a lookup with no answer, `openExternal` refusing). keepOnPage() and the Help menu use it.
  */
-function keepOnPage(webContents, home, openExternal, lookup) {
-  // The window is denied at once (the handler can't wait); the name is looked up after.
-  const away = url => {
-    openOutside(url, openExternal, lookup).catch(() => {});
+function outside(openExternal, { logError, lookup, wait } = {}) {
+  return url => {
+    openOutside(url, openExternal, lookup, wait).catch(error => logError?.('[Electron] Could not open a link:', error));
   };
+}
+
+/**
+ * Keeps `webContents` on Studio's page at `home`: a window a link opens goes to `away` (an outside()), and is never opened
+ * in Studio; a navigation away from `home` is stopped and handled the same way.
+ */
+function keepOnPage(webContents, home, away) {
+  // The window is denied at once (the handler can't wait); away() looks the name up after.
   webContents.setWindowOpenHandler(({ url }) => {
     away(url);
     return { action: 'deny' };
@@ -96,4 +115,4 @@ function keepOnPage(webContents, home, openExternal, lookup) {
   });
 }
 
-module.exports = { external, loopback, openOutside, keepOnPage };
+module.exports = { external, loopback, openOutside, outside, keepOnPage, WAIT };

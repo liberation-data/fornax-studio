@@ -15,7 +15,7 @@ const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
 const { otherApps } = require('./other-apps.cjs');
-const { external, keepOnPage } = require('./external-links.cjs');
+const { outside, keepOnPage } = require('./external-links.cjs');
 const { guardPermissions } = require('./permissions.cjs');
 
 const PORT = process.env.PORT ?? '5190';
@@ -226,7 +226,7 @@ function createWindow() {
 
   // Links open in the system's browser, web and mail only and never an address on this computer, and never navigate this
   // window off Studio's page.
-  keepOnPage(win.webContents, URL, url => shell.openExternal(url));
+  keepOnPage(win.webContents, URL, openLink);
 
   if (BACKGROUND) {
     const area = screen.getPrimaryDisplay().workArea;
@@ -387,6 +387,9 @@ ipcMain.on('studio:show-file', (event, file) => {
   if (resolved.startsWith(outputs) && fs.existsSync(resolved)) shell.showItemInFolder(resolved);
 });
 
+// Every link that leaves Studio, from the page or the Help menu, is checked and opened here (external-links.cjs).
+const openLink = outside(url => shell.openExternal(url), { logError });
+
 // The Hugging Face token for gated models: kept by the OS keychain, given to the backend, never to the page, which only
 // learns whether one is set. Only the studio's own page may ask.
 let hubTokens = null;
@@ -396,7 +399,7 @@ const fromStudio = event => event.senderFrame?.url.startsWith(`${URL}/`);
 // The one menu bar: the app's commands, with the page's menus among them (app-menu.cjs).
 const menuBar = appMenu({
   Menu, ipcMain, fromStudio, platform: process.platform, name: DISPLAY_NAME, commands: cliItems,
-  showLog: () => shell.showItemInFolder(logPath), openLink: url => external(url) && shell.openExternal(url),
+  showLog: () => shell.showItemInFolder(logPath), openLink,
 });
 
 // The Logs window.
