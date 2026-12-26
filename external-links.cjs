@@ -36,7 +36,8 @@ function external(url) {
   try {
     const { protocol, hostname } = new URL(url);
     if (protocol === 'mailto:') return true;
-    return (protocol === 'http:' || protocol === 'https:') && !loopback(hostname);
+    // A host of dots only (http://./) names nothing to look up.
+    return (protocol === 'http:' || protocol === 'https:') && hostname.replace(/\.+$/, '') !== '' && !loopback(hostname);
   } catch {
     return false;
   }
@@ -53,6 +54,14 @@ function loopbackAddress(address) {
   } catch {
     return false;
   }
+}
+
+/** `url` without any user:password@, for the log. */
+function withoutCredentials(url) {
+  const shown = new URL(url);
+  shown.username = '';
+  shown.password = '';
+  return shown.href;
 }
 
 /** How long openOutside() waits for a name's lookup before giving up on the link. */
@@ -81,7 +90,7 @@ async function openOutside(url, openExternal, lookup = dns.lookup, wait = WAIT) 
     } finally {
       clearTimeout(timer);
     }
-    if (addresses === null) throw new Error(`No answer for ${name} in ${wait} ms; ${url} not opened`);
+    if (addresses === null) throw new Error(`No answer for ${name} in ${wait} ms; ${withoutCredentials(url)} not opened`);
     if (addresses.some(({ address }) => loopbackAddress(address))) return false;
   }
   await openExternal(url);

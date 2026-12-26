@@ -129,6 +129,43 @@ describe('links out of Studio (#69)', () => {
     expect(opened).not.toHaveBeenCalled()
   })
 
+  it('logs a link with no answer without its user and password (#352)', async () => {
+    const hang = vi.fn(() => new Promise(() => {})), logError = vi.fn()
+    outside(vi.fn(), { lookup: hang, wait: 10, logError })('https://me:hunter2@slow.example:8443/x?q=1')
+    await vi.waitFor(() => expect(logError).toHaveBeenCalled())
+    const said = String(logError.mock.calls[0][1])
+    expect(said).toContain('https://slow.example:8443/x?q=1 not opened')
+    expect(said).not.toMatch(/me|hunter2/)
+  })
+
+  it('clears its timer on an answer, and ignores one that comes after it (#352)', async () => {
+    vi.useFakeTimers()
+    try {
+      const opened = vi.fn()
+      expect(await openOutside('https://example.com/', opened, resolver(WEB))).toBe(true)
+      expect(vi.getTimerCount()).toBe(0)
+      let fail
+      const late = vi.fn(() => new Promise((_, reject) => { fail = reject }))
+      const open = openOutside('https://late.example/', opened, late, 10)
+      const refused = expect(open).rejects.toThrow('No answer for late.example')
+      await vi.advanceTimersByTimeAsync(10)
+      await refused
+      fail(new Error('getaddrinfo ENOTFOUND late.example')) // Handled by the race: no unhandled rejection.
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(opened.mock.calls).toEqual([['https://example.com/']])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('opens no web link whose host is dots only, and looks nothing up for it (#352)', async () => {
+    const lookup = vi.fn(), opened = vi.fn()
+    for (const url of ['http://./', 'http://../x', 'https://.:443/']) expect(await openOutside(url, opened, lookup)).toBe(false)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it('logs a link the system won\'t open (#352)', async () => {
     const logError = vi.fn(), refused = vi.fn(async () => { throw new Error('no handler') })
     outside(refused, { lookup: resolver(WEB), logError })('https://example.com/')
