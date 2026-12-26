@@ -19,7 +19,7 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 
 Studio doesn't update itself yet. Until it does, the same command installs it and upgrades an older install to the latest
 release, and your settings (`~/.config/Fornax Studio`) carry over. `dnf` or `apt` also installs what it needs (the Vulkan loader, a
-Vulkan driver and OpenMP).
+Vulkan driver, OpenMP, and the ALSA and GBM libraries a minimal system may lack).
 
 Fedora, RHEL:
 
@@ -388,7 +388,7 @@ that must be the commit of the Fornax release of the same version, and `package.
   command run (`native/build.sh vulkan|metal llama tts sd acestep yue2 whisper demucs`, cached), the backend jar and its
   jlink'd Java runtime, and checks that all seven libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
-  unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
+  unless NVIDIA's is already there), OpenMP, ALSA and GBM, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
   upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`). Each owns
   `/usr/share/fornax-studio/installed-by-package` (`build/linux/`), which tells Studio that apt or dnf updates it
   (`package-install.cjs`), and the checks hold both packages to it.
