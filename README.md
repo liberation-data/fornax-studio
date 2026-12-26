@@ -19,7 +19,7 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 
 Studio doesn't update itself yet. Until it does, the same command installs it and upgrades an older install to the latest
 release, and your settings (`~/.config/Fornax Studio`) carry over. `dnf` or `apt` also installs what it needs (the Vulkan loader, a
-Vulkan driver and OpenMP).
+Vulkan driver, OpenMP, and the ALSA and GBM libraries a minimal system may lack).
 
 Fedora, RHEL:
 

@@ -276,6 +276,12 @@ describe('the packaged app', () => {
       for (const f of [file, ...needed]) expect(build.files, f).toContain(f)
     }
   })
+  it('makes apt and dnf install the libraries the binary links that a minimal system lacks (fornax-studio#355)', () => {
+    // electron-builder's own lists name neither the sound nor the GBM library, and a minimal Ubuntu has no libasound.so.2.
+    const { deb, rpm } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'package.json'), 'utf8')).build
+    expect(deb.depends).toEqual(expect.arrayContaining(['libasound2t64 | libasound2', 'libgbm1']))
+    expect(rpm.depends).toEqual(expect.arrayContaining(['alsa-lib', 'mesa-libgbm']))
+  })
   it('has the icon About shows, the app\'s own, among the files the page\'s server serves', () => {
     const at = file => fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')
     expect(at('src/studio/App.tsx')).toContain('src="/icon.svg"')
