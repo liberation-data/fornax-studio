@@ -17,9 +17,10 @@ same way: Next.js and Electron, on the [desk](https://www.npmjs.com/package/@lib
 
 ## Install on Linux
 
-Add Liberation Data's package repository once, and install from it. Then `sudo dnf upgrade` or `sudo apt upgrade` brings
-each new release, and your settings (`~/.config/Fornax Studio`) carry over. `dnf` or `apt` also installs what Studio
-needs: the Vulkan loader, a Vulkan driver and OpenMP.
+Add Liberation Data's package repository once, and install from it. Then `sudo dnf upgrade` or
+`sudo apt update && sudo apt upgrade` brings each new release, and your settings (`~/.config/Fornax Studio`) carry
+over. `dnf` or `apt` also installs what Studio needs: the Vulkan loader, a Vulkan driver, OpenMP, and the ALSA and GBM
+libraries a minimal system may lack.
 
 Fedora, RHEL:
 
@@ -30,17 +31,17 @@ sudo curl -fsSLo /etc/yum.repos.d/liberation-data.repo https://packages.liberati
 Debian, Ubuntu:
 
 ```sh
-sudo curl -fsSLo /etc/apt/keyrings/liberation-data.asc https://packages.liberation-data.com/liberation-data.asc && sudo curl -fsSLo /etc/apt/sources.list.d/liberation-data.sources https://packages.liberation-data.com/liberation-data.sources && sudo apt update && sudo apt install fornax-studio
+sudo apt update && sudo apt install -y curl && sudo curl -fsSLo /etc/apt/keyrings/liberation-data.asc https://packages.liberation-data.com/liberation-data.asc && sudo curl -fsSLo /etc/apt/sources.list.d/liberation-data.sources https://packages.liberation-data.com/liberation-data.sources && sudo apt update && sudo apt install fornax-studio
 ```
 
-These commands were checked on Fedora 45 and on Ubuntu 24.04 and 26.04.
+These commands were checked on Fedora 45, Ubuntu 24.04 and 26.04, and Debian 13 (apt).
 
 **The signing key's fingerprint** is `F1B7 69C4 8B39 0A28 3C8C  42F7 110B B7F8 963A B3E8`; check it against the one on
 [packages.liberation-data.com](https://packages.liberation-data.com).
 - **dnf** shows the key's fingerprint when it first imports it. It may ask twice, for the repository's metadata and for
   the package: both show the same fingerprint.
 - **apt** trusts the key only for this repository (`Signed-By:` in the `.sources` file).
-- **`/etc/apt/keyrings`** is there by default on Ubuntu 24.04 and later. If your system doesn't have it, run
+- **`/etc/apt/keyrings`** is there by default on Ubuntu 24.04 and later and on Debian 13. If your system doesn't have it, run
   `sudo install -d -m 0755 /etc/apt/keyrings` first.
 
 **Earlier versions:** the repository keeps the newest three releases.
@@ -407,7 +408,7 @@ that must be the commit of the Fornax release of the same version, and `package.
   command run (`native/build.sh vulkan|metal llama tts sd acestep yue2 whisper demucs`, cached), the backend jar and its
   jlink'd Java runtime, and checks that all seven libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
-  unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
+  unless NVIDIA's is already there), OpenMP, ALSA and GBM, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
   upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`). Each owns
   `/usr/share/fornax-studio/installed-by-package` (`build/linux/`), which tells Studio that apt or dnf updates it
   (`package-install.cjs`), and the checks hold both packages to it.
