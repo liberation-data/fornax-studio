@@ -167,10 +167,9 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   **Copy** copies that. Chat shows exactly what the model emits, drawn as markdown: Studio is for trying models, so it
   changes nothing in a reply (an application that puts a model to work does that in its own framework). Links open as
   written, a mail link with all it carries, and only web (http, https) and mail links are handed to the system; any
-  other is shown as text. A web link to this computer (localhost, 127.0.0.1, ::1, or any name that resolves to one, in
-  the hosts file or DNS) isn't opened, nor is one whose name has no answer within 5 seconds or whose lookup fails for any
-  reason but the name not existing (the Logs window says so). HTML in a reply shows as text, and an image isn't
-  fetched (its alt text and address show instead). Thinking stays plain text.
+  other is shown as text. A web link to this computer (localhost, 127.0.0.1, ::1 and the like) isn't opened; the Logs
+  window says so. HTML in a reply shows as text, and an image isn't fetched (its alt text and address show instead).
+  Thinking stays plain text.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
   An editor (Qwen-Image-Edit) takes a reference image to edit, and FLUX.2 klein up to four to draw from: dropped on or
   chosen, the first one's shape sizing the image unless a size was typed. FLUX 3 Image Klein can rewrite the prompt

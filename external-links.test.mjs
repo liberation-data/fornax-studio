@@ -2,19 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { external, loopback, openOutside, outside, keepOnPage } = require('./external-links.cjs')
+const { external, loopback, outside, keepOnPage } = require('./external-links.cjs')
 
 const HOME = 'http://localhost:51800'
-
-/** A dns.promises.lookup over `names` (name to address or addresses), failing as getaddrinfo does for any other name. */
-const resolver = names => vi.fn(async name => {
-  if (!(name in names)) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), { code: 'ENOTFOUND' })
-  return [names[name]].flat().map(address => ({ address, family: address.includes(':') ? 6 : 4 }))
-})
-const WEB = { 'example.com': '93.184.215.14', 'evil.com': '203.0.113.9' }
-
-/** Lets the lookups a handler started finish. */
-const settle = () => new Promise(resolve => setImmediate(resolve))
 
 /** A webContents with only what keepOnPage uses, keeping the handlers it is given. */
 const contents = () => {
@@ -56,152 +46,74 @@ describe('links out of Studio (#69)', () => {
       .toEqual([false, false, false, false, false, false])
   })
 
-  it('opens nothing whose name resolves to this computer: the hosts file\'s names, the user\'s own, DNS ones (#352)', async () => {
-    const lookup = resolver({
-      'localhost.localdomain': '127.0.0.1', localhost4: '127.0.0.1', 'localhost6.localdomain6': '::1', 'ip6-localhost': '::1',
-      'ip6-loopback': '::1', 'my-dev-box': '127.0.1.1', '127.0.0.1.nip.io': '127.0.0.1', 'mapped.example': '::ffff:127.0.0.1',
-      'any.example': '0.0.0.0', 'both.example': ['93.184.215.14', '127.0.0.1'], ...WEB,
-    })
-    const opened = vi.fn()
-    const urls = ['http://localhost.localdomain/', 'http://LOCALHOST4:5191/', 'http://localhost6.localdomain6./', 'http://ip6-localhost/',
-      'http://ip6-loopback/', 'http://my-dev-box:5190/api/models', 'http://127.0.0.1.nip.io/', 'https://mapped.example/',
-      'http://any.example/', 'http://both.example/']
-    expect(await Promise.all(urls.map(url => openOutside(url, opened, lookup)))).toEqual(urls.map(() => false))
-    expect(opened).not.toHaveBeenCalled()
-    expect(lookup.mock.calls.map(([name]) => name)).toContain('localhost6.localdomain6')
-  })
-
-  it('opens a web name that resolves elsewhere or not at all, and looks up no address or mail (#352)', async () => {
-    const lookup = resolver(WEB), opened = vi.fn()
-    const urls = ['https://example.com/a', 'http://not-found.invalid/', 'http://10.0.0.1/', 'http://[2001:db8::1]/', 'mailto:x@my-dev-box']
-    expect(await Promise.all(urls.map(url => openOutside(url, opened, lookup)))).toEqual(urls.map(() => true))
-    expect(opened.mock.calls.flat().sort()).toEqual([...urls].sort())
-    expect(lookup.mock.calls).toEqual([['example.com', { all: true }], ['not-found.invalid', { all: true }]])
-    expect(await openOutside('javascript:alert(1)', opened, lookup)).toBe(false)
-    expect(await openOutside('http://localhost:5190/', opened, lookup)).toBe(false)
-    expect(lookup).toHaveBeenCalledTimes(2)
-  })
-
-  it('opens a new window\'s web address in the system browser, never in Studio, and drops any other', async () => {
+  it('opens a new window\'s web address in the system browser, never in Studio, and drops any other', () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, outside(opened, { lookup: resolver(WEB) }))
+    keepOnPage(wc, HOME, outside(opened))
     expect(wc.handlers.open({ url: 'https://example.com' })).toEqual({ action: 'deny' })
     expect(wc.handlers.open({ url: 'javascript:alert(1)' })).toEqual({ action: 'deny' })
-    await settle()
     expect(opened.mock.calls).toEqual([['https://example.com']])
   })
 
-  it('keeps the window on Studio\'s page: a navigation away is stopped, and a web one opened outside', async () => {
+  it('keeps the window on Studio\'s page: a navigation away is stopped, and a web one opened outside', () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, outside(opened, { lookup: resolver(WEB) }))
+    keepOnPage(wc, HOME, outside(opened))
     const go = url => { const event = { preventDefault: vi.fn() }; wc.handlers['will-navigate'](event, url); return event.preventDefault.mock.calls.length }
     expect([go(`${HOME}/?open=chat`), go(HOME)]).toEqual([0, 0])
     expect([go('https://example.com'), go('file:///etc/passwd'), go('http://localhost:51800@evil.com/')]).toEqual([1, 1, 1])
-    await settle()
     expect(opened.mock.calls).toEqual([['https://example.com'], ['http://localhost:51800@evil.com/']])
   })
 
-  it('stops a navigation to another local server and opens nothing (#352)', async () => {
+  it('stops a navigation to another local server and opens nothing (#352)', () => {
     const wc = contents(), opened = vi.fn()
-    keepOnPage(wc, HOME, outside(opened, { lookup: resolver({ 'my-dev-box': '127.0.1.1' }) }))
+    keepOnPage(wc, HOME, outside(opened))
     const event = { preventDefault: vi.fn() }
     wc.handlers['will-navigate'](event, 'http://localhost:51900/')
     expect(wc.handlers.open({ url: 'http://127.0.0.1:5191/api/health' })).toEqual({ action: 'deny' })
-    expect(wc.handlers.open({ url: 'http://my-dev-box:5190/' })).toEqual({ action: 'deny' })
-    await settle()
+    expect(wc.handlers.open({ url: 'http://ip6-localhost:5190/' })).toEqual({ action: 'deny' })
     expect(event.preventDefault).toHaveBeenCalled()
     expect(opened).not.toHaveBeenCalled()
   })
 
-  it('reads a loopback answer with a zone id as one (#352)', async () => {
-    const lookup = resolver({ 'zoned.example': '::1%lo', 'link.example': 'fe80::1%eth0' }), opened = vi.fn()
-    expect(await openOutside('http://zoned.example/', opened, lookup)).toBe(false)
-    expect(await openOutside('http://link.example/', opened, lookup)).toBe(true)
-    expect(opened.mock.calls).toEqual([['http://link.example/']])
-  })
-
-  it('opens nothing when a lookup has no answer in time, and says so (#352)', async () => {
-    const hang = vi.fn(() => new Promise(() => {})), opened = vi.fn(), logError = vi.fn()
-    await expect(openOutside('https://slow.example/', opened, hang, 10)).rejects.toThrow('No answer for slow.example in 10 ms')
-    outside(opened, { lookup: hang, wait: 10, logError })('https://slow.example/x')
-    await vi.waitFor(() => expect(logError).toHaveBeenCalled())
-    expect(String(logError.mock.calls[0][1])).toContain('https://slow.example/x not opened')
+  it('opens no web link whose host is dots only, and logs nothing for it (#352)', () => {
+    const opened = vi.fn(), logError = vi.fn()
+    expect(['http://./', 'http://../x', 'https://.:443/'].filter(external)).toEqual([])
+    for (const url of ['http://./', 'http://../x', 'https://.:443/', 'javascript:alert(1)', 'file:///etc/passwd']) outside(opened, { logError })(url)
     expect(opened).not.toHaveBeenCalled()
+    expect(logError).not.toHaveBeenCalled()
   })
 
-  it('logs a link with no answer without its user and password (#352)', async () => {
-    const hang = vi.fn(() => new Promise(() => {})), logError = vi.fn()
-    outside(vi.fn(), { lookup: hang, wait: 10, logError })('https://me:hunter2@slow.example:8443/x?q=1')
-    await vi.waitFor(() => expect(logError).toHaveBeenCalled())
-    const said = String(logError.mock.calls[0][1])
-    expect(said).toContain('https://slow.example:8443/x?q=1 not opened')
-    expect(said).not.toMatch(/me|hunter2/)
+  it('refuses the names a default hosts file gives this computer, in any case, with a trailing dot or a port (#352)', () => {
+    const names = ['localhost.localdomain', 'localhost4', 'localhost4.localdomain4', 'localhost6', 'localhost6.localdomain6',
+      'ip6-localhost', 'ip6-loopback']
+    expect(names.map(loopback)).toEqual(names.map(() => true))
+    const urls = names.flatMap(name => [`http://${name}/`, `https://${name.toUpperCase()}/x`, `http://${name}./`, `http://${name}:5191/api`])
+    expect(urls.filter(external)).toEqual([])
   })
 
-  it('clears its timer on an answer, and ignores one that comes after it (#352)', async () => {
-    vi.useFakeTimers()
-    try {
-      const opened = vi.fn()
-      expect(await openOutside('https://example.com/', opened, resolver(WEB))).toBe(true)
-      expect(vi.getTimerCount()).toBe(0)
-      let fail
-      const late = vi.fn(() => new Promise((_, reject) => { fail = reject }))
-      const open = openOutside('https://late.example/', opened, late, 10)
-      const refused = expect(open).rejects.toThrow('No answer for late.example')
-      await vi.advanceTimersByTimeAsync(10)
-      await refused
-      fail(new Error('getaddrinfo ENOTFOUND late.example')) // Handled by the race: no unhandled rejection.
-      await vi.advanceTimersByTimeAsync(0)
-      expect(vi.getTimerCount()).toBe(0)
-      expect(opened.mock.calls).toEqual([['https://example.com/']])
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('opens a name the resolver says doesn\'t exist, and nothing on any other lookup failure, saying why (#352)', async () => {
-    const failing = code => vi.fn(async name => {
-      throw Object.assign(new Error(`getaddrinfo ${code} ${name}`), code === undefined ? {} : { code })
-    })
+  it('opens look-alikes of those names (#352)', () => {
     const opened = vi.fn()
-    for (const code of ['ENOTFOUND', 'EAI_NONAME', 'EAI_NODATA'])
-      expect(await openOutside(`https://${code.toLowerCase()}.example/`, opened, failing(code))).toBe(true)
-    expect(opened).toHaveBeenCalledTimes(3)
-    opened.mockClear()
-    await expect(openOutside('https://again.example/', opened, failing('EAI_AGAIN'))).rejects.toThrow('Lookup of again.example failed (EAI_AGAIN)')
-    await expect(openOutside('https://fail.example/', opened, failing('ESERVFAIL'))).rejects.toThrow('(ESERVFAIL)')
-    await expect(openOutside('https://odd.example/', opened, failing('EWHATEVER'))).rejects.toThrow('(EWHATEVER)')
-    await expect(openOutside('https://bare.example/', opened, failing(undefined))).rejects.toThrow('(no code)')
-    await expect(openOutside('https://thrown.example/', opened, vi.fn(async () => { throw 'not an error' }))).rejects.toThrow('(no code)')
-    // As Node's lookup refuses an argument it won't take, such as ''.
-    const invalid = vi.fn(async () => {
-      throw Object.assign(new TypeError("The argument 'hostname' is invalid"), { code: 'ERR_INVALID_ARG_VALUE' })
-    })
-    await expect(openOutside('https://invalid.example/', opened, invalid)).rejects.toThrow('(ERR_INVALID_ARG_VALUE)')
-    expect(opened).not.toHaveBeenCalled()
+    const urls = ['http://localhost5/', 'http://example.localdomain/', 'http://ip6-localhost.example.com/', 'http://localhost4.example/',
+      'http://my-ip6-loopback/', 'http://localhost6.localdomain/']
+    for (const url of urls) outside(opened)(url)
+    expect(opened.mock.calls.flat()).toEqual(urls)
   })
 
-  it('logs a failed lookup without the link\'s user and password, or the error\'s own words (#352)', async () => {
-    const logError = vi.fn(), opened = vi.fn()
-    const lookup = vi.fn(async () => { throw Object.assign(new Error('getaddrinfo EAI_AGAIN me:hunter2'), { code: 'EAI_AGAIN' }) })
-    outside(opened, { lookup, logError })('https://me:hunter2@flaky.example/x')
-    await vi.waitFor(() => expect(logError).toHaveBeenCalled())
-    const said = String(logError.mock.calls[0][1])
-    expect(said).toContain('Lookup of flaky.example failed (EAI_AGAIN); https://flaky.example/x not opened')
-    expect(said).not.toMatch(/me|hunter2/)
+  it('logs a link to this computer it doesn\'t open, without its user and password (#352)', () => {
+    const opened = vi.fn(), logError = vi.fn()
+    outside(opened, { logError })('http://me:hunter2@LOCALHOST.LOCALDOMAIN:5191/api/models?q=1')
     expect(opened).not.toHaveBeenCalled()
+    expect(logError.mock.calls).toEqual([
+      ['[Electron] Not opened: http://localhost.localdomain:5191/api/models?q=1 is an address on this computer'],
+    ])
+    expect(String(logError.mock.calls[0])).not.toMatch(/me:|hunter2/)
   })
 
-  it('opens no web link whose host is dots only, and looks nothing up for it (#352)', async () => {
-    const lookup = vi.fn(), opened = vi.fn()
-    for (const url of ['http://./', 'http://../x', 'https://.:443/']) expect(await openOutside(url, opened, lookup)).toBe(false)
-    expect(lookup).not.toHaveBeenCalled()
-    expect(opened).not.toHaveBeenCalled()
-  })
-
-  it('logs a link the system won\'t open (#352)', async () => {
+  it('logs a link the system won\'t open, whether its open rejects or throws (#352)', async () => {
     const logError = vi.fn(), refused = vi.fn(async () => { throw new Error('no handler') })
-    outside(refused, { lookup: resolver(WEB), logError })('https://example.com/')
+    outside(refused, { logError })('https://example.com/')
     await vi.waitFor(() => expect(logError).toHaveBeenCalledWith('[Electron] Could not open a link:', new Error('no handler')))
+    const thrown = vi.fn(() => { throw new Error('thrown') })
+    expect(() => outside(thrown, { logError })('https://example.com/')).not.toThrow()
+    await vi.waitFor(() => expect(logError).toHaveBeenCalledWith('[Electron] Could not open a link:', new Error('thrown')))
   })
 })
