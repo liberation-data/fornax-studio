@@ -4,7 +4,7 @@ import { createDesk, hostLogs, windowType } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
-  useOpenSettings, useShortcuts,
+  useHostWelcome, useOpenSettings, useShortcuts,
 } from '@liberation-data/desk/react'
 import type { DeskApp } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -31,6 +31,7 @@ import { shortAbout, STUDIO_NAME } from './aboutText'
 import { DOCK_ICONS } from './dockIcons'
 import { useHostDockImages, withHostImages } from './hostDock'
 import { MemorySettings } from './MemorySettings'
+import { WelcomeText } from './Welcome'
 import { OtherAppsSettings } from './OtherApps'
 import { loadPlacement } from './api'
 import type { Placement } from './api'
@@ -187,6 +188,8 @@ function Studio({ hosted }: { hosted: boolean }) {
   // Each kind of work's results not yet seen, on its item; hosted, only the work the host's server does for Studio, each
   // glyph a picture in the host's dock ink, on the host's own tile (#165).
   const hostImages = useHostDockImages(hosted)
+  // Hosted, the host may say the empty desk's words in place of Studio's own (#194).
+  const welcome = useHostWelcome()
   const dock = useMemo(() => badged(hosted ? withHostImages(dockFor(true, hasLogs(true)), hostImages) : dockFor(false, hasLogs(false)), unseen), [unseen, hosted, hostImages])
 
   return (
@@ -202,10 +205,7 @@ function Studio({ hosted }: { hosted: boolean }) {
           empty={
             <div className="studio-hint studio-welcome">
               <HintPanel>
-                <h2>{STUDIO_NAME}</h2>
-                <p>{hosted
-                  ? 'Open-weight models as plain Java calls, on this machine’s Fornax4j server. Try a chat model, an image model, a vision model or a speech-to-text model.'
-                  : 'Open-weight models as plain Java calls, on your GPU, in one JVM. Try a chat model, an image model, a song or music model, a video model, a vision model or a speech-to-text model from your Hugging Face cache.'}</p>
+                <WelcomeText hosted={hosted} given={welcome} />
                 <div className="studio-hint-actions">
                   {WORK.filter(shown).map(id => <Button key={id} onClick={() => desk.open(id)}>{title(id)}</Button>)}
                 </div>

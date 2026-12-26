@@ -147,6 +147,20 @@ jobs:
           docker run --rm -e FORNAX_VERSION -v "$PWD/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" -v "$RUNNER_TEMP/old:/old:ro" fedora:latest \
             bash -c 'bash /scripts/check-rpm.sh /dist/*.rpm /old/*/*.rpm'
 
+      # The .deb owns apt's installed-by-package marker, which tells Studio apt updates it (package-install.cjs); removing
+      # the package takes it away. The .rpm's is checked in scripts/check-rpm.sh.
+      - name: Check the .deb carries apt's installed-by-package marker
+        run: |
+          set -euo pipefail
+          marker="$(dpkg-deb --fsys-tarfile dist/*.deb | tar -xOf - ./usr/share/fornax-studio/installed-by-package)"
+          printf '%s\n' "$marker"
+          for line in 'manager=apt' 'package=fornax-studio' 'prefix=/opt/Fornax Studio' 'setup=https://packages.liberation-data.com'; do
+            grep -qxF "$line" <<< "$marker" || { echo "::error::the .deb's installed-by-package has no '$line'"; exit 1; }
+          done
+          # not grep -q: it would stop reading, and under pipefail dpkg-deb's broken pipe fails the step
+          dpkg-deb -c dist/*.deb | grep -F './opt/Fornax Studio/fornax-studio' > /dev/null \
+            || { echo "::error::the .deb doesn't install /opt/Fornax Studio, the marker's prefix"; exit 1; }
+
       # The .deb writes /usr/bin/fornax, the fornax command on the app's own Java, and removing it takes that away. Installed
       # for real here, then removed. Skipped when this Fornax has no fornax-cli.
       - name: Check the .deb installs and removes the fornax command
@@ -164,6 +178,7 @@ jobs:
           env -u JAVA_HOME PATH=/usr/bin:/bin HF_HUB_CACHE="$RUNNER_TEMP/hf" fornax list
           sudo apt-get remove -y -qq fornax-studio > /dev/null
           if [ -e /usr/bin/fornax ]; then echo "::error::/usr/bin/fornax is still there after removing the package"; exit 1; fi
+          if [ -e /usr/share/fornax-studio/installed-by-package ]; then echo "::error::the installed-by-package marker is still there after removing the package"; exit 1; fi
 
       # Start the packaged app under a virtual display, with every kind of work stubbed (no GPU on the runner, no
       # models), and wait for the studio's server and Fornax's backend to answer: the backend started by the app, on the

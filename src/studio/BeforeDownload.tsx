@@ -13,9 +13,12 @@ export interface Asking {
   failure: PullFailure | null
 }
 
-/** What a download is before it starts: licence, size against free disk, and when the Hub has refused it, why, its terms and the token. */
+/**
+ * What a download is before it starts: licence, size against free disk, and when the Hub has refused it, why, its terms
+ * and the token. Of the set it needs only what it says, so a part of one (the image form's prompt upsampler) has it too.
+ */
 export function BeforeDownload({ asking, downloads, lastDownload, onCancel, onGet, onTokenChanged }: {
-  asking: Asking
+  asking: Omit<Asking, 'set'> & { set: Pick<CatalogueSet, 'title' | 'license' | 'gated' | 'termsUrl'> }
   downloads: ModelDownloads
   lastDownload: PullFailure | undefined
   onCancel: () => void

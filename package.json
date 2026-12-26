@@ -2,7 +2,7 @@
   "name": "fornax-studio",
   "productName": "Fornax Studio",
   "//": "productName (here and in build), name and build.appId stay \"Fornax Studio\"/fornax-studio: they name the install folder, the app bundle and the settings folder, so installs and settings don't move. The name people read is \"Fornax4j Studio\" (build.linux.desktop, build.mac.extendInfo, and the app's own text).",
-  "version": "0.4.4",
+  "version": "0.4.9",
   "deskHost": {
     "protocol": 1,
     "unhosted": [
@@ -17,6 +17,8 @@
         "java.net.http",
         "jdk.httpserver",
         "jdk.incubator.vector",
+        "jdk.jfr",
+        "jdk.management",
         "jdk.security.auth",
         "jdk.unsupported"
       ],
@@ -112,7 +114,8 @@
         "--replaces",
         "kiln-studio",
         "--conflicts",
-        "kiln-studio"
+        "kiln-studio",
+        "build/linux/installed-by-package.deb=/usr/share/fornax-studio/installed-by-package"
       ]
     },
     "rpm": {
@@ -137,7 +140,8 @@
         "--replaces",
         "kiln-studio",
         "--rpm-posttrans",
-        "build/linux/posttrans.sh"
+        "build/linux/posttrans.sh",
+        "build/linux/installed-by-package.rpm=/usr/share/fornax-studio/installed-by-package"
       ]
     },
     "mac": {
@@ -173,9 +177,11 @@
       "app-menu.cjs",
       "app-theme.cjs",
       "other-apps.cjs",
+      "package-install.cjs",
       "about.cjs",
       "log.cjs",
       "external-links.cjs",
+      "permissions.cjs",
       "package.json",
       "!node_modules/**/*"
     ],

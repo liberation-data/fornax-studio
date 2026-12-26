@@ -182,11 +182,15 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   **Copy** copies that. Chat shows exactly what the model emits, drawn as markdown: Studio is for trying models, so it
   changes nothing in a reply (an application that puts a model to work does that in its own framework). Links open as
   written, a mail link with all it carries, and only web (http, https) and mail links are handed to the system; any
-  other is shown as text. HTML in a reply shows as text, and an image isn't fetched (its alt text and address show
-  instead). Thinking stays plain text.
+  other is shown as text. A web link to this computer (localhost, 127.0.0.1, ::1 and the like) isn't opened; the Logs
+  window says so. HTML in a reply shows as text, and an image isn't fetched (its alt text and address show instead).
+  Thinking stays plain text.
 - **Image**: a prompt, size, steps, guidance and seed in; the image out, with the steps as they go and their timings.
   An editor (Qwen-Image-Edit) takes a reference image to edit, and FLUX.2 klein up to four to draw from: dropped on or
-  chosen, the first one's shape sizing the image unless a size was typed.
+  chosen, the first one's shape sizing the image unless a size was typed. FLUX 3 Image Klein can rewrite the prompt
+  first with its prompt upsampler ("Rewrite the prompt first"), and the image then shows the prompt it was drawn from,
+  as the upsampler wrote it. The upsampler is an optional download (`fornax pull flux3-klein --with pup`, about
+  10 GB), which the window offers when it isn't on disk.
 - **Sound**: songs and music, in two modes chosen at the top of the window (it was the Song window: links and its kept
   place and pane width carry over).
   - **Song:** a style, lyrics, length, BPM and key in; a 48 kHz song out, played in the window, with the time it took
@@ -245,8 +249,8 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   Settings says so). While that server runs: the address other apps on this computer use, normally `http://127.0.0.1:54154`
   (when another program has that port, the server takes a free one, and this says so), with Copy, and in the desktop app a
   Copy for the key they send as a bearer token, which goes straight to the clipboard and is never shown. Neither is shown in
-  hosted Studio, where models run on the host's server. Hosted, Settings is opened from the host's Settings and has one
-  section, Appearance, which says that the host's theme applies and is changed in the host's Settings.
+  hosted Studio, where models run on the host's server or the shared one. Hosted, Settings is opened from the host's
+  Settings and has one section, Appearance, which says that the host's theme applies and is changed in the host's Settings.
 - **About** (Fornax4j Studio menu, and the dock): the version and Help's links, and in the desktop app what is running (the app, the
   engine, what models run on, here or on the server, the GPU the window draws with, Java, the model folder, the logs), with a button that copies it as text for a bug report, the home folder shortened
   and a path in someone's home left out. What can't be read says unknown. Desk's standard About window.
@@ -304,22 +308,31 @@ server answers `/api/*` only for a loopback `Host` (not a DNS-rebound name), an 
 `Sec-Fetch-Site` of `same-origin` or `none`. The backend refuses any `Origin` and any non-loopback `Host`. The app also
 makes a secret each launch and passes it, in the environment, to both servers as `FORNAX_STUDIO_SECRET`. The studio's
 server adds it to every request it passes on, and the backend refuses a request without it. `npm run electron:dev` makes
-no secret, so it works with a backend and dev server started on their own.
+no secret, so it works with a backend and dev server started on their own. The studio's server sends
+`X-Content-Type-Options: nosniff` on every reply, hosted or not. The app's window grants Studio's own page two
+permissions, the clipboard write (the Copy buttons) and full screen (the video player), and refuses every other request,
+and any request from another page.
+
+On Linux the backend's JVM reads and writes paths in the locale's character set, so it is started with a UTF-8 one: the
+environment's own `LC_ALL`, `LC_CTYPE` or `LANG` (the first one set) when that names UTF-8, else `LC_CTYPE=C.UTF-8`, which
+keeps the user's language and number format, though the JVM then names days and months in English (`LC_ALL=C.UTF-8` when
+a non-UTF-8 `LC_ALL` is set). Without one, a data folder with a non-ASCII name, `/home/zoë/...` for example, fails at
+start (`-Dsun.jnu.encoding` and `-Dfile.encoding` don't change it). Hosted, the host's `LANG`, `LC_ALL` and `LC_CTYPE` pass on to the backend.
 
 ### Hosted in a Desk host
 
 A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
-server, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
+server or the shared one, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, Arrange, then its Help links under a
-header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound and Transcribe make their work on the host's server. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. The launch line:
+header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound and Transcribe make their work on the host's server or the shared one. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. Where the host says a welcome for Studio (Desk's `useHostWelcome`), the empty desk shows the host's words in place of Studio's: its title (or Studio's name) and its body as plain text with its line breaks, and its one action as a link or a button that sends its command back to the host; Studio's work buttons stay under it. The launch line:
 
 | Field | |
 |---|---|
 | `schema` | `1` |
 | `deskSession` | `{ secret, workspace: "fornax-studio", origin }`: this launch's secret, and the origin Studio listens on |
 | `listen` | `{ host: "127.0.0.1", port }` |
-| `fornax` | `{ origin, key }`, the host's Fornax4j server and its key, or `null` when it has none running: the backend then runs no model, and Models says the host's server is off |
+| `fornax` | `{ origin, key }`, the host's Fornax4j server and its key; or `{ engine: "shared", serverCommand }`, the Fornax4j Server this user's apps share on this computer, which the backend joins, or starts when none runs (`FORNAX_STUDIO_ENGINE=shared`, with no `FORNAX_SERVER` or key); or `null` when it has none running: the backend then runs no model, and Models says the host's server is off. With `engine`, which must be `"shared"`, the only other field is `serverCommand`, optional: the absolute path of an existing regular file, not a symlink, with no control characters or line breaks in it and no space at either end, the host's own launcher of its `fornax`, which the backend runs to start the shared server (`FORNAX_STUDIO_SERVER_COMMAND`). Without it, only an installed Fornax4j can start that server. Any other field is refused |
 | `dataDir` | an absolute path: Studio's own folder (`FORNAX_STUDIO_HOME`) |
 | `java` | optional: the absolute path of the host's `java` executable (`<java home>/bin/java`, not the Java home), a Java of at least `deskHost.hostJava.feature` and with its `modules`, with no control characters or line breaks in it. The backend runs on it, as `FORNAX_STUDIO_JAVA`. Absent or `null`, it runs on Studio's `server/jre` |
 
@@ -391,7 +404,9 @@ that must be the commit of the Fornax release of the same version, and `package.
   jlink'd Java runtime, and checks that all seven libraries are there and that the backend starts on it.
 - `linux-build.yml`: a `.deb` and an `.rpm`, x64, Vulkan. They depend on the Vulkan loader, a Vulkan driver (Mesa's,
   unless NVIDIA's is already there) and OpenMP, so `dnf` or `apt` installs whatever is missing. The `.rpm` is installed,
-  upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`).
+  upgraded to and removed in a Fedora container (`scripts/check-rpm.sh`). Each owns
+  `/usr/share/fornax-studio/installed-by-package` (`build/linux/`), which tells Studio that apt or dnf updates it
+  (`package-install.cjs`), and the checks hold both packages to it.
 - `macos-signed.yml`: a `.dmg` and a `.zip` for Apple silicon (Intel Macs aren't supported), Metal, signed with a Developer ID and
   notarized, in the `apple-signing` environment.
 - `main-backend.yml`: only the Linux backend, on a push to main that changes it, for the caches pull requests start from.

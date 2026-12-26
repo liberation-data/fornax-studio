@@ -1,0 +1,5 @@
+# Fornax4j Studio was installed by dnf, which updates it: Studio never updates itself (see installedByPackage, package-install.cjs).
+manager=dnf
+package=fornax-studio
+prefix=/opt/Fornax Studio
+setup=https://packages.liberation-data.com

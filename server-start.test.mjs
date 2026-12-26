@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const require = createRequire(import.meta.url)
-const { answers, waitForServer, backendCommand, keptFromKiln } = require('./server-start.cjs')
+const { answers, waitForServer, backendCommand, keptFromKiln, utf8Locale } = require('./server-start.cjs')
 
 describe('backendCommand', () => {
   it('runs the jar the app ships, with its native libraries, on java from JAVA_HOME', () => {
@@ -69,6 +69,30 @@ describe('backendCommand', () => {
   it('runs java from the PATH when there is no Java of its own or JAVA_HOME', () => {
     const c = backendCommand({ env: {}, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar') })
     expect(c.command).toBe('java')
+  })
+
+  it('gives the backend a UTF-8 locale on Linux, so a non-ASCII data folder is a path its JVM can read (#347)', () => {
+    const start = (env, platform = 'linux') => backendCommand({ env, roots: ['/app'], port: 1, parentPid: 1, exists: p => p.endsWith('.jar'), platform }).env
+    // none, or one that isn't UTF-8: the character set alone becomes C.UTF-8, so the language and number format stay
+    for (const env of [{}, { LANG: 'C' }, { LANG: 'de_DE' }, { LC_ALL: '', LANG: 'de_DE.ISO-8859-1' }, { LC_CTYPE: 'de_DE.ISO-8859-1', LANG: 'en_AU.UTF-8' }]) {
+      const got = start(env)
+      expect(got.LC_CTYPE, JSON.stringify(env)).toBe('C.UTF-8')
+      expect(got.LANG, JSON.stringify(env)).toBe(env.LANG)
+      expect(got.LC_ALL, JSON.stringify(env)).toBe(env.LC_ALL)
+    }
+    // LC_ALL overrides LC_CTYPE, so one that isn't UTF-8 is itself replaced
+    expect(start({ LC_ALL: 'POSIX', LANG: 'en_US.UTF-8' }).LC_ALL).toBe('C.UTF-8')
+    // a UTF-8 one of its own stays as it is, however it is spelled
+    for (const env of [{ LANG: 'en_AU.utf8' }, { LANG: 'C', LC_CTYPE: 'C.UTF-8' }, { LC_ALL: 'sr_RS.UTF-8@latin' }, { LC_ALL: '', LANG: 'ca_ES.utf8@valencia' }]) {
+      expect(start(env), JSON.stringify(env)).toEqual(expect.objectContaining(env))
+      expect(utf8Locale(env, 'linux'), JSON.stringify(env)).toEqual({})
+    }
+    // "utf8" only counts as the codeset, between the name's first dot and any @modifier
+    expect(start({ LANG: 'de_DE@euro.utf8' }).LC_CTYPE).toBe('C.UTF-8')
+    // macOS's and Windows's JVMs don't take the path encoding from the locale
+    expect(utf8Locale({}, 'darwin')).toEqual({})
+    expect(utf8Locale({}, 'win32')).toEqual({})
+    expect(utf8Locale({}, 'linux')).toEqual({ LC_CTYPE: 'C.UTF-8' })
   })
 
   it('says how to build the server when there is none', () => {
