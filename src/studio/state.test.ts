@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { failuresOf, met, outages, remembered, settleAsks, stillUnderway, underwayOf, useOnServerChange, withAsk } from './state'
+import { failuresOf, inOrder, met, outages, remembered, settleAsks, stillUnderway, underwayOf, useOnServerChange, withAsk } from './state'
 import type { Ask } from './state'
 import type { Model } from './api'
 
@@ -162,5 +162,23 @@ describe('useOnServerChange (fornax-studio#359)', () => {
     choice.current = null
     expect(render()).toBe(0)
     expect(render()).toBe(0)
+  })
+})
+
+describe('inOrder (fornax-studio#359)', () => {
+  it('takes no answer from a read older than one already taken: a poll answering after the read a switch made', () => {
+    const order = inOrder()
+    const poll = order.start()     // the poll, asked before the switch
+    const afterSwitch = order.start()
+    expect(order.take(afterSwitch)).toBe(true)
+    expect(order.take(poll)).toBe(false)
+  })
+
+  it('takes each answer that comes in the order asked', () => {
+    const order = inOrder()
+    const first = order.start()
+    expect(order.take(first)).toBe(true)
+    const second = order.start()
+    expect(order.take(second)).toBe(true)
   })
 })

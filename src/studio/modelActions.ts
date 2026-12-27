@@ -75,14 +75,14 @@ export function heldReason(placement: Placement | null | undefined, kind: Kind):
   return `Studio doesn’t run ${kind} models on ${placement.server ?? 'a server'} yet.`
 }
 
-/** Each kind {@link heldReason} holds back in `placement`, with why; null where none is. */
+/**
+ * What the Models window holds back in `placement`, with why; null where nothing is. Only video on the shared server:
+ * elsewhere a window whose kind {@link heldReason} holds back sends its models to Models, to load and pin there for the
+ * server's other apps (parts' serverModeWords), so Models leaves them loadable.
+ */
 function heldKinds(placement: Placement | null | undefined): Partial<Record<Kind, string>> | null {
-  const held: Partial<Record<Kind, string>> = {}
-  for (const kind of Object.keys(FEATURE_OF) as Kind[]) {
-    const why = heldReason(placement, kind)
-    if (why) held[kind] = why
-  }
-  return Object.keys(held).length > 0 ? held : null
+  const why = heldReason(placement, 'video')
+  return why === VIDEO_NEEDS_PRIVATE ? { video: why } : null
 }
 
 /**

@@ -7,12 +7,11 @@ import { Sound } from './Sound'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
 import { VIDEO_NEEDS_PRIVATE } from './modelActions'
-import { REREAD_MS } from './usePlacement'
 
 const { studio, placement, asked, choice } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
   placement: { current: undefined as Placement | null | undefined },
-  /** What the window last asked usePlacement with: what it follows, and how often a failed read is made again. */
+  /** What the window last asked useChangePlacement with: the change it reads again on. */
   asked: { current: [] as unknown[] },
   /** The desktop app's server choice, as useServerChoice gives it; null in a browser. */
   choice: { current: null as { seq: number } | null },
@@ -20,9 +19,9 @@ const { studio, placement, asked, choice } = vi.hoisted(() => ({
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./usePlacement', async original => ({
   ...(await original<typeof import('./usePlacement')>()),
-  usePlacement: (...args: unknown[]) => {
+  useChangePlacement: (...args: unknown[]) => {
     asked.current = args
-    return placement.current
+    return { placement: placement.current, known: placement.current != null }
   },
 }))
 vi.mock('./ServerChoice', async original => ({
@@ -185,11 +184,11 @@ describe('the Video window on the shared server (fornax-studio#359)', () => {
     expect(generate(html)).not.toContain('disabled')
   })
 
-  it('reads the placement again on each change of the server choice (seq), and again after a read that fails', () => {
+  it('reads the placement again on each change of the server choice (seq), as Settings and Memory do (useChangePlacement)', () => {
     placement.current = shared
     choice.current = { seq: 7 }
     renderToStaticMarkup(createElement(VideoWindow))
-    expect(asked.current).toEqual([7, undefined, REREAD_MS])
+    expect(asked.current).toEqual([7])
     choice.current = { seq: 8 }
     renderToStaticMarkup(createElement(VideoWindow))
     expect(asked.current[0]).toBe(8)

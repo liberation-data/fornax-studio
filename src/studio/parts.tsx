@@ -8,7 +8,7 @@ import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
 import { NOT_AVAILABLE_NOW, pickerEmpty, sizeWords, unavailableWords } from './modelList'
 import { useStudio } from './state'
-import { featureUse, REREAD_MS, usePlacement } from './usePlacement'
+import { featureUse, useChangePlacement } from './usePlacement'
 import { heldReason, VIDEO_NEEDS_PRIVATE } from './modelActions'
 import { useServerChoice } from './ServerChoice'
 import { transcriptionTraits } from './transcription'
@@ -204,7 +204,7 @@ export interface ServerMode {
  * made again until one answers.
  */
 export function useServerMode(feature: ServerModeFeature): ServerMode {
-  const placement = usePlacement(useServerChoice()?.seq, undefined, REREAD_MS)
+  const { placement } = useChangePlacement(useServerChoice()?.seq)
   const use = featureUse(placement, feature)
   const server = placement?.server ?? null
   return {

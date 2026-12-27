@@ -15,7 +15,7 @@ import { isHosted } from './hosted'
 import { getModelsIn } from './modelDownloads'
 import { groupKey } from './modelGroups'
 import { useStudio } from './state'
-import { usePlacement } from './usePlacement'
+import { useChangePlacement } from './usePlacement'
 import { useServerChoice } from './ServerChoice'
 
 /** The window kind; each model's anatomy is a window of its own (`anatomy`, `anatomy#2`, …). */
@@ -87,7 +87,7 @@ export function AnatomyWindow(): ReactElement {
   const [asking, setAsking] = useState(false)
   const [ask, setAsk] = useState<FinetuneAsk | null>(null)
   // read again on each change of the server choice, so what it offers follows a switch
-  const placement = usePlacement(useServerChoice()?.seq)
+  const { placement } = useChangePlacement(useServerChoice()?.seq)
   if (!target) return <p className="studio-anatomy-say desk-text-muted">Choose a model in Models, then click its anatomy.</p>
   if (read.state === 'reading') return <p className="studio-anatomy-say desk-text-muted" role="status">Reading {target.name}…</p>
   if (read.state === 'none') return <p className="studio-anatomy-say desk-text-muted">This Fornax4j backend can’t describe a model’s parts yet. Update Fornax4j to see them.</p>

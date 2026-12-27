@@ -136,6 +136,23 @@ export function useOnServerChange(read: () => void): void {
   useEffect(() => { if (seq !== undefined) read() }, [seq, read])
 }
 
+/**
+ * Numbers reads as they start, and takes an answer only from one started after the last answer taken: a poll asked before
+ * a switch, answering after the read the switch made, doesn't put the old server's models back.
+ */
+export function inOrder(): { start(): number; take(read: number): boolean } {
+  let started = 0
+  let taken = 0
+  return {
+    start: () => ++started,
+    take: read => {
+      if (read < taken) return false
+      taken = read
+      return true
+    },
+  }
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -167,21 +184,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // How many status requests are under way: the timer asks again only once the last has answered.
   const asking = useRef(0)
+  // An older read answering late is dropped (inOrder): the read a server switch made stands.
+  const [order] = useState(inOrder)
   const refresh = useCallback(() => {
     asking.current++
+    const read = order.start()
     loadStatus().then(
       s => {
+        if (!order.take(read)) return
         outage.answered()
         setStatus(s)
         setAsks(all => settleAsks(all, s.models))
         setProblem(null)
       },
       (e: unknown) => {
+        if (!order.take(read)) return
         const why = outage.failed(e instanceof Error ? e.message : String(e))
         if (why !== null) setProblem(why)
       },
     ).finally(() => { asking.current-- })
-  }, [outage])
+  }, [outage, order])
 
   useEffect(() => {
     setWanted(remembered())

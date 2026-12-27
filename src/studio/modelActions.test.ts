@@ -106,4 +106,11 @@ describe('heldReason and held kinds (fornax-studio#359)', () => {
     expect(heldReason(elsewhere, 'video')).toBe(`Studio doesn’t run video models on ${SERVER} yet.`)
     expect(heldReason(elsewhere, 'video')).not.toContain('Private')
   })
+
+  it('holds nothing back in Models but video on the shared server: elsewhere the window sends its models there to load for the server\'s other apps', () => {
+    const elsewhere = placement({ features: { load: 'server', video: 'unsupported', image: 'unsupported' } })
+    expect(modelActions(elsewhere, false, SERVER).held).toBeUndefined()
+    const sharedImage = placement({ shared: true, features: { load: 'server', video: 'server', image: 'unsupported' } })
+    expect(modelActions(sharedImage, false, SERVER).held).toBeUndefined()
+  })
 })
