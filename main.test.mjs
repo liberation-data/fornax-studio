@@ -76,9 +76,12 @@ const ROUTES = {
   '/api/server/start': { outcome: 'started', reason: 'started it' },
 }
 http.createServer((q, r) => {
-  const answer = q.method === 'POST' && ROUTES[q.url]
+  // With STOP_FAILS, the stop errs after holding the backend off, which the placement then says.
+  const placement = process.env.STOP_FAILS && q.method === 'GET' && q.url === '/api/placement'
+  const answer = q.method === 'POST' && ROUTES[q.url] || placement && { stopped: true }
   if (answer) fs.appendFileSync(process.env.ASKED, JSON.stringify({ route: q.url, secret: !!secret && q.headers['x-fornax-studio-secret'] === secret }) + '\\n')
   if (answer && process.env.NO_ROUTES) { r.writeHead(404); return r.end() }
+  if (process.env.STOP_FAILS && q.url === '/api/server/stop') { r.writeHead(500); return r.end('{}') }
   r.end(answer ? JSON.stringify(answer) : undefined)
 }).listen(Number(process.env.FORNAX_STUDIO_PORT), '127.0.0.1')
 `
@@ -145,6 +148,12 @@ describe.skipIf(process.platform === 'win32')('the backend started again', () =>
     const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop']], { env: { NO_ROUTES: '1' } })
     expect(asked).toEqual([{ route: '/api/server/stop', secret: true }])
     expect(answers[1]).toMatchObject({ stopped: false, message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' })
+  }, 20_000)
+
+  it('reads the backend\'s placement, with the secret, when a stop wasn\'t answered, and takes its word that it is stopped', async () => {
+    const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop']], { env: { STOP_FAILS: '1' } })
+    expect(asked).toEqual([{ route: '/api/server/stop', secret: true }, { route: '/api/placement', secret: true }])
+    expect(answers[1]).toMatchObject({ stopped: true, busy: false, message: expect.stringContaining('The shared server is stopped') })
   }, 20_000)
 
   it('starts no backend after quit, when a switch was waiting for the old one to stop', async () => {

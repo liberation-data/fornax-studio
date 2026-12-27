@@ -44,14 +44,14 @@ const fakeWindows = () => {
 const STOPPED = { status: 200, body: { outcome: 'stopped', pid: 4242, reason: 'stopped it through its user unit' } }
 const STARTED = { status: 200, body: { outcome: 'started', reason: 'started it' } }
 /** The choice, on a folder where `saved` is saved (null: nothing saved, so the default, Private). */
-const setUp = ({ d = dir(), env = {}, fail = null, saved = 'shared', routes = { '/api/server/stop': STOPPED, '/api/server/start': STARTED } } = {}) => {
+const setUp = ({ d = dir(), env = {}, fail = null, saved = 'shared', held, routes = { '/api/server/stop': STOPPED, '/api/server/start': STARTED } } = {}) => {
   if (saved) fs.writeFileSync(path.join(d, FILE), JSON.stringify({ choice: saved }))
   const ipcMain = fakeIpc()
   const box = {}
   const r = fakeRestart(box, { fail })
   const backend = fakeBackend(routes)
   const w = fakeWindows()
-  box.sharing = serverChoice({ dir: d, env, ipcMain, fromStudio, restart: r.restart, post: backend.post, windows: w.windows })
+  box.sharing = serverChoice({ dir: d, env, ipcMain, fromStudio, restart: r.restart, post: backend.post, held, windows: w.windows })
   return { d, ipcMain, sharing: box.sharing, starts: r.starts, asked: backend.asked, sent: w.sent, call: (channel, ...args) => ipcMain.handlers[channel](STUDIO, ...args) }
 }
 /** The state without its count of changes. */
@@ -185,6 +185,37 @@ describe('serverChoice', () => {
     expect(await down.call('studio:shared-stop')).toMatchObject({ stopped: false, message: 'Couldn’t stop the shared server: the backend didn’t answer (fetch failed).' })
   })
 
+  it('asks the backend whether it holds off the shared server when a stop or start wasn\'t heard, and takes its word', async () => {
+    const timedOut = new Error('The operation was aborted due to timeout')
+    // the stop ran, and held the backend off, but its answer came too late: stopped, by the backend's word
+    const late = setUp({ routes: { '/api/server/stop': timedOut }, held: async () => true })
+    expect(plain(await late.call('studio:shared-stop'))).toEqual(at({
+      stopped: true, message: 'The shared server is stopped, though Studio didn’t hear the backend’s answer: the backend didn’t answer (The operation was aborted due to timeout).',
+    }))
+    // not held, or it can't say (it threw, or answered nothing it knows): not stopped, as before
+    for (const held of [async () => false, async () => { throw new Error('fetch failed') }, async () => 'yes']) {
+      const s = await setUp({ routes: { '/api/server/stop': { status: 500, body: { error: 'boom' } } }, held }).call('studio:shared-stop')
+      expect([s.stopped, s.message]).toEqual([false, 'Couldn’t stop the shared server: boom'])
+    }
+    // an answer the backend gave is never second-guessed
+    let asked = 0
+    const answered = setUp({ routes: { '/api/server/stop': { body: { outcome: 'could_not_stop', reason: 'refused' } } }, held: async () => { asked += 1; return true } })
+    expect((await answered.call('studio:shared-stop')).stopped).toBe(false)
+    expect(asked).toBe(0)
+
+    // the start left join-only, but its answer came too late: not stopped, by the backend's word
+    const start = async held => {
+      const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': timedOut }, held })
+      await call('studio:shared-stop')
+      const s = await call('studio:shared-start')
+      return [s.stopped, s.busy, s.message]
+    }
+    expect(await start(async () => false)).toEqual([false, false,
+      'Studio didn’t hear whether the shared server started (the backend didn’t answer (The operation was aborted due to timeout)). Studio’s next request joins it, or starts it.'])
+    expect(await start(async () => true)).toEqual([true, false, 'Couldn’t start the shared server: the backend didn’t answer (The operation was aborted due to timeout).'])
+    expect(await start(async () => null)).toEqual([true, false, 'Couldn’t start the shared server: the backend didn’t answer (The operation was aborted due to timeout).'])
+  })
+
   it('says each outcome of the start route, and a backend without it plainly', async () => {
     const start = async answer => {
       const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': answer } })
@@ -284,6 +315,23 @@ describe('serverChoice', () => {
     expect(plain(await stuck.call('studio:server-choice-save', 'shared')))
       .toEqual(at({ choice: 'private', engine: 'studio', message: 'The desktop app couldn’t save this choice, so nothing changed.' }))
     expect([...starts, ...stuck.starts]).toEqual([])
+  })
+
+  it('is never left busy when the windows can\'t be listed (one closing), and the next change still runs', async () => {
+    const ipcMain = fakeIpc()
+    let broken = true
+    const sent = []
+    const windows = () => {
+      if (broken) throw new Error('Object has been destroyed')
+      return [{ webContents: { send: (c, s) => sent.push(s) } }]
+    }
+    let starts = 0
+    serverChoice({ dir: dir(), env: {}, ipcMain, fromStudio, windows, restart: async () => { starts += 1 }, post: async () => new Response('{}') })
+    expect(await ipcMain.handlers['studio:server-choice-save'](STUDIO, 'shared')).toMatchObject({ choice: 'shared', busy: false })
+    broken = false
+    expect(await ipcMain.handlers['studio:server-choice-save'](STUDIO, 'private')).toMatchObject({ choice: 'private', busy: false })
+    expect(starts).toBe(2)
+    expect(sent.at(-1)).toMatchObject({ choice: 'private', busy: false })
   })
 
   it('sends on to the windows still open when one closes as it is sent', async () => {
