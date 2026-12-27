@@ -170,7 +170,7 @@ export function choiceNote(s: ServerChoiceState, stopped: boolean): string | nul
 const OPTIONS: { value: Choice; label: string; description: string }[] = [
   {
     value: 'shared', label: 'Shared',
-    description: 'On the Fornax4j server your apps share on this computer. Studio joins it, or starts it, and other apps use the models loaded there too. It keeps running after Studio quits; Stop server in Memory ends it. Video needs Private.',
+    description: 'On the Fornax4j server your apps share on this computer. Studio joins it, or starts it, and other apps use the models loaded there too. It keeps running after Studio quits; Stop server in Memory ends it.',
   },
   {
     value: 'private', label: 'Private',
