@@ -142,6 +142,8 @@ async function startBackend() {
     }
     throw new Error(`Another server already answers at ${BACKEND}. Stop it, or set FORNAX_STUDIO_PORT to a free port.`);
   }
+  // Quit while a restart waited (restartBackend): before-quit found no backend to stop, so none is started now.
+  if (quitting) throw new Error('Studio is quitting.');
   const engine = sharing.current();
   if (engine.engine === 'server') appKey();
   const roots = appRoots();

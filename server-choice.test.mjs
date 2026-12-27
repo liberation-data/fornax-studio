@@ -128,11 +128,29 @@ describe('serverChoice', () => {
     expect(starts).toHaveLength(1)
     expect(await call('studio:shared-resume')).toEqual({ choice: 'shared', engine: 'shared', by: 'settings', held: false })
     expect(starts[1]).toEqual({ FORNAX_STUDIO_ENGINE: 'shared', FORNAX_STUDIO_SERVER_COMMAND: '/app/fornax' })
-    // Private then Shared ends a hold too
+    // Private then Shared ends a hold too, as soon as Private is chosen
     await call('studio:shared-hold')
-    await call('studio:server-choice-save', 'private')
+    expect(await call('studio:server-choice-save', 'private')).toEqual({ choice: 'private', engine: 'studio', by: 'settings', held: false })
+    // so a late Start server starts nothing again
+    const n = starts.length
+    expect((await call('studio:shared-resume')).held).toBe(false)
+    expect(starts).toHaveLength(n)
     expect((await call('studio:server-choice-save', 'shared')).held).toBe(false)
     expect(starts.at(-1)).toEqual({ FORNAX_STUDIO_ENGINE: 'shared', FORNAX_STUDIO_SERVER_COMMAND: '/app/fornax' })
+  })
+
+  it('choosing Shared while held starts the backend again on it, as Start server does', async () => {
+    const { call, starts } = setUp()
+    await call('studio:shared-hold')
+    expect(await call('studio:server-choice-save', 'shared')).toEqual({ choice: 'shared', engine: 'shared', by: 'settings', held: false })
+    expect(starts.at(-1)).toEqual({ FORNAX_STUDIO_ENGINE: 'shared', FORNAX_STUDIO_SERVER_COMMAND: '/app/fornax' })
+    expect(starts).toHaveLength(2)
+  })
+
+  it('isn\'t held when the backend didn\'t start again off the server, which still runs', async () => {
+    const { call, sharing } = setUp({ fail: 'Fornax needs Java 25.' })
+    expect(await call('studio:shared-hold')).toEqual({ choice: 'shared', engine: 'shared', by: 'settings', held: false, failed: 'Fornax needs Java 25.' })
+    expect(sharing.held()).toBe(false)
   })
 
   it('holds nothing on Private, nor where the environment chose the engine', async () => {

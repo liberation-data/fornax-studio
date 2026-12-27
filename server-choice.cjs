@@ -96,11 +96,13 @@ function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart }) 
         return null;
       }
       const was = choice;
+      const wasHeld = held;
       choice = chosen;
-      // Choosing Shared is asking for the shared server: a hold from Stop server ends.
-      if (chosen === 'shared') held = false;
-      // The environment chooses the engine: saved for when it doesn't, and nothing started again.
-      if (current().by !== 'settings' || was === chosen) return state();
+      // Choosing again ends a hold from Stop server: Shared is asking for the shared server, and Private leaves it.
+      held = false;
+      // The environment chooses the engine: saved for when it doesn't, and nothing started again. Shared chosen while
+      // held starts the backend again on it, as Start server does.
+      if (current().by !== 'settings' || (was === chosen && !wasHeld)) return state();
       return restarted();
     });
   });
@@ -111,7 +113,11 @@ function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart }) 
       const { engine, by } = current();
       if (by !== 'settings' || engine !== 'shared' || held) return state();
       held = true;
-      return restarted();
+      // A backend that didn't start again stopped nothing: Studio isn't held off a server that still runs.
+      return restarted().then(answer => {
+        if (answer.failed) held = false;
+        return answer.failed ? { ...answer, held } : answer;
+      });
     });
   });
   // Start server: the backend joins the shared server again, or starts it.

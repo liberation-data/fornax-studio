@@ -4,7 +4,7 @@ import { Alert, Button, Section } from '@liberation-data/desk/react'
 import { useState } from 'react'
 import { stopSharedServer } from './api'
 import type { Placement, StopResult } from './api'
-import { keepServerChoice, useServerChoice } from './ServerChoice'
+import { keepServerChoice, switchedWords, useServerChoice } from './ServerChoice'
 import type { ServerChoiceState } from './ServerChoice'
 import { usePlacement } from './usePlacement'
 
@@ -48,6 +48,14 @@ export function resumed(resumeShared: Holding['resumeShared'], then: string, kee
   return resumeShared().then(s => {
     keep(s)
     return s?.failed ? `${then} Studio’s backend didn’t start again: ${s.failed}` : then
+  })
+}
+
+/** Start server: Studio back on the shared server, the state kept for every window; says so, or why it didn't start. */
+export function startShared(resumeShared: Holding['resumeShared'], keep = keepServerChoice): Promise<string> {
+  return resumeShared().then(s => {
+    keep(s)
+    return s ? switchedWords(s) : 'Couldn’t start the shared server: the desktop app refused.'
   })
 }
 
@@ -100,7 +108,7 @@ export function SharedServerArea() {
   const start = () => {
     setBusy(true)
     setSaid('Starting the shared server…')
-    resumed(resumeShared, 'Now using the shared server')
+    startShared(resumeShared)
       .then(setSaid, (e: unknown) => setSaid(`Couldn’t start the shared server: ${e instanceof Error ? e.message : String(e)}`))
       .finally(() => setBusy(false))
   }

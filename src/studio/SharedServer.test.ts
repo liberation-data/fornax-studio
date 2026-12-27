@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stopSharedServer } from './api'
 import type { Placement, StopResult } from './api'
 import type { ServerChoiceState } from './ServerChoice'
-import { resumed, serverWords, SharedServerArea, staysStopped, STOP_ASK, stopShared, stopWords } from './SharedServer'
+import { resumed, serverWords, startShared, SharedServerArea, staysStopped, STOP_ASK, stopShared, stopWords } from './SharedServer'
 
 const state = (s: Partial<ServerChoiceState> = {}): ServerChoiceState => ({ choice: 'shared', engine: 'shared', by: 'settings', held: false, ...s })
 const result = (r: Partial<StopResult>): StopResult => ({ outcome: 'stopped', pid: 4242, reason: 'stopped it', ...r })
@@ -99,11 +99,20 @@ describe('stopShared', () => {
     expect(stop).not.toHaveBeenCalled()
   })
 
-  it('starts it again with Start server, saying so, or why the backend didn\'t start', async () => {
+  it('starts it again with Start server, saying so, or why the backend didn\'t start, never both', async () => {
     const a = app()
-    expect(await resumed(a.native.resumeShared, 'Now using the shared server', a.keep)).toBe('Now using the shared server')
+    expect(await startShared(a.native.resumeShared, a.keep)).toBe('Now using the shared server')
+    expect(a.kept).toEqual([state()])
     const b = app({ resume: state({ failed: 'port taken' }) })
-    expect(await resumed(b.native.resumeShared, 'Now using the shared server', b.keep)).toBe('Now using the shared server Studio’s backend didn’t start again: port taken')
+    expect(await startShared(b.native.resumeShared, b.keep)).toBe('Studio’s backend didn’t start again: port taken The Logs window has more.')
+    const c = app({ resume: null })
+    expect(await startShared(c.native.resumeShared, c.keep)).toBe('Couldn’t start the shared server: the desktop app refused.')
+  })
+
+  it('says both when it couldn\'t stop the server and the backend didn\'t start again on it', async () => {
+    const a = app({ resume: state({ failed: 'port taken' }) })
+    expect(await resumed(a.native.resumeShared, 'Couldn’t stop the shared server: systemctl refused', a.keep))
+      .toBe('Couldn’t stop the shared server: systemctl refused Studio’s backend didn’t start again: port taken')
   })
 })
 
