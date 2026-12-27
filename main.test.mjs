@@ -150,10 +150,10 @@ describe.skipIf(process.platform === 'win32')('the backend started again', () =>
     expect(forks).toEqual([backend])
   }, 20_000)
 
-  it('says a backend without the stop route can\'t stop the shared server yet', async () => {
+  it('says a backend without the stop route is too old to stop the shared server', async () => {
     const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop'], ['placement']], { env: { NO_ROUTES: '1' } })
     expect(asked).toEqual([{ route: '/api/server/stop', secret: true }])
-    expect(answers[1]).toMatchObject({ busy: false, message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' })
+    expect(answers[1]).toMatchObject({ busy: false, message: 'Couldn’t stop the shared server: this Studio’s backend is too old to stop it. A newer Fornax4j Studio can.' })
     expect(answers[2].stopped).toBeUndefined()
   }, 20_000)
 

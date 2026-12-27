@@ -197,20 +197,20 @@ describe('serverChoice', () => {
     }
     expect(await stop({ outcome: 'stopped', pid: null, reason: '' })).toBe('Stopped the shared server.')
     expect(await stop({ outcome: 'not_running', pid: null, reason: 'no shared server runs' })).toBe('The shared server wasn’t running.')
-    expect(await stop({ outcome: 'could_not_stop', pid: 4242, reason: 'systemctl refused' })).toBe('Couldn’t stop the shared server: systemctl refused')
+    expect(await stop({ outcome: 'could_not_stop', pid: 4242, reason: 'systemctl refused' })).toBe('Couldn’t stop the shared server: systemctl refused. It still runs; try Stop server again.')
     expect(await stop({ outcome: 'gone fishing' })).toBe('Studio couldn’t tell whether the shared server stopped: the backend’s answer wasn’t one Studio knows.')
   })
 
   it('a backend without the stop route couldn\'t stop it, and says so; one that failed, or didn\'t answer, Studio can\'t tell', async () => {
     const missing = setUp({ routes: {} })
     expect(plain(await missing.call('studio:shared-stop')))
-      .toEqual(at({ message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' }))
+      .toEqual(at({ message: 'Couldn’t stop the shared server: this Studio’s backend is too old to stop it. A newer Fornax4j Studio can.' }))
     const refused = setUp({ routes: { '/api/server/stop': { status: 500, body: { error: 'boom' } } } })
     expect((await refused.call('studio:shared-stop')).message).toBe('Studio couldn’t tell whether the shared server stopped: boom')
     const turned = setUp({ routes: { '/api/server/stop': { status: 403, body: { error: 'only Fornax4j Studio may call this server (no studio secret)' } } } })
-    expect((await turned.call('studio:shared-stop')).message).toBe('Couldn’t stop the shared server: only Fornax4j Studio may call this server (no studio secret)')
+    expect((await turned.call('studio:shared-stop')).message).toBe('Couldn’t stop the shared server: only Fornax4j Studio may call this server (no studio secret). It still runs; try Stop server again.')
     const turnedBare = setUp({ routes: { '/api/server/start': { status: 403, body: null } } })
-    expect((await turnedBare.call('studio:shared-start')).message).toBe('Couldn’t start the shared server: the backend refused the call (HTTP 403).')
+    expect((await turnedBare.call('studio:shared-start')).message).toBe('Couldn’t start the shared server: the backend refused the call (HTTP 403). Try Start server again.')
     const bare = setUp({ routes: { '/api/server/stop': { status: 502, body: null } } })
     expect((await bare.call('studio:shared-stop')).message).toBe('Studio couldn’t tell whether the shared server stopped: the backend answered HTTP 502.')
     const down = setUp({ routes: { '/api/server/stop': new Error('The operation was aborted due to timeout') } })
@@ -228,7 +228,7 @@ describe('serverChoice', () => {
     }
     expect(await start({ body: { outcome: 'found', reason: '' } })).toEqual([false, 'The shared server was running already. Studio uses it again.'])
     expect(await start({ body: { outcome: 'joined', reason: '' } })).toEqual([false, 'Studio joined the shared server again.'])
-    expect(await start({ body: { outcome: 'could_not_start', reason: 'no fornax launcher' } })).toEqual([false, 'Couldn’t start the shared server: no fornax launcher'])
+    expect(await start({ body: { outcome: 'could_not_start', reason: 'no fornax launcher' } })).toEqual([false, 'Couldn’t start the shared server: no fornax launcher. Try Start server again.'])
     expect(await start(undefined)).toEqual([false, 'Couldn’t start the shared server: the backend has no route to start it (HTTP 404).'])
     expect(await start(new Error('timed out'))).toEqual([false, 'Studio couldn’t tell whether the shared server started: the backend didn’t answer (timed out).'])
     expect(await start({ body: { outcome: 'gone fishing' } })).toEqual([false, 'Studio couldn’t tell whether the shared server started: the backend’s answer wasn’t one Studio knows.'])

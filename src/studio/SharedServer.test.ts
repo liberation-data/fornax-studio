@@ -70,9 +70,9 @@ describe('SharedServerView', () => {
     const stopped = view({ placement: placement({ stopped: true }), state: state({ message: 'Stopped the shared server (pid 4242).' }) })
     expect(stopped).toContain('Start server')
     expect(stopped).toContain('Stopped the shared server (pid 4242).')
-    const couldnt = view({ state: state({ message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' }) })
+    const couldnt = view({ state: state({ message: 'Couldn’t stop the shared server: this Studio’s backend is too old to stop it. A newer Fornax4j Studio can.' }) })
     expect(couldnt).toContain('Stop server')
-    expect(couldnt).toContain('can’t stop the shared server yet.')
+    expect(couldnt).toContain('A newer Fornax4j Studio can.')
   })
 
   it('disables its button while a change is under way, from either window', () => {
@@ -85,11 +85,20 @@ describe('SharedServerView', () => {
       const html = view({ placement: p, known: false })
       expect(html).toContain('Stop server')
       expect(html).toMatch(/<button[^>]*disabled/)
+      expect(html).toContain('Checking the shared server…')
     }
     const reading = view({ placement: placement({ stopped: true }), known: false })
     expect(reading).toContain('Start server')
     expect(reading).toMatch(/<button[^>]*disabled/)
     expect(view({ placement: placement({ stopped: true }) })).not.toMatch(/<button[^>]*disabled/)
+  })
+
+  it('says why its button waits while the placement is read, unless a change under way already says so', () => {
+    expect(view({ known: false })).toContain('Checking the shared server…')
+    const busy = view({ known: false, state: state({ busy: true, message: 'Stopping the shared server…' }) })
+    expect(busy).not.toContain('Checking the shared server…')
+    expect(busy).toContain('Stopping the shared server…')
+    expect(view()).not.toContain('Checking the shared server…')
   })
 })
 

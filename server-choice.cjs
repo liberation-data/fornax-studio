@@ -73,8 +73,8 @@ function backendEnv(base, { engine, by }, { serverCommand = null } = {}) {
   return { ...base, [ENGINE]: 'studio' };
 }
 
-/** Said when the backend has no stop route yet (fornax4j#1384 not in it). */
-const NO_STOP_ROUTE = 'This Studio’s backend can’t stop the shared server yet.';
+/** Said when the backend has no stop route yet (fornax4j#1384 not in it): what to do, too (HIG §7: a refusal says what to do). */
+const NO_STOP_ROUTE = 'this Studio’s backend is too old to stop it. A newer Fornax4j Studio can.';
 /** Said when the backend has no start route: plainly, the 404 it answered. */
 const NO_START_ROUTE = 'the backend has no route to start it (HTTP 404).';
 
@@ -86,7 +86,8 @@ function stopWords({ outcome, pid, reason }) {
   if (outcome === 'stopped') return `Stopped the shared server${pid ? ` (pid ${pid})` : ''}.`;
   if (outcome === 'not_running') return 'The shared server wasn’t running.';
   if (outcome === UNHEARD) return `Studio couldn’t tell whether the shared server stopped: ${reason}`;
-  return `Couldn’t stop the shared server: ${reason}`;
+  if (outcome === MISSING) return `Couldn’t stop the shared server: ${reason}`;
+  return `Couldn’t stop the shared server: ${sentence(reason)} It still runs; try Stop server again.`;
 }
 
 /** What Start server says the backend did, or that Studio can't tell. */
@@ -95,8 +96,12 @@ function startWords({ outcome, reason }) {
   if (outcome === 'found') return 'The shared server was running already. Studio uses it again.';
   if (outcome === 'joined') return 'Studio joined the shared server again.';
   if (outcome === UNHEARD) return `Studio couldn’t tell whether the shared server started: ${reason}`;
-  return `Couldn’t start the shared server: ${reason}`;
+  if (outcome === MISSING) return `Couldn’t start the shared server: ${reason}`;
+  return `Couldn’t start the shared server: ${sentence(reason)} Try Start server again.`;
 }
+
+/** A reason as a sentence, so what to do next can follow it: ended with a full stop when it hasn't one. */
+const sentence = reason => (/[.!?]$/.test(reason) ? reason : `${reason}.`);
 
 /** What is said once a switch has taken effect, or why it didn't. */
 function switchedWords(engine, failed) {

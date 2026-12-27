@@ -80,7 +80,8 @@ export function SharedServerView({ actions, state, placement, known, asking, onA
 }) {
   return (
     <Section title="Server">
-      <p className="desk-text-small">{serverWords(placement)}</p>
+      {/* Stop and Start wait for the placement's read: while it is under way, with no change saying so, this line says why. */}
+      <p className="desk-text-small studio-server-words">{known || state.busy ? serverWords(placement) : 'Checking the shared server…'}</p>
       <div ref={actions} className="studio-get-token-actions">
         {stoppedIn(placement)
           ? <Button size="small" disabled={state.busy || !known} onClick={onStart}>Start server</Button>
