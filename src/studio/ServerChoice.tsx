@@ -6,7 +6,7 @@ import { loadStatus } from './api'
 import type { Kind, Model, Placement } from './api'
 import { OtherApps } from './OtherApps'
 
-/** Settings → Server's choice (fornax-studio#338): the shared Fornax4j server, or Studio's own, private to it. */
+/** Settings → Server's choice (fornax-studio#338): the shared Fornax4j server, opt-in, or Studio's own, private to it, the default. */
 export type Choice = 'shared' | 'private'
 
 /**

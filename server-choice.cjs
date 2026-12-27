@@ -1,7 +1,7 @@
 // server-choice.cjs: Settings → Server's choice of where Studio's models run (fornax-studio#338, fornax4j#1205 step 7).
-// Shared, the default: on the Fornax4j Server this user's apps share on this computer, which the backend joins, or starts
+// Shared, opt-in (fornax4j#1205 decision e): on the Fornax4j Server this user's apps share on this computer, which the backend joins, or starts
 // when none runs (FORNAX_STUDIO_ENGINE=shared), and which goes on after Studio quits. Private: in Studio's own pool, in its
-// backend, as before (FORNAX_STUDIO_ENGINE=studio). It replaces Other apps' switch (fornax-studio#248), whose choice it
+// backend, as before (FORNAX_STUDIO_ENGINE=studio), the default. It replaces Other apps' switch (fornax-studio#248), whose choice it
 // keeps: on was a server other apps could use, so Shared; off, saved, was the person's own choice of Studio's own, so
 // Private. The backend reads its engine once, when it starts, so a change takes effect by the app starting the backend
 // again with the other one (`restart`, main.cjs's), at once, after the page has asked about anything that would be lost.
@@ -29,16 +29,14 @@ const readJson = file => {
 };
 
 /**
- * The choice saved, or the one Other apps' switch made before it (on: Shared; off: Private), or Shared, the default,
+ * The choice saved, or the one Other apps' switch made before it (on: Shared; off: Private), or Private, the default,
  * when neither is saved or can be read.
  */
 function savedChoice(dir) {
   const saved = readJson(path.join(dir, FILE))?.choice;
   if (CHOICES.includes(saved)) return saved;
   const old = readJson(path.join(dir, OLD_FILE))?.on;
-  if (old === true) return 'shared';
-  if (old === false) return 'private';
-  return 'shared';
+  return old === true ? 'shared' : 'private';
 }
 
 /**

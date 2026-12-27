@@ -24,7 +24,9 @@ const fakeRestart = (choice, { fail = null } = {}) => {
   }
   return { starts, restart }
 }
-const setUp = ({ d = dir(), env = {}, fail = null } = {}) => {
+/** The choice, on a folder where `saved` is saved (null: nothing saved, so the default, Private). */
+const setUp = ({ d = dir(), env = {}, fail = null, saved = 'shared' } = {}) => {
+  if (saved) fs.writeFileSync(path.join(d, FILE), JSON.stringify({ choice: saved }))
   const ipcMain = fakeIpc()
   const box = {}
   const r = fakeRestart(box, { fail })
@@ -33,13 +35,13 @@ const setUp = ({ d = dir(), env = {}, fail = null } = {}) => {
 }
 
 describe('savedChoice', () => {
-  it('is Shared, the default, with nothing saved, or a file that can\'t be read', () => {
+  it('is Private, the default (Shared is opt-in, fornax4j#1205 decision e), with nothing saved, or a file that can\'t be read', () => {
     const d = dir()
-    expect(savedChoice(d)).toBe('shared')
+    expect(savedChoice(d)).toBe('private')
     fs.writeFileSync(path.join(d, FILE), '{not json')
-    expect(savedChoice(d)).toBe('shared')
+    expect(savedChoice(d)).toBe('private')
     fs.writeFileSync(path.join(d, FILE), JSON.stringify({ choice: 'elsewhere' }))
-    expect(savedChoice(d)).toBe('shared')
+    expect(savedChoice(d)).toBe('private')
   })
 
   it('keeps the choice Other apps\' switch made, until one is saved: on is Shared, off is Private', () => {
@@ -49,7 +51,7 @@ describe('savedChoice', () => {
     fs.writeFileSync(path.join(d, OLD_FILE), JSON.stringify({ on: true }))
     expect(savedChoice(d)).toBe('shared')
     fs.writeFileSync(path.join(d, OLD_FILE), JSON.stringify({ on: 'yes' }))
-    expect(savedChoice(d)).toBe('shared')
+    expect(savedChoice(d)).toBe('private')
     fs.writeFileSync(path.join(d, OLD_FILE), JSON.stringify({ on: false }))
     fs.writeFileSync(path.join(d, FILE), JSON.stringify({ choice: 'shared' }))
     expect(savedChoice(d)).toBe('shared')
@@ -91,6 +93,13 @@ describe('backendEnv', () => {
 })
 
 describe('serverChoice', () => {
+  it('starts on Studio\'s own with nothing saved, and on Shared once Other apps\' switch was on', () => {
+    expect(setUp({ saved: null }).call('studio:server-choice')).toEqual({ choice: 'private', engine: 'studio', by: 'settings', held: false })
+    const d = dir()
+    fs.writeFileSync(path.join(d, OLD_FILE), JSON.stringify({ on: true }))
+    expect(setUp({ d, saved: null }).call('studio:server-choice')).toEqual({ choice: 'shared', engine: 'shared', by: 'settings', held: false })
+  })
+
   it('switches at once: saves the choice and starts the backend again with the other engine', async () => {
     const { d, call, sharing, starts } = setUp()
     expect(call('studio:server-choice')).toEqual({ choice: 'shared', engine: 'shared', by: 'settings', held: false })
@@ -127,9 +136,7 @@ describe('serverChoice', () => {
   })
 
   it('holds nothing on Private, nor where the environment chose the engine', async () => {
-    const d = dir()
-    fs.writeFileSync(path.join(d, FILE), JSON.stringify({ choice: 'private' }))
-    const priv = setUp({ d })
+    const priv = setUp({ saved: 'private' })
     expect((await priv.call('studio:shared-hold')).held).toBe(false)
     const env = setUp({ env: { FORNAX_STUDIO_ENGINE: 'shared' } })
     expect((await env.call('studio:shared-hold')).held).toBe(false)
@@ -160,8 +167,9 @@ describe('serverChoice', () => {
       if (i === 1) await first
       order.push(`done ${i}`)
     } })
-    const a = ipcMain.handlers['studio:server-choice-save'](STUDIO, 'private')
-    const b = ipcMain.handlers['studio:server-choice-save'](STUDIO, 'shared')
+    // nothing saved: Private, so Shared then Private each start the backend again
+    const a = ipcMain.handlers['studio:server-choice-save'](STUDIO, 'shared')
+    const b = ipcMain.handlers['studio:server-choice-save'](STUDIO, 'private')
     await Promise.resolve()
     expect(order).toEqual(['start 1'])
     release()
@@ -170,7 +178,7 @@ describe('serverChoice', () => {
   })
 
   it('answers only Studio\'s own page, and only a choice it knows; null, changing nothing, when it can\'t save', async () => {
-    const { d, ipcMain, call, starts } = setUp()
+    const { d, ipcMain, call, starts } = setUp({ saved: null })
     expect(ipcMain.handlers['studio:server-choice']({})).toBeNull()
     expect(ipcMain.handlers['studio:server-choice-save']({}, 'private')).toBeNull()
     expect(ipcMain.handlers['studio:shared-hold']({})).toBeNull()
@@ -180,9 +188,9 @@ describe('serverChoice', () => {
 
     const blocked = path.join(dir(), 'not-a-folder')
     fs.writeFileSync(blocked, '')
-    const stuck = setUp({ d: blocked })
-    expect(await stuck.call('studio:server-choice-save', 'private')).toBeNull()
-    expect(stuck.call('studio:server-choice')).toEqual({ choice: 'shared', engine: 'shared', by: 'settings', held: false })
+    const stuck = setUp({ d: blocked, saved: null })
+    expect(await stuck.call('studio:server-choice-save', 'shared')).toBeNull()
+    expect(stuck.call('studio:server-choice')).toEqual({ choice: 'private', engine: 'studio', by: 'settings', held: false })
     expect([...starts, ...stuck.starts]).toEqual([])
   })
 })
