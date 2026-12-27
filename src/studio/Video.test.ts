@@ -402,6 +402,18 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     undo()
     expect(size()).toEqual([704, 448])
   })
+  it('takes Two-stage from the set\'s recipe on a server, though it was unticked here (fornax4j#1206)', () => {
+    const box = () => (all(tree).find(field('Two-stage'))!.props as { checked?: boolean }).checked
+    act(field('Two-stage'), 'onChange', false)
+    expect(box()).toBe(false)
+    mode.current = { ...HERE, server: 'http://127.0.0.1:54154', on: 'http://127.0.0.1:54154' }
+    try {
+      render()
+      expect(box()).toBe(true)
+    } finally {
+      mode.current = null
+    }
+  })
   it('tells the dock of a clip once made, by its URL', async () => {
     vi.stubGlobal('window', { setInterval: () => 0, clearInterval: () => {} })   // the clock while it renders
     stream.events = [{ event: 'done', data: { url: '/out/a.mp4', seconds: 1 } }]
