@@ -223,9 +223,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. On the shared server
   (Settings → Server: Shared), its **Server** area says where the server is, with **Stop server**, which asks first
   ("Stop the shared server? Other apps using it lose their models too.", Cancel the default), then says what happened:
-  stopped, not running, or couldn't, with the reason. Studio lets go of the server before it stops it, so nothing Studio
-  asks starts it again; stopped, the area says so, with **Start server**, which joins it again, or starts it. A server
-  that couldn't be stopped still runs, and Studio goes back to it. The hold lasts until Start server, a choice in Settings → Server, or Studio quits. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
+  stopped, not running, or couldn't, with the reason. Studio's backend stops it (fornax4j#1384), holding itself off it
+  first, so nothing Studio asks starts it again; stopped, the area says so, with **Start server**, which joins it again,
+  or starts it. A server that couldn't be stopped still runs, and Studio goes on using it; a backend too old to stop it
+  says so. Switching to Private leaves the server stopped; Shared again joins it, or starts it. The app keeps what is chosen, what is stopped and what was last said, and every window shows the same: while
+  one change is made, from either window, both wait for it. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub (not in a Desk host, where Studio promotes nothing), and reporting an issue.

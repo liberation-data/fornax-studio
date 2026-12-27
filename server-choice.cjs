@@ -1,14 +1,18 @@
-// server-choice.cjs: Settings → Server's choice of where Studio's models run (fornax-studio#338, fornax4j#1205 step 7).
-// Shared, opt-in (fornax4j#1205 decision e): on the Fornax4j Server this user's apps share on this computer, which the backend joins, or starts
-// when none runs (FORNAX_STUDIO_ENGINE=shared), and which goes on after Studio quits. Private: in Studio's own pool, in its
-// backend, as before (FORNAX_STUDIO_ENGINE=studio), the default. It replaces Other apps' switch (fornax-studio#248), whose choice it
-// keeps: on was a server other apps could use, so Shared; off, saved, was the person's own choice of Studio's own, so
-// Private. The backend reads its engine once, when it starts, so a change takes effect by the app starting the backend
-// again with the other one (`restart`, main.cjs's), at once, after the page has asked about anything that would be lost.
+// server-choice.cjs: where Studio's models run, Settings → Server's choice (fornax-studio#338, fornax4j#1205 step 7), and
+// Memory's Stop server and Start server. The app (Electron main) is the one owner of this state: every change is made here,
+// one at a time, and sent to every window, which shows what it is sent and keeps nothing of its own.
 //
-// Stop server (Memory's Server area) holds Studio off the shared server: the backend is started again with no engine
-// that joins it, so nothing Studio asks starts it again (Fornax.shared joins a stopped server again, starting it, at the
-// next request), until the person starts it again or chooses again. The hold lasts while the app runs.
+// Shared, opt-in (fornax4j#1205 decision e): on the Fornax4j Server this user's apps share on this computer, which the
+// backend joins, or starts when none runs (FORNAX_STUDIO_ENGINE=shared), and which goes on after Studio quits. Private: in
+// Studio's own pool, in its backend, as before (FORNAX_STUDIO_ENGINE=studio), the default. It replaces Other apps' switch
+// (fornax-studio#248), whose choice it keeps: on was a server other apps could use, so Shared; off, saved, was the
+// person's own choice of Studio's own, so Private. The backend reads its engine once, when it starts, so a change takes
+// effect by the app starting the backend again with the other one (`restart`, main.cjs's), at once, after the page has
+// asked about anything that would be lost.
+//
+// Stop server and Start server are the backend's (fornax4j#1384): POST /api/server/stop puts its shared engine in
+// join-only mode, so nothing Studio asks starts the server again, then stops the server; POST /api/server/start ends that
+// and connects. The backend holds itself, so the app only asks it, with the launch's secret, and says what it answered.
 const fs = require('fs');
 const path = require('path');
 
@@ -18,6 +22,8 @@ const OLD_FILE = 'other-apps.json';
 const ENGINE = 'FORNAX_STUDIO_ENGINE';
 const COMMAND = 'FORNAX_STUDIO_SERVER_COMMAND';
 const CHOICES = ['shared', 'private'];
+/** What every window is sent, as the state changes. */
+const CHANGED = 'studio:server-choice-changed';
 
 const set = value => typeof value === 'string' && value.trim() !== '';
 const readJson = file => {
@@ -55,81 +61,172 @@ function engineFor({ env, choice }) {
 
 /**
  * The environment the backend starts with. Chosen in Settings: Shared, with Studio's own launcher to start the server
- * where none is installed (`serverCommand`, when there is one); held, after Stop server, Studio's own engine with
- * nothing local, so it joins and starts nothing and runs no model; Private, Studio's own. Chosen otherwise: as it is.
+ * where none is installed (`serverCommand`, when there is one); Private, Studio's own. Chosen otherwise: as it is.
  */
-function backendEnv(base, { engine, by }, { held = false, serverCommand = null } = {}) {
+function backendEnv(base, { engine, by }, { serverCommand = null } = {}) {
   if (by !== 'settings') return base;
-  if (engine === 'shared' && held) return { ...base, [ENGINE]: 'studio', FORNAX_LOCAL: 'off' };
   if (engine === 'shared') return { ...base, [ENGINE]: 'shared', ...(serverCommand ? { [COMMAND]: serverCommand } : {}) };
   return { ...base, [ENGINE]: 'studio' };
 }
 
+/** Said when the backend has no stop route yet (fornax4j#1384 not in it). */
+const NO_STOP_ROUTE = 'This Studio’s backend can’t stop the shared server yet.';
+/** Said when the backend has no start route: plainly, the 404 it answered. */
+const NO_START_ROUTE = 'the backend has no route to start it (HTTP 404).';
+
+/** What Stop server says the backend did: its outcome, with the reason when it couldn't stop the server. */
+function stopWords({ outcome, pid, reason }) {
+  if (outcome === 'stopped') return `Stopped the shared server${pid ? ` (pid ${pid})` : ''}.`;
+  if (outcome === 'not_running') return 'The shared server wasn’t running.';
+  return `Couldn’t stop the shared server: ${reason}`;
+}
+
+/** What Start server says the backend did. */
+function startWords({ outcome, reason }) {
+  if (outcome === 'started') return 'Started the shared server.';
+  if (outcome === 'found') return 'The shared server was running already. Studio uses it again.';
+  if (outcome === 'joined') return 'Studio joined the shared server again.';
+  return `Couldn’t start the shared server: ${reason}`;
+}
+
+/** What is said once a switch has taken effect, or why it didn't. */
+function switchedWords(engine, failed) {
+  if (failed) return `Studio’s backend didn’t start again: ${failed} The Logs window has more.`;
+  return engine === 'shared' ? 'Now using the shared server' : 'Now using Studio’s own server';
+}
+
 /**
- * The choice: what the backend runs now and the IPC Settings and the Server area use. `restart` starts the backend
- * again with what is chosen now (main.cjs's; it rejects when that start fails, or can't be made). Each IPC answers the
- * state ({choice, engine, by, held}), with `failed`, the reason, when the backend couldn't be started again; or null
- * when refused (not Studio's page, not a choice, not saved). One change at a time: a second waits for the first.
+ * One of the backend's routes, asked by `post` (main.cjs's: POST to the backend with the launch's secret, answering a
+ * fetch Response), and its JSON answer when it is one of `outcomes`; else, as `{outcome: fallback, reason}`, why not.
+ * A 404 is a backend without the route, which `missing` says.
  */
-function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart }) {
+async function ask(post, route, outcomes, fallback, missing) {
+  let res;
+  try {
+    res = await post(route);
+  } catch (error) {
+    return { outcome: fallback, pid: null, reason: `the backend didn’t answer (${error?.message ?? String(error)}).` };
+  }
+  if (res.status === 404) return { outcome: fallback, pid: null, reason: missing };
+  const body = await res.json().catch(() => null);
+  if (!res.ok) return { outcome: fallback, pid: null, reason: body?.error ?? `the backend answered HTTP ${res.status}.` };
+  if (!outcomes.includes(body?.outcome)) return { outcome: fallback, pid: null, reason: 'the backend’s answer wasn’t one Studio knows.' };
+  return { outcome: body.outcome, pid: Number.isInteger(body.pid) ? body.pid : null, reason: typeof body.reason === 'string' ? body.reason : '' };
+}
+
+/**
+ * The choice, the shared server's state, and the IPC Settings and Memory's Server area use, owned here.
+ *
+ * - `restart` starts the backend again with what is chosen now (main.cjs's; it rejects when that start fails, or can't be
+ *   made). `post(route)` asks the backend a route, with the launch's secret. `windows()` are the windows on Studio's page,
+ *   each sent the state as it changes.
+ * - The state: `{choice, engine, by, stopped, busy, message}`: what is chosen; the engine the backend runs and who chose
+ *   it; whether the shared server is stopped (Stop server put the backend in join-only mode); whether a change is under
+ *   way, in either window; and what the last change said. `seq` counts changes, so a window keeps the newest.
+ * - Each IPC answers that state, or null when refused (not Studio's page, not a choice). One change at a time: a second
+ *   waits for the first, and the state is busy until every change asked is over.
+ */
+function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart, post, windows = () => [] }) {
   let choice = savedChoice(dir);
-  let held = false;
+  let stopped = false;
+  let pending = 0;
+  let message = '';
+  let seq = 0;
   const current = () => engineFor({ env, choice });
-  const state = () => ({ choice, ...current(), held });
+  const state = () => ({ choice, ...current(), stopped, busy: pending > 0, message, seq });
+  const changed = () => {
+    seq += 1;
+    const snapshot = state();
+    for (const win of windows()) {
+      try {
+        win.webContents.send(CHANGED, snapshot);
+      } catch {
+        // A window closing as it is sent: the rest still are.
+      }
+    }
+    return snapshot;
+  };
+  const say = words => {
+    message = words;
+    changed();
+  };
   let queue = Promise.resolve();
+  /** Runs `work` after every change before it, busy from now until the last one asked is over; answers the state then. */
   const inTurn = work => {
-    const next = queue.then(work);
-    queue = next.catch(() => {});
+    pending += 1;
+    changed();
+    const next = queue.then(work).catch(error => say(`Something went wrong: ${error?.message ?? String(error)}`)).then(() => {
+      pending -= 1;
+      return changed();
+    });
+    queue = next;
     return next;
   };
-  const restarted = () => restart().then(state, error => ({ ...state(), failed: error?.message ?? String(error) }));
+  const sharedHere = () => {
+    const { engine, by } = current();
+    return engine === 'shared' && by === 'settings';
+  };
 
   ipcMain.handle('studio:server-choice', event => (fromStudio(event) ? state() : null));
+
   ipcMain.handle('studio:server-choice-save', (event, chosen) => {
     if (!fromStudio(event) || !CHOICES.includes(chosen)) return null;
-    return inTurn(() => {
+    return inTurn(async () => {
+      if (chosen === choice) return;
       try {
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, FILE), JSON.stringify({ choice: chosen }));
       } catch {
-        // Not kept, so the next start would take the old one: the page says it couldn't save, and nothing changes.
-        return null;
+        // Not kept, so the next start would take the old one: nothing changes.
+        return say('The desktop app couldn’t save this choice, so nothing changed.');
       }
-      const was = choice;
-      const wasHeld = held;
       choice = chosen;
-      // Choosing again ends a hold from Stop server: Shared is asking for the shared server, and Private leaves it.
-      held = false;
-      // The environment chooses the engine: saved for when it doesn't, and nothing started again. Shared chosen while
-      // held starts the backend again on it, as Start server does.
-      if (current().by !== 'settings' || (was === chosen && !wasHeld)) return state();
-      return restarted();
-    });
-  });
-  // Before Stop server: the backend let go of the shared server, so that nothing it is asked starts it again.
-  ipcMain.handle('studio:shared-hold', event => {
-    if (!fromStudio(event)) return null;
-    return inTurn(() => {
       const { engine, by } = current();
-      if (by !== 'settings' || engine !== 'shared' || held) return state();
-      held = true;
-      // A backend that didn't start again stopped nothing: Studio isn't held off a server that still runs.
-      return restarted().then(answer => {
-        if (answer.failed) held = false;
-        return answer.failed ? { ...answer, held } : answer;
-      });
+      // The environment chooses the engine: saved for when it doesn't, and nothing started again.
+      if (by === 'environment') return say('Saved, for when FORNAX_STUDIO_ENGINE is unset.');
+      if (by === 'fornax-server') return say('Saved, for when FORNAX_SERVER is unset.');
+      say(engine === 'shared' ? 'Switching to the shared server…' : 'Switching to Studio’s own server…');
+      let failed = null;
+      try {
+        await restart();
+      } catch (error) {
+        failed = error?.message ?? String(error);
+      }
+      // A backend started again starts out of join-only mode, and Private leaves the shared server as it is.
+      stopped = false;
+      say(switchedWords(engine, failed));
     });
   });
-  // Start server: the backend joins the shared server again, or starts it.
-  ipcMain.handle('studio:shared-resume', event => {
+
+  // Stop server: the backend holds itself off the shared server (join-only), then stops it.
+  ipcMain.handle('studio:shared-stop', event => {
     if (!fromStudio(event)) return null;
-    return inTurn(() => {
-      if (!held) return state();
-      held = false;
-      return restarted();
+    return inTurn(async () => {
+      if (!sharedHere() || stopped) return;
+      say('Stopping the shared server…');
+      const result = await ask(post, '/api/server/stop', ['stopped', 'not_running', 'could_not_stop'], 'could_not_stop', NO_STOP_ROUTE);
+      // Gone, the backend stays join-only; one it couldn't stop still runs, and the backend left join-only for it.
+      stopped = result.outcome !== 'could_not_stop';
+      say(stopWords(result));
     });
   });
-  return { current, held: () => held, backendEnv: (base, options = {}) => backendEnv(base, current(), { ...options, held }) };
+
+  // Start server: the backend ends join-only, and joins the shared server, or starts it.
+  ipcMain.handle('studio:shared-start', event => {
+    if (!fromStudio(event)) return null;
+    return inTurn(async () => {
+      if (!sharedHere() || !stopped) return;
+      say('Starting the shared server…');
+      const result = await ask(post, '/api/server/start', ['started', 'found', 'joined', 'could_not_start'], null, NO_START_ROUTE);
+      // Not answered: the backend is as it was, join-only.
+      if (result.outcome === null) return say(`Couldn’t start the shared server: ${result.reason}`);
+      // The backend left join-only, whether or not it could start the server: the next request tries again.
+      stopped = false;
+      say(startWords(result));
+    });
+  });
+
+  return { current, state, backendEnv: (base, options = {}) => backendEnv(base, current(), options) };
 }
 
-module.exports = { serverChoice, savedChoice, engineFor, backendEnv, FILE, OLD_FILE };
+module.exports = { serverChoice, savedChoice, engineFor, backendEnv, stopWords, startWords, FILE, OLD_FILE, CHANGED, NO_STOP_ROUTE };

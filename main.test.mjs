@@ -42,21 +42,45 @@ Module._load = function (request, ...rest) { return request === 'electron' ? ele
 require(path.join(appDir, 'main.cjs'))
 window.then(async () => {
   const event = { senderFrame: { url: 'http://localhost:' + process.env.PORT + '/' } }
+  // Each step is asked as the page would, and answered before the next; '&' first, it isn't waited for; 'quit' quits, and
+  // 'wait' waits as long as it says.
   const answers = []
-  for (const [channel, ...args] of JSON.parse(steps)) answers.push(await handlers[channel](event, ...args))
-  appEvents.emit('before-quit')
+  let quit = false
+  for (const [channel, ...args] of JSON.parse(steps)) {
+    if (channel === 'quit') { quit = true; appEvents.emit('before-quit'); continue }
+    if (channel === 'wait') { await new Promise(resolve => setTimeout(resolve, args[0])); continue }
+    const answer = handlers[channel.replace(/^&/, '')](event, ...args)
+    answers.push(channel.startsWith('&') ? answer : await answer)
+  }
+  for (let i = 0; i < answers.length; i++) answers[i] = await answers[i]
+  if (quit) await new Promise(resolve => setTimeout(resolve, 1000))
+  else appEvents.emit('before-quit')
   fs.writeFileSync(path.join(root, 'result.json'), JSON.stringify({ answers, forks }))
   process.exit(0)
 })
 `
 
-/** Answers where the backend would, noting what it was started with; exits at once on the engine FAIL_ON names. */
+/**
+ * Answers where the backend would, noting what it was started with, and the shared server's routes, noting each asked and
+ * whether it carried the launch's secret; exits at once on the engine FAIL_ON names.
+ */
 const JAVA = `#!${process.execPath}
 const fs = require('fs'), http = require('http')
-const { FORNAX_STUDIO_ENGINE: engine, FORNAX_LOCAL: local, FORNAX_STUDIO_SERVER_COMMAND: command } = process.env
+const { FORNAX_STUDIO_ENGINE: engine, FORNAX_LOCAL: local, FORNAX_STUDIO_SERVER_COMMAND: command, FORNAX_STUDIO_SECRET: secret } = process.env
 fs.appendFileSync(process.env.STARTS, JSON.stringify({ engine, local, command }) + '\\n')
 if (engine === process.env.FAIL_ON) process.exit(1)
-http.createServer((q, r) => r.end()).listen(Number(process.env.FORNAX_STUDIO_PORT), '127.0.0.1')
+// Slow to stop, as a backend unloading its models is.
+if (process.env.SLOW_STOP) process.on('SIGTERM', () => setTimeout(() => process.exit(0), Number(process.env.SLOW_STOP)))
+const ROUTES = {
+  '/api/server/stop': { outcome: 'stopped', pid: 4242, reason: 'stopped it' },
+  '/api/server/start': { outcome: 'started', reason: 'started it' },
+}
+http.createServer((q, r) => {
+  const answer = q.method === 'POST' && ROUTES[q.url]
+  if (answer) fs.appendFileSync(process.env.ASKED, JSON.stringify({ route: q.url, secret: !!secret && q.headers['x-fornax-studio-secret'] === secret }) + '\\n')
+  if (answer && process.env.NO_ROUTES) { r.writeHead(404); return r.end() }
+  r.end(answer ? JSON.stringify(answer) : undefined)
+}).listen(Number(process.env.FORNAX_STUDIO_PORT), '127.0.0.1')
 `
 
 const freePort = () => new Promise(resolve => {
@@ -86,7 +110,7 @@ async function run(steps, { env = {}, prepare = () => {} } = {}) {
     env: {
       PATH: process.env.PATH, HOME: root, TMPDIR: root, PORT: String(port), FORNAX_STUDIO_PORT: String(backendPort),
       FORNAX_STUDIO_JAR: path.join(root, 'app/server.jar'), FORNAX_STUDIO_JAVA: path.join(root, 'java'),
-      STARTS: path.join(root, 'starts'), ...env,
+      STARTS: path.join(root, 'starts'), ASKED: path.join(root, 'asked'), ...env,
     },
     stdio: 'ignore',
   })
@@ -95,23 +119,38 @@ async function run(steps, { env = {}, prepare = () => {} } = {}) {
   const code = await new Promise(resolve => child.on('exit', resolve))
   clearTimeout(late)
   expect(code).toBe(0)
-  const starts = fs.existsSync(path.join(root, 'starts'))
-    ? fs.readFileSync(path.join(root, 'starts'), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []
-  return { root, starts, backend: `http://127.0.0.1:${backendPort}`, ...JSON.parse(fs.readFileSync(path.join(root, 'result.json'), 'utf8')) }
+  const lines = file => (fs.existsSync(path.join(root, file))
+    ? fs.readFileSync(path.join(root, file), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [])
+  return { root, starts: lines('starts'), asked: lines('asked'), backend: `http://127.0.0.1:${backendPort}`, ...JSON.parse(fs.readFileSync(path.join(root, 'result.json'), 'utf8')) }
 }
 
 describe.skipIf(process.platform === 'win32')('the backend started again', () => {
-  it('runs the shared server with Studio\'s own launcher, then holds off it, then joins it again', async () => {
-    const { root, starts, answers, forks, backend } = await run([
-      ['studio:server-choice-save', 'shared'], ['studio:shared-hold'], ['studio:shared-resume'],
+  it('runs the shared server with Studio\'s own launcher; Stop and Start ask the backend, with the secret, and start nothing again', async () => {
+    const { root, starts, asked, answers, forks, backend } = await run([
+      ['studio:server-choice-save', 'shared'], ['studio:shared-stop'], ['studio:shared-start'],
     ])
     const launcher = path.join(root, 'userData/shared-server/fornax')
-    expect(starts).toEqual([
-      { engine: 'studio' }, { engine: 'shared', command: launcher }, { engine: 'studio', local: 'off' }, { engine: 'shared', command: launcher },
-    ])
+    expect(starts).toEqual([{ engine: 'studio' }, { engine: 'shared', command: launcher }])
     expect(fs.readFileSync(launcher, 'utf8')).toContain(path.join(root, 'app/server/fornax-cli/lib'))
-    expect(answers.map(a => a.failed)).toEqual([undefined, undefined, undefined])
+    expect(asked).toEqual([{ route: '/api/server/stop', secret: true }, { route: '/api/server/start', secret: true }])
+    expect(answers.map(a => [a.stopped, a.busy, a.message])).toEqual([
+      [false, false, 'Now using the shared server'],
+      [true, false, 'Stopped the shared server (pid 4242).'],
+      [false, false, 'Started the shared server.'],
+    ])
     expect(forks).toEqual([backend])
+  }, 20_000)
+
+  it('says a backend without the stop route can\'t stop the shared server yet', async () => {
+    const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop']], { env: { NO_ROUTES: '1' } })
+    expect(asked).toEqual([{ route: '/api/server/stop', secret: true }])
+    expect(answers[1]).toMatchObject({ stopped: false, message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' })
+  }, 20_000)
+
+  it('starts no backend after quit, when a switch was waiting for the old one to stop', async () => {
+    const { starts, answers } = await run([['&studio:server-choice-save', 'shared'], ['wait', 200], ['quit']], { env: { SLOW_STOP: '600' } })
+    expect(starts).toEqual([{ engine: 'studio' }])
+    expect(answers[0].message).toContain('Studio is quitting.')
   }, 20_000)
 
   it('starts Shared with no launcher when one can\'t be written', async () => {
@@ -119,19 +158,20 @@ describe.skipIf(process.platform === 'win32')('the backend started again', () =>
       prepare: root => fs.writeFileSync(path.join(root, 'userData/shared-server'), ''),
     })
     expect(starts.at(-1)).toEqual({ engine: 'shared' })
-    expect(answers[0].failed).toBeUndefined()
+    expect(answers[0].message).toBe('Now using the shared server')
   }, 20_000)
 
   it('answers every change when java can\'t be run at all, rather than waiting on a process that never started', async () => {
     const { answers } = await run([['studio:server-choice-save', 'shared'], ['studio:server-choice-save', 'private']], {
       env: { FORNAX_STUDIO_JAVA: '/no/such/java' },
     })
-    expect(answers.map(a => a.failed)).toEqual([expect.stringContaining('/no/such/java'), expect.stringContaining('/no/such/java')])
+    expect(answers.map(a => a.message)).toEqual([expect.stringContaining('/no/such/java'), expect.stringContaining('/no/such/java')])
+    expect(answers.map(a => a.busy)).toEqual([false, false])
   }, 20_000)
 
   it('gives the studio\'s server the backend\'s address once it starts, after a first start that failed', async () => {
     const { answers, forks, backend } = await run([['studio:server-choice-save', 'shared']], { env: { FAIL_ON: 'studio' } })
-    expect(answers[0].failed).toBeUndefined()
+    expect(answers[0].message).toBe('Now using the shared server')
     expect(forks).toEqual(['http://127.0.0.1:1', backend])
   }, 20_000)
 })

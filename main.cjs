@@ -173,8 +173,7 @@ async function startBackend() {
 
 /** The engine a start runs, in words for the log. */
 function engineWords({ engine, by }) {
-  const held = engine === 'shared' && by === 'settings' && sharing.held();
-  const what = held ? 'off the shared server, which was stopped' : engine === 'shared' ? 'the shared server' : engine === 'server' ? 'a server inside the backend' : 'Studio\'s own models';
+  const what = engine === 'shared' ? 'the shared server' : engine === 'server' ? 'a server inside the backend' : 'Studio\'s own models';
   return `${what}, chosen by ${by === 'settings' ? 'Settings' : by === 'environment' ? 'FORNAX_STUDIO_ENGINE' : 'FORNAX_SERVER'}`;
 }
 
@@ -200,9 +199,8 @@ function sharedLauncher(roots) {
 }
 
 /*
- * Starts the backend again, with the engine chosen now (server-choice.cjs): Settings' Shared or Private, or after Stop
- * server, held off the shared server. The one running is stopped with SIGTERM, as at quit, which unloads Studio's own
- * models, and waited for (forced after RESTART_WAIT_MS); the new one takes the same port and secret, so the studio's
+ * Starts the backend again, with the engine chosen now (server-choice.cjs): Settings' Shared or Private. The one running
+ * is stopped with SIGTERM, as at quit, which unloads Studio's own models, and waited for (forced after RESTART_WAIT_MS); the new one takes the same port and secret, so the studio's
  * server goes on passing requests to it, and gets the Hugging Face token again. Rejects with the reason when it doesn't
  * start, as the Logs window then says too. In development the backend is one the app didn't start, so it can't.
  */
@@ -516,9 +514,19 @@ ipcMain.handle('studio:hub-token-save', async (event, token) => {
   return { set, usable: hubTokens.usable() };
 });
 
-// Settings → Server's choice (fornax-studio#338): Shared or Private, which starts the backend again with the other engine
-// at once; and Memory's Stop server, which holds Studio off the shared server it stopped (server-choice.cjs).
-const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend });
+/*
+ * Settings → Server's choice (fornax-studio#338): Shared or Private, which starts the backend again with the other engine
+ * at once; and Memory's Stop server and Start server, which the backend does (fornax4j#1384), asked here with the launch's
+ * secret. This process owns that state and sends it to every window on Studio's page (server-choice.cjs).
+ */
+const SERVER_ROUTE_WAIT_MS = 120_000;
+const postBackend = route => fetch(`${backendUrl()}${route}`, {
+  method: 'POST',
+  headers: SECRET ? { 'x-fornax-studio-secret': SECRET } : {},
+  signal: AbortSignal.timeout(SERVER_ROUTE_WAIT_MS),
+});
+const studioWindows = () => BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win.webContents.getURL().startsWith(`${URL}/`));
+const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend, post: postBackend, windows: studioWindows });
 
 // The key other apps use, for Settings: the page learns whether there is one and can copy it, never read it.
 serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });

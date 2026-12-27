@@ -2,14 +2,14 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { askBefore, changing, choiceNote, focusBack, isChanging, listed, onShared, ServerSettings, stillSaid, switchAsk, switchedWords, whatGoes } from './ServerChoice'
+import { askBefore, choiceNote, focusBack, listed, onShared, serverChoiceStore, ServerSettings, ServerSettingsView, switchAsk, whatGoes } from './ServerChoice'
 import type { ServerChoiceState } from './ServerChoice'
 
 const model = (m: Partial<Model>): Model => ({
   id: 'chat:q', kind: 'chat', name: 'Qwen3 8B', engine: 'llama.cpp', available: true, sizeBytes: 1, parts: [], defaults: {},
   loaded: false, inUse: false, loading: false, lastUsed: null, loadSeconds: null, stub: false, license: null, ...m,
 })
-const state = (s: Partial<ServerChoiceState> = {}): ServerChoiceState => ({ choice: 'shared', engine: 'shared', by: 'settings', held: false, ...s })
+const state = (s: Partial<ServerChoiceState> = {}): ServerChoiceState => ({ choice: 'shared', engine: 'shared', by: 'settings', stopped: false, busy: false, message: '', seq: 1, ...s })
 
 describe('whatGoes', () => {
   const models = [
@@ -53,23 +53,17 @@ describe('switchAsk', () => {
   })
 })
 
-describe('switchedWords', () => {
-  it('says the change took effect, either way', () => {
-    expect(switchedWords(state())).toBe('Now using the shared server')
-    expect(switchedWords(state({ choice: 'private', engine: 'studio' }))).toBe('Now using Studio’s own server')
-    expect(switchedWords(state({ held: true }))).toBe('The shared server is stopped')
-  })
-
-  it('says why the backend didn\'t start again, and where the environment chooses, that it does', () => {
-    expect(switchedWords(state({ failed: 'Fornax needs Java 25.' }))).toContain('didn’t start again: Fornax needs Java 25.')
-    expect(switchedWords(state({ by: 'environment', engine: 'server' }))).toContain('FORNAX_STUDIO_ENGINE')
+describe('choiceNote', () => {
+  it('says who chose what runs, when it isn\'t this choice, and that the shared server is stopped', () => {
+    expect(choiceNote(state({ by: 'environment', engine: 'server' }))).toContain('FORNAX_STUDIO_ENGINE')
     expect(choiceNote(state({ by: 'fornax-server', engine: 'studio' }))).toContain('FORNAX_SERVER')
+    expect(choiceNote(state({ stopped: true }))).toBe('The shared server is stopped. Start it with Start server in Memory.')
     expect(choiceNote(state())).toBeNull()
   })
 
-  it('is on the shared server only when chosen and not held off it', () => {
+  it('is on the shared server only when chosen and not stopped', () => {
     expect(onShared(state())).toBe(true)
-    expect(onShared(state({ held: true }))).toBe(false)
+    expect(onShared(state({ stopped: true }))).toBe(false)
     expect(onShared(state({ engine: 'studio' }))).toBe(false)
   })
 })
@@ -92,37 +86,66 @@ describe('askBefore', () => {
     expect((await askBefore('private', state(), down))?.message).toContain('may stop work Studio is running.')
   })
 
-  it('reads nothing and asks nothing where the environment chooses, or held off the shared server', async () => {
+  it('reads nothing and asks nothing where the environment chooses, or with the shared server stopped', async () => {
     let read = 0
     const load = async () => { read++; return [model({ loaded: true })] }
-    expect(await askBefore('private', state({ held: true }), load)).toBeNull()
+    expect(await askBefore('private', state({ stopped: true }), load)).toBeNull()
     expect(await askBefore('private', state({ by: 'environment' }), load)).toBeNull()
     expect(read).toBe(0)
   })
 })
 
-describe('across windows', () => {
-  it('is busy for every window until the change is over, however it ends', async () => {
-    const made = changing(async () => { expect(isChanging()).toBe(true) })
-    expect(isChanging()).toBe(true)
-    await made
-    expect(isChanging()).toBe(false)
-    await expect(changing(() => Promise.reject(new Error('gone')))).rejects.toThrow('gone')
-    expect(isChanging()).toBe(false)
+describe('serverChoiceStore', () => {
+  /** The desktop app as the store sees it: the state it answers, and a way to send a change as it would. */
+  const app = (first: ServerChoiceState | null) => {
+    let send: ((s: ServerChoiceState) => void) | null = null
+    let asked = 0
+    let heard = 0
+    let answer: (s: ServerChoiceState | null) => void = () => {}
+    const native = {
+      serverChoice: () => { asked++; return new Promise<ServerChoiceState | null>(resolve => { answer = resolve }) },
+      onServerChoice: (listener: (s: ServerChoiceState) => void) => { heard++; send = listener; return () => { send = null } },
+    }
+    return { native, send: (s: ServerChoiceState) => send?.(s), answer: () => answer(first), asked: () => asked, heard: () => heard, hearing: () => send != null }
+  }
+
+  it('asks once as something shows it, then shows what the app sends', async () => {
+    const a = app(state({ seq: 1 }))
+    const store = serverChoiceStore(() => a.native)
+    expect(store.get()).toBeNull()
+    let told = 0
+    const off = store.subscribe(() => { told++ })
+    const off2 = store.subscribe(() => {})
+    expect([a.asked(), a.heard()]).toEqual([1, 1])
+    a.answer()
+    await Promise.resolve()
+    expect(store.get()).toEqual(state({ seq: 1 }))
+    a.send(state({ seq: 2, busy: true, message: 'Stopping the shared server…' }))
+    expect(store.get()?.message).toBe('Stopping the shared server…')
+    expect(told).toBe(2)
+    off()
+    off2()
+    expect(a.hearing()).toBe(false)
   })
 
-  it('drops what a window said once another change is made', () => {
-    const then = state()
-    const said = { words: 'Now using the shared server', of: then }
-    expect(stillSaid(said, then, false)).toBe(said.words)
-    expect(stillSaid(said, state({ held: true }), false)).toBe('')
-    expect(stillSaid(said, state({ held: true }), true)).toBe(said.words)
+  it('keeps the newest: an answer to its first ask that comes after a change sent is older, and dropped', async () => {
+    const a = app(state({ seq: 3 }))
+    const store = serverChoiceStore(() => a.native)
+    store.subscribe(() => {})
+    a.send(state({ seq: 4, stopped: true }))
+    a.answer()
+    await Promise.resolve()
+    expect(store.get()).toEqual(state({ seq: 4, stopped: true }))
   })
 
-  it('tells Settings that the shared server is stopped', () => {
-    expect(choiceNote(state({ held: true }))).toBe('The shared server is stopped. Start it with Start server in Memory.')
+  it('shows nothing in a browser, where there is no desktop app', () => {
+    const store = serverChoiceStore(() => undefined)
+    store.subscribe(() => {})
+    expect(store.get()).toBeNull()
   })
+})
 
+describe('focusBack', () => {
   it('gives focus back only when it was lost to the page', () => {
     let focused = 0
     const to = { focus: () => { focused++ } }
@@ -147,5 +170,34 @@ describe('ServerSettings', () => {
     const none = renderToStaticMarkup(createElement(ServerSettings, { placement: placement() }))
     expect(none).not.toContain('Copy address')
     expect(none).not.toContain('role="status"')
+  })
+
+  const view = (over: Partial<Parameters<typeof ServerSettingsView>[0]> = {}) => renderToStaticMarkup(createElement(ServerSettingsView, {
+    state: state(), placement: null, desktop: true, asking: null, onChoose: () => {}, onCancel: () => {}, onConfirm: () => {}, ...over,
+  }))
+
+  it('shows the desktop app\'s state: the choice, and what the last change said', () => {
+    const html = view({ state: state({ message: 'Now using the shared server' }) })
+    expect(html).toContain('Where models run')
+    expect(html).toMatch(/value="shared"[^>]*checked|checked[^>]*value="shared"/)
+    expect(html).toContain('Now using the shared server')
+    expect(html).not.toContain('disabled')
+  })
+
+  it('disables both cards while a change is under way, from either window', () => {
+    const html = view({ state: state({ busy: true, message: 'Stopping the shared server…' }) })
+    expect(html.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(html).toContain('Stopping the shared server…')
+  })
+
+  it('says the shared server is stopped, and who chose, when it isn\'t this choice', () => {
+    expect(view({ state: state({ stopped: true }) })).toContain('Start it with Start server in Memory.')
+    expect(view({ state: state({ by: 'environment', engine: 'server' }) })).toContain('FORNAX_STUDIO_ENGINE')
+  })
+
+  it('shows nothing of the choice until the desktop app answers', () => {
+    const html = view({ state: null })
+    expect(html).not.toContain('Where models run')
+    expect(html).toContain('role="status"')
   })
 })

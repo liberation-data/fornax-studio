@@ -11,78 +11,62 @@ import { OtherApps } from './OtherApps'
 export type Choice = 'shared' | 'private'
 
 /**
- * The choice as the desktop app says it (server-choice.cjs): what is chosen; the engine the backend runs (`shared`,
- * `studio`, or `server`, a server inside it, which only FORNAX_STUDIO_ENGINE chooses now); who chose that: the choice,
- * FORNAX_STUDIO_ENGINE (which wins), or FORNAX_SERVER (a server elsewhere); whether Stop server holds Studio off the
- * shared server; and, after a change, why the backend didn't start again, when it didn't.
+ * Where models run, as the desktop app keeps it (server-choice.cjs), which owns it and sends it to every window as it
+ * changes: what is chosen; the engine the backend runs (`shared`, `studio`, or `server`, a server inside it, which only
+ * FORNAX_STUDIO_ENGINE chooses now); who chose that: the choice, FORNAX_STUDIO_ENGINE (which wins), or FORNAX_SERVER (a
+ * server elsewhere); whether Stop server stopped the shared server; whether a change is under way, from either window;
+ * what the last change said; and `seq`, which counts changes.
  */
 export interface ServerChoiceState {
   choice: Choice
   engine: 'shared' | 'studio' | 'server'
   by: 'settings' | 'environment' | 'fornax-server'
-  held: boolean
-  failed?: string
+  stopped: boolean
+  busy: boolean
+  message: string
+  seq: number
 }
 
-// One state for the page, read from the desktop app once and kept as each change answers, so Settings and Memory's
-// Server area say the same.
-let known: ServerChoiceState | null = null
-let asked = false
-const listeners = new Set<() => void>()
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
-}
-
-/** Keeps the state the desktop app answered, for every window showing it. */
-export function keepServerChoice(state: ServerChoiceState | null): void {
-  if (!state) return
-  known = state
-  listeners.forEach(l => l())
-}
-
-/** The choice's state, from the desktop app; null until it answers, and in a browser, where there is no choice. */
-export function useServerChoice(): ServerChoiceState | null {
-  const state = useSyncExternalStore(subscribe, () => known, () => null)
-  useEffect(() => {
-    const native = window.studioNative
-    if (asked || !native?.serverChoice) return
-    asked = true
-    native.serverChoice().then(keepServerChoice, () => { asked = false })
-  }, [])
-  return state
-}
-
-// Whether a change is being made, from either window: each waits for it, and one closed and opened again still knows.
-let working = false
-const change = (now: boolean) => {
-  working = now
-  listeners.forEach(l => l())
-}
-
-/** Runs a change to where models run, with every window that makes one busy until it is over. */
-export const changing = <T,>(work: () => Promise<T>): Promise<T> => {
-  change(true)
-  return work().finally(() => change(false))
-}
-
-export const isChanging = (): boolean => working
-
-export function useChanging(): boolean {
-  return useSyncExternalStore(subscribe, isChanging, () => false)
-}
+/** What the store needs of the desktop app: the state, asked once, and each change as it is sent. */
+type Source = Pick<StudioNative, 'serverChoice' | 'onServerChoice'>
 
 /**
- * What a window said of a change, kept with the state it said it of: once another change is made, from either window,
- * it is no longer so, and isn't shown. While the change is under way it always is.
+ * The page's view of the desktop app's state, for useSyncExternalStore: it hears the app's changes while anything shows
+ * it, and asks for the state as it starts to, keeping the newest it has been given (by `seq`). It changes nothing itself.
  */
-export function useSaid(state: ServerChoiceState | null, busy: boolean): [string, (words: string) => void] {
-  const [said, setSaid] = useState<{ words: string; of: ServerChoiceState | null }>({ words: '', of: null })
-  return [stillSaid(said, state, busy), words => setSaid({ words, of: known })]
+export function serverChoiceStore(source: () => Source | undefined) {
+  let latest: ServerChoiceState | null = null
+  let unhear: (() => void) | null = null
+  const listeners = new Set<() => void>()
+  const take = (s: ServerChoiceState | null) => {
+    if (!s || (latest && s.seq < latest.seq)) return
+    latest = s
+    listeners.forEach(l => l())
+  }
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    const native = source()
+    if (!unhear && native?.onServerChoice && native.serverChoice) {
+      unhear = native.onServerChoice(take)
+      native.serverChoice().then(take, () => {})
+    }
+    return () => {
+      listeners.delete(listener)
+      if (listeners.size === 0) {
+        unhear?.()
+        unhear = null
+      }
+    }
+  }
+  return { subscribe, get: () => latest }
 }
 
-export const stillSaid = (said: { words: string; of: ServerChoiceState | null }, now: ServerChoiceState | null, busy: boolean): string =>
-  busy || said.of === now ? said.words : ''
+const store = serverChoiceStore(() => (typeof window !== 'undefined' ? window.studioNative : undefined))
+
+/** Where models run, from the desktop app; null until it answers, and in a browser, where there is no choice. */
+export function useServerChoice(): ServerChoiceState | null {
+  return useSyncExternalStore(store.subscribe, store.get, () => null)
+}
 
 /**
  * Focus back on `selector` `within` a window once a change it made is over, when it was lost to the page: a control
@@ -104,8 +88,8 @@ export function focusBack(to: { focus(options?: FocusOptions): void } | null | u
   if (!active || active === page) to?.focus({ preventScroll: true })
 }
 
-/** Whether the backend runs on the shared server now: chosen, and not held off it by Stop server. */
-export const onShared = (s: ServerChoiceState): boolean => s.engine === 'shared' && !s.held
+/** Whether the backend runs on the shared server now: chosen, and not stopped by Stop server. */
+export const onShared = (s: ServerChoiceState): boolean => s.engine === 'shared' && !s.stopped
 
 /** What a model's running work is called, by its kind: "the running video". */
 const WORK: Partial<Record<Kind, string>> = {
@@ -155,10 +139,10 @@ const asking = (to: Choice, message: string): Ask =>
 
 /**
  * The question to ask before switching from `state`, or null to switch at once. Where the environment chooses, or on a
- * shared server Studio is held off, nothing runs that would be lost. When `load` can't say what runs, it asks, saying so.
+ * shared server that is stopped, nothing runs that would be lost. When `load` can't say what runs, it asks, saying so.
  */
 export function askBefore(to: Choice, state: ServerChoiceState, load: () => Promise<readonly Model[]>): Promise<Ask | null> {
-  if (state.by !== 'settings' || (state.engine === 'shared' && state.held)) return Promise.resolve(null)
+  if (state.by !== 'settings' || (state.engine === 'shared' && state.stopped)) return Promise.resolve(null)
   const fromShared = onShared(state)
   return load().then(
     models => switchAsk(to, fromShared, whatGoes(fromShared, models)),
@@ -166,18 +150,11 @@ export function askBefore(to: Choice, state: ServerChoiceState, load: () => Prom
   )
 }
 
-/** What is said once a change has taken effect, or why it didn't. */
-export function switchedWords(s: ServerChoiceState): string {
-  if (s.failed) return `Studio’s backend didn’t start again: ${s.failed} The Logs window has more.`
-  if (s.by !== 'settings') return choiceNote(s) ?? ''
-  return onShared(s) ? 'Now using the shared server' : s.engine === 'shared' ? 'The shared server is stopped' : 'Now using Studio’s own server'
-}
-
 /** Who chose what runs, when it isn't this choice. */
 export function choiceNote(s: ServerChoiceState): string | null {
   if (s.by === 'environment') return 'FORNAX_STUDIO_ENGINE chooses where models run when Studio starts, and wins over this choice, which is kept for when it is unset.'
   if (s.by === 'fornax-server') return 'Studio runs its models on the Fornax4j server FORNAX_SERVER names, so this choice has no effect while that is set.'
-  if (s.engine === 'shared' && s.held) return 'The shared server is stopped. Start it with Start server in Memory.'
+  if (s.engine === 'shared' && s.stopped) return 'The shared server is stopped. Start it with Start server in Memory.'
   return null
 }
 
@@ -196,33 +173,24 @@ const OPTIONS: { value: Choice; label: string; description: string }[] = [
  * Settings → Server: in the desktop app, where models run, Shared or Private, taking effect at once (the app starts the
  * backend again with the other engine), after asking first when a loaded model or running work would go. With a server
  * inside the backend (FORNAX_STUDIO_ENGINE=server), its address and key for other apps ({@link OtherApps}). In a browser
- * there is no choice, only that address, when such a server runs.
+ * there is no choice, only that address, when such a server runs. It shows the desktop app's state, and keeps none.
  */
 export function ServerSettings({ placement }: { placement: Placement | null }) {
   const native = typeof window !== 'undefined' ? window.studioNative : undefined
   const state = useServerChoice()
-  const busy = useChanging()
-  const [said, setSaid] = useSaid(state, busy)
   const [asking, setAsking] = useState<{ to: Choice; ask: Ask } | null>(null)
   // Not disabled while what runs is read, so that the alert finds focus on the card to give it back to.
   const checking = useRef(false)
   const panel = useRef<HTMLDivElement>(null)
-  const changesHere = useFocusBack(busy, panel, 'input:checked')
+  const changesHere = useFocusBack(state?.busy ?? false, panel, 'input:checked')
 
   const go = (to: Choice) => {
     setAsking(null)
     changesHere()
-    void changing(() => {
-      setSaid(to === 'shared' ? 'Switching to the shared server…' : 'Switching to Studio’s own server…')
-      return Promise.resolve(native?.saveServerChoice?.(to)).then(s => {
-        if (!s) return setSaid('The desktop app couldn’t save this choice, so nothing changed.')
-        keepServerChoice(s)
-        setSaid(switchedWords(s))
-      }, () => setSaid('The desktop app couldn’t save this choice, so nothing changed.'))
-    })
+    void native?.saveServerChoice?.(to)
   }
   const choose = (to: Choice) => {
-    if (!state || to === state.choice || busy || checking.current) return
+    if (!state || to === state.choice || state.busy || checking.current) return
     checking.current = true
     askBefore(to, state, () => loadStatus().then(s => s.models)).then(ask => {
       checking.current = false
@@ -230,23 +198,40 @@ export function ServerSettings({ placement }: { placement: Placement | null }) {
       else go(to)
     })
   }
+  return (
+    <ServerSettingsView panel={panel} state={state} placement={placement} desktop={!!native?.serverChoice} asking={asking?.ask ?? null}
+      onChoose={choose} onCancel={() => setAsking(null)} onConfirm={() => asking && go(asking.to)} />
+  )
+}
+
+/** Settings → Server as the state says it: the cards, disabled while a change is under way, what it said, and the question. */
+export function ServerSettingsView({ panel, state, placement, desktop, asking, onChoose, onCancel, onConfirm }: {
+  panel?: RefObject<HTMLDivElement | null>
+  state: ServerChoiceState | null
+  placement: Placement | null
+  desktop: boolean
+  asking: Ask | null
+  onChoose(to: Choice): void
+  onCancel(): void
+  onConfirm(): void
+}) {
   const note = state && choiceNote(state)
   return (
     <div ref={panel} className="desk-text-small studio-other-apps">
       {state && (
         <ChoiceGroup<Choice>
           label="Where models run"
-          options={OPTIONS.map(o => ({ ...o, disabled: busy }))}
+          options={OPTIONS.map(o => ({ ...o, disabled: state.busy }))}
           value={state.choice}
-          onChange={choose}
+          onChange={onChoose}
         />
       )}
       {note && <p>{note}</p>}
-      {native?.serverChoice && <span className="desk-text-muted" role="status">{said}</span>}
+      {desktop && <span className="desk-text-muted" role="status">{state?.message ?? ''}</span>}
       {placement?.inProcess && <OtherApps placement={placement} />}
       {asking && (
-        <Alert open destructive title={asking.ask.title} message={asking.ask.message} confirmLabel={asking.ask.confirmLabel}
-          cancelLabel={asking.ask.cancelLabel} onCancel={() => setAsking(null)} onConfirm={() => go(asking.to)} />
+        <Alert open destructive title={asking.title} message={asking.message} confirmLabel={asking.confirmLabel}
+          cancelLabel={asking.cancelLabel} onCancel={onCancel} onConfirm={onConfirm} />
       )}
     </div>
   )

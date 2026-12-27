@@ -37,10 +37,12 @@ contextBridge.exposeInMainWorld('studioNative', {
   // The key other apps use with the server in the backend: whether there is one, and a copy to the clipboard; never the key.
   serverKey: () => ipcRenderer.invoke('studio:server-key'),
   copyServerKey: () => ipcRenderer.invoke('studio:server-key-copy'),
-  // Settings → Server's choice, Shared or Private: what is chosen, what runs and who chose it, and choosing, which starts
-  // the backend again with the other engine. Memory's Stop server holds Studio off the shared server; Start server ends that.
+  // Where models run, as the app keeps it (server-choice.cjs): the state, and each change to it as the app sends it.
+  // Choosing Shared or Private, which starts the backend again with the other engine; Memory's Stop server and Start
+  // server, which the backend does. Each is one request; what it did comes as the state.
   serverChoice: () => ipcRenderer.invoke('studio:server-choice'),
+  onServerChoice: listener => hear('studio:server-choice-changed', listener),
   saveServerChoice: choice => ipcRenderer.invoke('studio:server-choice-save', choice),
-  holdShared: () => ipcRenderer.invoke('studio:shared-hold'),
-  resumeShared: () => ipcRenderer.invoke('studio:shared-resume'),
+  stopShared: () => ipcRenderer.invoke('studio:shared-stop'),
+  startShared: () => ipcRenderer.invoke('studio:shared-start'),
 });

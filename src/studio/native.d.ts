@@ -22,14 +22,16 @@ interface StudioNative {
   serverKey?(): Promise<{ usable: boolean; says: string } | null>
   /** Puts that key on the clipboard: whether it did. */
   copyServerKey?(): Promise<boolean>
-  /** Settings → Server's choice (server-choice.cjs): what is chosen, the engine running, who chose it, and the hold. */
+  /** Where models run, as the desktop app keeps it (server-choice.cjs); null when it refused. */
   serverChoice?(): Promise<import('./ServerChoice').ServerChoiceState | null>
-  /** Saves the choice and starts the backend again with it; null when the app refused or couldn't save. */
+  /** Hears each change to that state, as the desktop app sends it to every window; answers a way to stop hearing. */
+  onServerChoice?(listener: (state: import('./ServerChoice').ServerChoiceState) => void): () => void
+  /** Saves the choice and starts the backend again with it; the state once that is over, or null when refused. */
   saveServerChoice?(choice: import('./ServerChoice').Choice): Promise<import('./ServerChoice').ServerChoiceState | null>
-  /** Before Stop server: the backend started again off the shared server, so nothing it is asked starts it again. */
-  holdShared?(): Promise<import('./ServerChoice').ServerChoiceState | null>
-  /** Start server: the backend started again on the shared server, which it joins, or starts. */
-  resumeShared?(): Promise<import('./ServerChoice').ServerChoiceState | null>
+  /** Stop server: the backend stops the shared server, holding itself off it; the state once that is over. */
+  stopShared?(): Promise<import('./ServerChoice').ServerChoiceState | null>
+  /** Start server: the backend joins the shared server again, or starts it; the state once that is over. */
+  startShared?(): Promise<import('./ServerChoice').ServerChoiceState | null>
 }
 
 interface Window {
