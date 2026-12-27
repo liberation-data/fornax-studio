@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, PickedKind, Status } from './api'
 import { ModelPicker, ServerModeNotice, chosenWords, loadEstimate, modelState, pickerDetail, pickerOptions, pickerOrder, ranOnFigure, serverModeWords } from './parts'
-import { VIDEO_NEEDS_PRIVATE } from './modelActions'
+import { VIDEO_NEEDS_PRIVATE, VIDEO_OFF } from './modelActions'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -154,7 +154,7 @@ describe('pickerOptions (fornax-studio#359)', () => {
 describe('the server-mode notice', () => {
   const server = 'http://127.0.0.1:54154'
   const notice = (unsupported: boolean, srv: string | null = server) =>
-    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, server: srv, shared: false, held: null, on: null } }))
+    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, off: false, server: srv, shared: false, held: null, on: null } }))
 
   it('says Studio does not make the work on the server yet, and that its models can still be loaded there for other apps', () => {
     expect(serverModeWords('image', server)).toBe(`Studio doesn’t make images on ${server} yet. In Models, you can still load and pin its models there for the server’s other apps.`)
@@ -167,7 +167,7 @@ describe('the server-mode notice', () => {
   it('on the shared server, says video runs on Studio’s own server for now, and to switch to Private (fornax-studio#359)', () => {
     expect(serverModeWords('video', server, true)).toBe(VIDEO_NEEDS_PRIVATE)
     expect(serverModeWords('image', server, true)).toContain('make images on')
-    const html = renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'video', mode: { unsupported: true, server, shared: true, held: VIDEO_NEEDS_PRIVATE, on: null } }))
+    const html = renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'video', mode: { unsupported: true, off: false, server, shared: true, held: VIDEO_NEEDS_PRIVATE, on: null } }))
     expect(html).toContain('Video runs on Studio’s own server for now. Switch to Private in Settings to make videos.')
   })
 
@@ -175,6 +175,13 @@ describe('the server-mode notice', () => {
     expect(notice(true)).toContain('role="note"')
     expect(notice(true)).toContain('Not supported in server mode yet.')
     expect(notice(false)).toBe('')
+  })
+
+  it('says video is off, and why, on a server with no ffmpeg (fornax4j#1206)', () => {
+    const html = renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'video', mode: { unsupported: false, off: true, server, shared: true, held: VIDEO_OFF, on: 'x' } }))
+    expect(html).toContain('role="note"')
+    expect(html).toContain('<strong>Video is off.</strong> This server can’t make videos: it has no ffmpeg. Install ffmpeg where the server runs, or switch to Private in Settings.')
+    expect(html).not.toContain('Not supported in server mode yet.')
   })
 })
 

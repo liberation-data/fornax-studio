@@ -54,35 +54,52 @@ function placedActions(placement: Placement | null | undefined, hosted: boolean,
 }
 
 /**
- * Why video can't be made on the shared server: Studio makes it on its own server alone until it runs it remotely
- * (liberation-data/fornax4j#1206). The one place it is said: the Video window, its picker and the Models window take it
+ * Why video can't be made on the shared server with a backend older than fornax4j#1206, which runs it remotely: such a
+ * backend makes it on Studio's own server alone, and says video `unsupported` with a server. The one place it is said: the Video window, its picker and the Models window take it
  * from here, through {@link heldReason}.
  */
 export const VIDEO_NEEDS_PRIVATE = 'Video runs on Studio’s own server for now. Switch to Private in Settings to make videos.'
+
+/**
+ * Why video can't be made on a server that says it makes none (`video: off` in the placement: it has no ffmpeg,
+ * fornax4j#1206), as the backend refuses a clip there: the shared server, which Private in Settings leaves, and any
+ * other. The one place it is said, as VIDEO_NEEDS_PRIVATE is; the placement carries no reason of its own.
+ */
+export const VIDEO_OFF = 'This server can’t make videos: it has no ffmpeg. Install ffmpeg where the server runs, or switch to Private in Settings.'
+export const videoOffOn = (server: string | null): string =>
+  `${server ?? 'The server'} can’t make videos: it has no ffmpeg. Install ffmpeg where the server runs.`
 
 /** The kinds whose work is a feature /api/placement may name unsupported with a server, by that feature's key. */
 const FEATURE_OF: Partial<Record<Kind, string>> = { image: 'image', song: 'song', video: 'video', transcription: 'transcription' }
 
 /**
  * Why Studio can't load or run a model of `kind` in `placement` now, or null where it can: where the placement has the
- * kind's feature unsupported (video on a server, until fornax4j#1206). On the shared server, video says to switch to
- * Private; elsewhere (a server the environment or Settings names), that Studio doesn't run the kind there yet.
+ * kind's feature unsupported (video on a server older than fornax4j#1206), or has video off (a server with no
+ * ffmpeg, which refuses a clip and its models' loads: {@link VIDEO_OFF}). Only video's `off` holds a kind back: `off`
+ * for loads and downloads says the server manages its own models, which modelActions' note and Models say apart. On
+ * the shared server, video unsupported says to switch to Private; elsewhere (a server the environment or Settings
+ * names), that Studio doesn't run the kind there yet.
  */
 export function heldReason(placement: Placement | null | undefined, kind: Kind): string | null {
   const feature = FEATURE_OF[kind]
-  if (!placement || !feature || placement.features[feature] !== 'unsupported') return null
+  if (!placement || !feature) return null
+  const use = placement.features[feature]
+  if (kind === 'video' && use === 'off' && placement.placement === 'server')
+    return placement.shared === true ? VIDEO_OFF : videoOffOn(placement.server)
+  if (use !== 'unsupported') return null
   if (kind === 'video' && placement.shared === true) return VIDEO_NEEDS_PRIVATE
   return `Studio doesn’t run ${kind} models on ${placement.server ?? 'a server'} yet.`
 }
 
 /**
- * What the Models window holds back in `placement`, with why; null where nothing is. Only video on the shared server:
+ * What the Models window holds back in `placement`, with why; null where nothing is. Video on the shared server where
+ * the backend doesn't run it there, and video on any server with it off (which refuses its models' loads and pins too):
  * elsewhere a window whose kind {@link heldReason} holds back sends its models to Models, to load and pin there for the
  * server's other apps (parts' serverModeWords), so Models leaves them loadable.
  */
 function heldKinds(placement: Placement | null | undefined): Partial<Record<Kind, string>> | null {
   const why = heldReason(placement, 'video')
-  return why === VIDEO_NEEDS_PRIVATE ? { video: why } : null
+  return why !== null && (why === VIDEO_NEEDS_PRIVATE || placement?.features.video === 'off') ? { video: why } : null
 }
 
 /**

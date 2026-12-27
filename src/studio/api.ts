@@ -219,9 +219,12 @@ const sized = (body: { id: string }, contextLength: number | undefined) => (cont
 export interface LoadStatus {
   /**
    * structuring: an OCR model has read the image, and another model now fills the schema from its text. upsampling: the
-   * image model's prompt upsampler is writing the prompt it draws from (fornax-studio#226).
+   * image model's prompt upsampler is writing the prompt it draws from (fornax-studio#226). queued: a clip on a server
+   * waits its turn there, behind other clients' clips (fornax4j#1206).
    */
-  state: 'loading' | 'loaded' | 'generating' | 'encoding' | 'structuring' | 'upsampling'
+  state: 'loading' | 'loaded' | 'generating' | 'encoding' | 'structuring' | 'upsampling' | 'queued'
+  /** With queued: its place in the server's line, from 1 (next), or null where the server doesn't say. */
+  queuePosition?: number | null
   model?: string
   sizeBytes?: number
   loadSeconds?: number
@@ -332,6 +335,8 @@ export interface VideoProgress {
   secondsPerStep: number
   stage: number
   stages: number
+  /** On a server (fornax4j#1206): about how long the clip takes from here, in seconds, or null where it has no estimate. */
+  remainingSeconds?: number | null
 }
 
 export interface VideoDone {
@@ -343,12 +348,15 @@ export interface VideoDone {
   fps: number
   videoSeconds: number
   audio: boolean
-  steps: number
-  cfg: number
+  /** Null from a server that used its own (fornax4j#1206). */
+  steps: number | null
+  cfg: number | null
   seed: number
   twoStage: boolean
   seconds: number
   stub: boolean
+  /** Where it ran: "this computer", or the server's address (fornax4j#1206); absent from an older backend. */
+  ranOn?: string
 }
 
 export interface InspectDone extends ChatDone {

@@ -185,9 +185,14 @@ export function serverModeWords(feature: ServerModeFeature, server: string | nul
   return `Studio doesn’t make ${RUNS[feature]} on ${server ?? 'a server'} yet. In Models, you can still load and pin its models there for the server’s other apps.`
 }
 
-/** Whether a window's feature is unsupported with the server the placement names, and that server. */
+/** Whether a window's feature is unsupported with the server the placement names, or off there, and that server. */
 export interface ServerMode {
   unsupported: boolean
+  /**
+   * Whether the server turns the window's feature off (video on a server with no ffmpeg, fornax4j#1206): the window
+   * runs nothing, and says why ({@link held}). Only video's: no other window's feature is ever off.
+   */
+  off: boolean
   server: string | null
   /** Whether that server is the shared one (Settings → Server: Shared). */
   shared: boolean
@@ -208,7 +213,8 @@ export function useServerMode(feature: ServerModeFeature): ServerMode {
   const use = featureUse(placement, feature)
   const server = placement?.server ?? null
   return {
-    unsupported: use === 'unsupported', server, shared: placement?.shared === true, held: heldReason(placement, feature),
+    unsupported: use === 'unsupported', off: feature === 'video' && use === 'off' && placement?.placement === 'server',
+    server, shared: placement?.shared === true, held: heldReason(placement, feature),
     on: use === 'server' ? server ?? 'the server' : null,
   }
 }
@@ -217,8 +223,12 @@ export function useServerMode(feature: ServerModeFeature): ServerMode {
 export const ranOnFigure = (ranOn: string | null | undefined): (readonly [string, string])[] =>
   ranOn && ranOn !== 'this computer' ? [['On', ranOn] as const] : []
 
-/** Said in front of a window whose feature the placement has unsupported with a server (the window's useServerMode). */
-export function ServerModeNotice({ feature, mode: { unsupported, server, shared } }: { feature: ServerModeFeature; mode: ServerMode }) {
+/**
+ * Said in front of a window whose feature the placement has unsupported with a server, or that the server turns off
+ * (the window's useServerMode): for off, why, as the picker says it (modelActions' heldReason).
+ */
+export function ServerModeNotice({ feature, mode: { unsupported, off, server, shared, held } }: { feature: ServerModeFeature; mode: ServerMode }) {
+  if (off && held) return <p className="studio-stub" role="note"><strong>Video is off.</strong> {held}</p>
   if (!unsupported) return null
   return <p className="studio-stub" role="note"><strong>Not supported in server mode yet.</strong> {serverModeWords(feature, server, shared)}</p>
 }

@@ -4,7 +4,7 @@ import { Button, Checkbox, Pane, Slider, Split, TextField, useWindowProgress } f
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LoadStatus, VideoDone, VideoProgress } from './api'
 import { bytes, seconds } from './format'
-import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, useServerMode } from './parts'
+import { Figures, ModelPicker, ServerModeNotice, StubNotice, TextArea, ranOnFigure, useServerMode } from './parts'
 import { fileTooLarge, naturalSize, pixelsTooMany, readAsDataUrl, sizeFor } from './pictures'
 import { postStream } from './sse'
 import { useFinished, useStudio } from './state'
@@ -130,9 +130,16 @@ export function videoRequest(model: string, form: VideoForm, defaults?: Record<s
   }
 }
 
-/** Where a render is, in words: the stage (of two-stage) and its step. */
-export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] | null): string {
+/**
+ * Where a render is, in words: waiting its turn on a server (`queuePosition`, from 1, as its queued status says), the
+ * stage (of two-stage) and its step.
+ */
+export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] | null, queuePosition: number | null = null): string {
   if (state === 'encoding') return 'Making the .mp4…'
+  if (state === 'queued')
+    return queuePosition != null && queuePosition > 0
+      ? `Waiting behind ${queuePosition} other clip${queuePosition === 1 ? '' : 's'} on the server…`
+      : 'Waiting for its turn on the server…'
   if (!p) return state === 'generating' ? 'Reading the prompt…' : 'Starting…'
   const step = `step ${p.step} of ${p.steps}`
   if (p.stages < 2) return `Step ${p.step} of ${p.steps}`
@@ -163,7 +170,9 @@ export function VideoWindow() {
   // The picture chosen last: one still being read is dropped when another is chosen, or it is removed.
   const picked = useRef<File | null>(null)
   const { canTwoStage, cfgFixed } = recipe(model?.defaults)
-  const twoStage = wantsTwoStage && canTwoStage
+  // A server makes each set's clips by its own recipe, and refuses another (fornax4j#1206): there, two-stage is the set's.
+  const onServer = serverMode.on !== null
+  const twoStage = onServer ? canTwoStage : wantsTwoStage && canTwoStage
   const [audio, setAudio] = useState(true)
   const [busy, setBusy] = useState(false)
   const [state, setState] = useState<LoadStatus | null>(null)
@@ -200,7 +209,7 @@ export function VideoWindow() {
     if (typeof d.cfg === 'number') setCfg(d.cfg)
   }, [model, image])
 
-  useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null) } : null)
+  useWindowProgress(busy && progress ? { value: progress.step, max: progress.steps, label: videoPhase(progress, state?.state ?? null, state?.queuePosition ?? null) } : null)
 
   const choose = async (file: File | undefined) => {
     if (!file) return
@@ -325,9 +334,9 @@ export function VideoWindow() {
         <TextField label="FPS" type="number" min={1} max={60} value={fps} onChange={e => setFps(Number(e.target.value))} disabled={busy}
           help={fpsHelp(fps)} />
       </div>
-      <Checkbox checked={twoStage} onChange={setWantsTwoStage} disabled={busy || !canTwoStage} label="Two-stage"
-        description={canTwoStage ? `A draft at ${width}×${height}, then the x2 upscaler and a refine: the clip is ${size.width}×${size.height}.`
-          : 'Not for this model: two-stage has the recommended model’s steps.'} />
+      <Checkbox checked={twoStage} onChange={setWantsTwoStage} disabled={busy || !canTwoStage || onServer} label="Two-stage"
+        description={(canTwoStage ? `A draft at ${width}×${height}, then the x2 upscaler and a refine: the clip is ${size.width}×${size.height}.`
+          : 'Not for this model: two-stage has the recommended model’s steps.') + (onServer ? ' The server uses the set’s own recipe.' : '')} />
       <Checkbox checked={audio} onChange={setAudio} disabled={busy} label="Sound"
         description="LTX makes the soundtrack with the picture. Without it, the model loads without its audio VAE." />
       {!twoStage && <Slider label="Steps" min={1} max={50} value={steps} onChange={setSteps} disabled={busy} />}
@@ -335,7 +344,7 @@ export function VideoWindow() {
       <TextField label="Seed" inputMode="numeric" placeholder="Random" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy}
         help={sizeOk ? undefined : 'Width and height are multiples of 16, from 128 to 1536.'} />
       <div className="studio-actions">
-        <Button intent="default" disabled={!model || busy || !prompt.trim() || !sizeOk || pictureProblem !== null || !framesAllowed(frames) || serverMode.unsupported} onClick={() => void generate()}>
+        <Button intent="default" disabled={!model || busy || !prompt.trim() || !sizeOk || pictureProblem !== null || !framesAllowed(frames) || serverMode.unsupported || serverMode.off} onClick={() => void generate()}>
           {busy ? 'Generating…' : 'Generate'}
         </Button>
         {busy && <Button intent="quiet" onClick={() => abort.current?.abort()}>Stop</Button>}
@@ -355,11 +364,11 @@ export function VideoWindow() {
           {problem && <p className="studio-failure">{problem}</p>}
           {busy ? (
             <div className="studio-working">
-              <p>{state?.state === 'loading' ? `Loading ${model?.name} (${bytes(state.sizeBytes)})…` : videoPhase(progress, state?.state ?? null)}</p>
+              <p>{state?.state === 'loading' ? `Loading ${model?.name}${state.sizeBytes ? ` (${bytes(state.sizeBytes)})` : ''}…` : videoPhase(progress, state?.state ?? null, state?.queuePosition ?? null)}</p>
               {progress && state?.state !== 'encoding' && (
                 <>
                   <div className="studio-meter-track"><div className="studio-meter-fill" style={{ width: `${(progress.step / progress.steps) * 100}%` }} /></div>
-                  <p className="desk-text-small desk-text-muted">{seconds(progress.secondsPerStep)} a step</p>
+                  <p className="desk-text-small desk-text-muted">{seconds(progress.secondsPerStep)} a step{typeof progress.remainingSeconds === 'number' ? `, about ${seconds(progress.remainingSeconds)} to go` : ''}</p>
                 </>
               )}
               <p className="desk-text-small desk-text-muted">{seconds((now - started) / 1000)} so far</p>
@@ -375,6 +384,7 @@ export function VideoWindow() {
                   ['Size', `${current.width}×${current.height}`],
                   ['Frames', `${current.frames} at ${current.fps} fps`],
                   ['Seed', String(current.seed)],
+                  ...ranOnFigure(current.ranOn),
                 ]} />
                 <p className="desk-text-small desk-text-muted">{current.prompt}</p>
                 {window.studioNative && <Button size="small" intent="quiet" onClick={() => window.studioNative?.showFile(current.file)}>Show in Folder</Button>}
