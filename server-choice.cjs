@@ -87,7 +87,7 @@ function stopWords({ outcome, pid, reason }) {
   if (outcome === 'not_running') return 'The shared server wasn’t running.';
   if (outcome === UNHEARD) return `Studio couldn’t tell whether the shared server stopped: ${reason}`;
   if (outcome === MISSING) return `Couldn’t stop the shared server: ${reason}`;
-  return `Couldn’t stop the shared server: ${sentence(reason)} It still runs; try Stop server again.`;
+  return `Couldn’t stop the shared server${because(reason)} It still runs; try Stop server again.`;
 }
 
 /** What Start server says the backend did, or that Studio can't tell. */
@@ -97,11 +97,18 @@ function startWords({ outcome, reason }) {
   if (outcome === 'joined') return 'Studio joined the shared server again.';
   if (outcome === UNHEARD) return `Studio couldn’t tell whether the shared server started: ${reason}`;
   if (outcome === MISSING) return `Couldn’t start the shared server: ${reason}`;
-  return `Couldn’t start the shared server: ${sentence(reason)} Try Start server again.`;
+  return `Couldn’t start the shared server${because(reason)} Try Start server again.`;
 }
 
-/** A reason as a sentence, so what to do next can follow it: ended with a full stop when it hasn't one. */
-const sentence = reason => (/[.!?]$/.test(reason) ? reason : `${reason}.`);
+/**
+ * A failure's reason as the end of its sentence, so what to do next can follow it: given a full stop when it ends with
+ * none (inside a closing quote or bracket counts); a full stop alone when there is no reason.
+ */
+const because = reason => {
+  const words = reason.trim();
+  if (!words) return '.';
+  return /[.!?…]["'”’)\]]*$/.test(words) ? `: ${words}` : `: ${words}.`;
+};
 
 /** What is said once a switch has taken effect, or why it didn't. */
 function switchedWords(engine, failed) {

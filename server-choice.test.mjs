@@ -198,6 +198,11 @@ describe('serverChoice', () => {
     expect(await stop({ outcome: 'stopped', pid: null, reason: '' })).toBe('Stopped the shared server.')
     expect(await stop({ outcome: 'not_running', pid: null, reason: 'no shared server runs' })).toBe('The shared server wasn’t running.')
     expect(await stop({ outcome: 'could_not_stop', pid: 4242, reason: 'systemctl refused' })).toBe('Couldn’t stop the shared server: systemctl refused. It still runs; try Stop server again.')
+    // A reason is ended once: none, one ended already (inside a quote or bracket too), or one with a line end after it.
+    for (const [reason, said] of [['', '.'], ['refused.', ': refused.'], ['it said “no.”', ': it said “no.”'],
+      ['refused (see the log.)', ': refused (see the log.)'], ['refused (busy)', ': refused (busy).'], ['refused\n', ': refused.']]) {
+      expect(await stop({ outcome: 'could_not_stop', pid: 4242, reason })).toBe(`Couldn’t stop the shared server${said} It still runs; try Stop server again.`)
+    }
     expect(await stop({ outcome: 'gone fishing' })).toBe('Studio couldn’t tell whether the shared server stopped: the backend’s answer wasn’t one Studio knows.')
   })
 
