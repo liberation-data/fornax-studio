@@ -116,6 +116,29 @@ async function ask(post, route, outcomes, fallback, missing) {
 }
 
 /**
+ * The backend's routes the choice asks, each with the launch's secret (none in development) and a time limit, at the
+ * backend `url()` names now: `post(route)` answers the fetch Response (Stop server and Start server may take a while);
+ * `held()`, GET /api/placement's `stopped`, whether the backend holds off the shared server now: true or false only as
+ * it says so, else null (any status but 200, a body that isn't JSON, no `stopped`, or one that isn't true or false).
+ */
+function backendRoutes({ url, secret = null, fetch = globalThis.fetch, postWaitMs = 120_000, readWaitMs = 5000 }) {
+  const call = (route, method, ms) => fetch(`${url()}${route}`, {
+    method,
+    headers: secret ? { 'x-fornax-studio-secret': secret } : {},
+    signal: AbortSignal.timeout(ms),
+  });
+  return {
+    post: route => call(route, 'POST', postWaitMs),
+    held: async () => {
+      const res = await call('/api/placement', 'GET', readWaitMs);
+      if (!res.ok) return null;
+      const stopped = (await res.json().catch(() => null))?.stopped;
+      return typeof stopped === 'boolean' ? stopped : null;
+    },
+  };
+}
+
+/**
  * The choice, the shared server's state, and the IPC Settings and Memory's Server area use, owned here.
  *
  * - `restart` starts the backend again with what is chosen now (main.cjs's; it rejects when that start fails, or can't be
@@ -252,4 +275,4 @@ function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart, po
   return { current, state, backendEnv: (base, options = {}) => backendEnv(base, current(), options) };
 }
 
-module.exports = { serverChoice, savedChoice, engineFor, backendEnv, stopWords, startWords, FILE, OLD_FILE, CHANGED, NO_STOP_ROUTE };
+module.exports = { serverChoice, backendRoutes, savedChoice, engineFor, backendEnv, stopWords, startWords, FILE, OLD_FILE, CHANGED, NO_STOP_ROUTE };

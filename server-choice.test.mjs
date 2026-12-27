@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { serverChoice, savedChoice, engineFor, backendEnv, FILE, OLD_FILE, CHANGED } = require('./server-choice.cjs')
+const { serverChoice, backendRoutes, savedChoice, engineFor, backendEnv, FILE, OLD_FILE, CHANGED } = require('./server-choice.cjs')
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'server-choice-'))
 /** An ipcMain that keeps its handlers, so a test can call them as the page would. */
@@ -111,6 +111,68 @@ describe('backendEnv', () => {
   it('leaves the environment as it is when it chose', () => {
     const env = { FORNAX_STUDIO_ENGINE: 'Server' }
     expect(backendEnv(env, { engine: 'server', by: 'environment' }, { serverCommand: '/app/fornax' })).toBe(env)
+  })
+})
+
+describe('backendRoutes', () => {
+  /** A fetch that notes what it was asked, and answers `answer` (a status and a raw body, or a throw). */
+  const fakeFetch = answer => {
+    const asked = []
+    const fetch = async (url, init) => {
+      asked.push({ url, method: init.method, headers: init.headers, limited: init.signal instanceof AbortSignal })
+      if (answer instanceof Error) throw answer
+      return new Response(answer.body, { status: answer.status ?? 200 })
+    }
+    return { asked, fetch }
+  }
+  const routes = (answer, secret = 's3cret') => {
+    const f = fakeFetch(answer)
+    return { asked: f.asked, ...backendRoutes({ url: () => 'http://127.0.0.1:5191', secret, fetch: f.fetch }) }
+  }
+
+  it('posts a route to the backend named now, with the secret and a time limit, and answers its Response', async () => {
+    const r = routes({ body: '{"outcome":"stopped"}' })
+    const res = await r.post('/api/server/stop')
+    expect(await res.json()).toEqual({ outcome: 'stopped' })
+    expect(r.asked).toEqual([{ url: 'http://127.0.0.1:5191/api/server/stop', method: 'POST', headers: { 'x-fornax-studio-secret': 's3cret' }, limited: true }])
+    const dev = routes({ body: '{}' }, null)
+    await dev.post('/api/server/start')
+    expect(dev.asked[0].headers).toEqual({})
+  })
+
+  it('reads whether the backend holds off the shared server from the placement\'s stopped, true or false only as it says', async () => {
+    const r = routes({ body: '{"stopped":true}' })
+    expect(await r.held()).toBe(true)
+    expect(r.asked).toEqual([{ url: 'http://127.0.0.1:5191/api/placement', method: 'GET', headers: { 'x-fornax-studio-secret': 's3cret' }, limited: true }])
+    expect(await routes({ body: '{"stopped":false}' }).held()).toBe(false)
+  })
+
+  it('can\'t say (null) on a 404 or other refusal, a body that isn\'t JSON, no stopped, or one that isn\'t true or false', async () => {
+    for (const answer of [
+      { status: 404, body: 'Not Found' },
+      { status: 500, body: '{"stopped":true}' },
+      { body: '<html>' },
+      { body: 'null' },
+      { body: '{}' },
+      { body: '{"stopped":"true"}' },
+      { body: '{"stopped":null}' },
+    ]) expect([answer, await routes(answer).held()]).toEqual([answer, null])
+  })
+
+  it('rejects when the backend doesn\'t answer in time, which the choice takes as can\'t say', async () => {
+    const timedOut = new Error('The operation was aborted due to timeout')
+    await expect(routes(timedOut).held()).rejects.toBe(timedOut)
+    // driven through the choice: a start not heard, and a placement that timed out too, stays stopped
+    const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': timedOut }, held: routes(timedOut).held })
+    await call('studio:shared-stop')
+    expect((await call('studio:shared-start')).stopped).toBe(true)
+  })
+
+  it('a placement without stopped never reads as left join-only after a start not heard', async () => {
+    const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': new Error('timed out') }, held: routes({ body: '{}' }).held })
+    await call('studio:shared-stop')
+    const s = await call('studio:shared-start')
+    expect([s.stopped, s.message]).toEqual([true, 'Couldn’t start the shared server: the backend didn’t answer (timed out).'])
   })
 })
 

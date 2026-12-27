@@ -14,7 +14,7 @@ const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
-const { serverChoice } = require('./server-choice.cjs');
+const { serverChoice, backendRoutes } = require('./server-choice.cjs');
 const { outside, keepOnPage } = require('./external-links.cjs');
 const { guardPermissions } = require('./permissions.cjs');
 
@@ -519,21 +519,11 @@ ipcMain.handle('studio:hub-token-save', async (event, token) => {
  * at once; and Memory's Stop server and Start server, which the backend does (fornax4j#1384), asked here with the launch's
  * secret. This process owns that state and sends it to every window on Studio's page (server-choice.cjs).
  */
-const SERVER_ROUTE_WAIT_MS = 120_000;
-const secretHeader = () => (SECRET ? { 'x-fornax-studio-secret': SECRET } : {});
-const postBackend = route => fetch(`${backendUrl()}${route}`, {
-  method: 'POST',
-  headers: secretHeader(),
-  signal: AbortSignal.timeout(SERVER_ROUTE_WAIT_MS),
-});
-// Whether the backend holds off the shared server now (GET /api/placement's `stopped`), for a Stop or Start whose answer
-// wasn't heard; null when it can't say.
-const heldBackend = async () => {
-  const res = await fetch(`${backendUrl()}/api/placement`, { headers: secretHeader(), signal: AbortSignal.timeout(5000) });
-  return res.ok ? (await res.json())?.stopped === true : null;
-};
+// The backend's routes, with the launch's secret: Stop and Start, and whether it holds off the shared server now, read
+// when a Stop or Start ended without Studio hearing how.
+const backendRoute = backendRoutes({ url: backendUrl, secret: SECRET });
 const studioWindows = () => BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win.webContents.getURL().startsWith(`${URL}/`));
-const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend, post: postBackend, held: heldBackend, windows: studioWindows });
+const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend, post: backendRoute.post, held: backendRoute.held, windows: studioWindows });
 
 // The key other apps use, for Settings: the page learns whether there is one and can copy it, never read it.
 serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });
