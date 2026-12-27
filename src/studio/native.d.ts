@@ -22,10 +22,14 @@ interface StudioNative {
   serverKey?(): Promise<{ usable: boolean; says: string } | null>
   /** Puts that key on the clipboard: whether it did. */
   copyServerKey?(): Promise<boolean>
-  /** Settings → Other apps' switch (other-apps.cjs): what is saved, what this start runs, and who chose it. */
-  otherApps?(): Promise<import('./OtherApps').Sharing | null>
-  /** Saves the switch for the next start; null when the app refused. */
-  saveOtherApps?(on: boolean): Promise<import('./OtherApps').Sharing | null>
+  /** Settings → Server's choice (server-choice.cjs): what is chosen, the engine running, who chose it, and the hold. */
+  serverChoice?(): Promise<import('./ServerChoice').ServerChoiceState | null>
+  /** Saves the choice and starts the backend again with it; null when the app refused or couldn't save. */
+  saveServerChoice?(choice: import('./ServerChoice').Choice): Promise<import('./ServerChoice').ServerChoiceState | null>
+  /** Before Stop server: the backend started again off the shared server, so nothing it is asked starts it again. */
+  holdShared?(): Promise<import('./ServerChoice').ServerChoiceState | null>
+  /** Start server: the backend started again on the shared server, which it joins, or starts. */
+  resumeShared?(): Promise<import('./ServerChoice').ServerChoiceState | null>
 }
 
 interface Window {

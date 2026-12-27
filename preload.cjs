@@ -1,6 +1,6 @@
 // preload.cjs: what the desktop app lends the studio's page: which system it is on, a way to show a file the studio made
-// (an image, a song) in the system's file manager, the app's menu bar, the theme, what is running, the log, and setting the Hugging
-// Face token. Nothing else crosses.
+// (an image, a song) in the system's file manager, the app's menu bar, the theme, what is running, the log, setting the Hugging
+// Face token, and where models run. Nothing else crosses.
 const { contextBridge, ipcRenderer } = require('electron');
 
 // What the app sends, alone: the event that carries it carries ipcRenderer.
@@ -37,7 +37,10 @@ contextBridge.exposeInMainWorld('studioNative', {
   // The key other apps use with the server in the backend: whether there is one, and a copy to the clipboard; never the key.
   serverKey: () => ipcRenderer.invoke('studio:server-key'),
   copyServerKey: () => ipcRenderer.invoke('studio:server-key-copy'),
-  // Settings → Other apps' switch: what is saved, what this start runs and who chose it, and saving for the next start.
-  otherApps: () => ipcRenderer.invoke('studio:other-apps'),
-  saveOtherApps: on => ipcRenderer.invoke('studio:other-apps-save', on),
+  // Settings → Server's choice, Shared or Private: what is chosen, what runs and who chose it, and choosing, which starts
+  // the backend again with the other engine. Memory's Stop server holds Studio off the shared server; Start server ends that.
+  serverChoice: () => ipcRenderer.invoke('studio:server-choice'),
+  saveServerChoice: choice => ipcRenderer.invoke('studio:server-choice-save', choice),
+  holdShared: () => ipcRenderer.invoke('studio:shared-hold'),
+  resumeShared: () => ipcRenderer.invoke('studio:shared-resume'),
 });

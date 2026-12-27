@@ -32,7 +32,7 @@ import { DOCK_ICONS } from './dockIcons'
 import { useHostDockImages, withHostImages } from './hostDock'
 import { MemorySettings } from './MemorySettings'
 import { WelcomeText } from './Welcome'
-import { OtherAppsSettings } from './OtherApps'
+import { ServerSettings } from './ServerChoice'
 import { loadPlacement } from './api'
 import type { Placement } from './api'
 import { limitsOfKind, roomyDesk } from './placement'
@@ -88,12 +88,12 @@ export const studioApp = (desktop = typeof window !== 'undefined' && typeof wind
     appearance: { scheme: true, theme: <Colours /> },
     // Hosted, models run on the host's server, whose budget isn't Studio's to set, and Desk hides every Appearance row,
     // as the host's theme applies: so Settings says that plainly, and is listed in the host's Settings with it (#268).
-    // Other apps: in the desktop app its switch (fornax-studio#248); and while the backend runs its models on a Fornax4j
-    // Server of its own, which they can use too, its address and key.
+    // Server: in the desktop app, where models run, Shared or Private (fornax-studio#338); and while the backend runs its
+    // models on a Fornax4j Server of its own, which other apps can use too, its address and key.
     ...(hosted ? { sections: [HOSTED_APPEARANCE] } : {
       sections: [
         { id: 'memory', title: 'Memory', content: <MemorySettings /> },
-        ...(desktop || placement?.inProcess ? [{ id: 'other-apps', title: 'Other apps', content: <OtherAppsSettings placement={placement} /> }] : []),
+        ...(desktop || placement?.inProcess ? [{ id: 'server', title: 'Server', content: <ServerSettings placement={placement} /> }] : []),
       ],
     }),
   },

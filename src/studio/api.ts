@@ -491,10 +491,29 @@ export interface Placement {
    * which `server` names (fornax4j#810); absent otherwise.
    */
   portTaken?: number
+  /** True on the Fornax4j Server this user's apps share on this computer (FORNAX_STUDIO_ENGINE=shared); absent otherwise. */
+  shared?: boolean
+  /** On the shared server, why it couldn't be joined, until it is (in fornax-api's words); absent or null otherwise. */
+  notJoined?: string | null
 }
 
 export const loadPlacement = (): Promise<Placement> =>
   fetch('/api/placement', { cache: 'no-store' }).then(r => json<Placement>(r))
+
+/** What Stop server did (the backend's POST /api/server/stop, fornax4j#1383): the server's pid, when one proved itself, and why, in words. */
+export interface StopResult {
+  outcome: 'stopped' | 'not_running' | 'could_not_stop'
+  pid: number | null
+  reason: string
+}
+
+/**
+ * Stops the Fornax4j Server this user's apps share on this computer, whichever engine Studio runs on: through its user
+ * unit or launch agent when it runs under one, else by signalling the pid it proved is its own. Every app using it loses
+ * its models.
+ */
+export const stopSharedServer = (): Promise<StopResult> =>
+  fetch('/api/server/stop', { method: 'POST', cache: 'no-store' }).then(r => json<StopResult>(r))
 
 /** The catalogue's sets, and the Hugging Face references being downloaded (`following`; absent from an older backend). */
 export interface Catalogue {

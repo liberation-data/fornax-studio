@@ -8,9 +8,10 @@ import { bytes } from './format'
 import { gpuText, heldPool, loadedModels, unloadable } from './pool'
 import { Meter, gpuMeters } from './meters'
 import { PinnedConfirm, stillAsking } from './PinnedConfirm'
+import { SharedServerArea } from './SharedServer'
 import { useStudio } from './state'
 
-/** The Memory window: what Fornax holds, the memory in use, and a way to let go of it. */
+/** The Memory window: on the shared server, its Server area (Stop server); what Fornax holds, the memory in use, and a way to let go of it. */
 export function Memory() {
   const { status, problem, unload, pending, failures } = useStudio()
   const loaded = loadedModels(status)
@@ -50,6 +51,7 @@ export function Memory() {
     >
       <div className="studio-models">
         {problem && <p className="studio-failure">Fornax&apos;s backend is not answering: {problem}</p>}
+        <SharedServerArea />
         {status && (
           <Section title="In use">
             <div className="studio-meters">
