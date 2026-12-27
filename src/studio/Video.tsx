@@ -130,6 +130,14 @@ export function videoRequest(model: string, form: VideoForm, defaults?: Record<s
   }
 }
 
+/** A render's pace and its time left (a server's estimate), each where it is known: a server times no step before its second. */
+export function videoPace(p: VideoProgress): string {
+  const pace = typeof p.secondsPerStep === 'number' ? `${seconds(p.secondsPerStep)} a step` : null
+  const left = typeof p.remainingSeconds === 'number' ? `about ${seconds(p.remainingSeconds)} to go` : null
+  if (pace) return left ? `${pace}, ${left}` : pace
+  return left ? left[0]!.toUpperCase() + left.slice(1) : ''
+}
+
 /**
  * Where a render is, in words: waiting its turn on a server (`queuePosition`, from 1, as its queued status says), the
  * stage (of two-stage) and its step.
@@ -368,7 +376,7 @@ export function VideoWindow() {
               {progress && state?.state !== 'encoding' && (
                 <>
                   <div className="studio-meter-track"><div className="studio-meter-fill" style={{ width: `${(progress.step / progress.steps) * 100}%` }} /></div>
-                  <p className="desk-text-small desk-text-muted">{seconds(progress.secondsPerStep)} a step{typeof progress.remainingSeconds === 'number' ? `, about ${seconds(progress.remainingSeconds)} to go` : ''}</p>
+                  <p className="desk-text-small desk-text-muted">{videoPace(progress)}</p>
                 </>
               )}
               <p className="desk-text-small desk-text-muted">{seconds((now - started) / 1000)} so far</p>

@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, videoPhase, videoRequest } from './Video'
+import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, videoPace, videoPhase, videoRequest } from './Video'
 import { VIDEO_OFF } from './modelActions'
 import { sizeFor } from './pictures'
 
@@ -82,6 +82,14 @@ describe('video form', () => {
     expect(videoPhase(null, 'queued', 3)).toBe('Waiting behind 3 other clips on the server…')
     expect(videoPhase(null, 'queued', null)).toBe('Waiting for its turn on the server…')
     expect(videoPhase(null, 'queued')).toBe('Waiting for its turn on the server…')
+  })
+
+  it('says the pace and the time left where each is known: a server times no step before its second (fornax4j#1206)', () => {
+    const p = { step: 2, steps: 8, stage: 1, stages: 2 }
+    expect(videoPace({ ...p, secondsPerStep: 1.5 })).toBe('1.50 s a step')
+    expect(videoPace({ ...p, secondsPerStep: 1.5, remainingSeconds: 12 })).toBe('1.50 s a step, about 12.0 s to go')
+    expect(videoPace({ ...p, secondsPerStep: null, remainingSeconds: 12 })).toBe('About 12.0 s to go')
+    expect(videoPace({ ...p, secondsPerStep: null, remainingSeconds: null })).toBe('')
   })
 })
 

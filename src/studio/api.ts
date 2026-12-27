@@ -332,7 +332,8 @@ export interface SongDone {
 export interface VideoProgress {
   step: number
   steps: number
-  secondsPerStep: number
+  /** Null from a server before it has timed a step (fornax4j#1206). */
+  secondsPerStep: number | null
   stage: number
   stages: number
   /** On a server (fornax4j#1206): about how long the clip takes from here, in seconds, or null where it has no estimate. */
