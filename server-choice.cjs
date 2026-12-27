@@ -108,11 +108,14 @@ function switchedWords(engine, failed) {
 const UNHEARD = 'unheard';
 /** A route's outcome when the backend has none (a 404). */
 const MISSING = 'missing';
+/** A route's outcome when the backend refused the call before running it (a 403). */
+const REFUSED = 'refused';
 
 /**
  * One of the backend's routes, asked by `post` (main.cjs's: POST to the backend with the launch's secret, answering a
  * fetch Response), and its JSON answer when it is one of `outcomes`; else, as `{outcome, reason}`, why not: MISSING for a
- * 404, a backend without the route, which `missing` says; UNHEARD for a route that may have run without Studio hearing how.
+ * 404, a backend without the route, which `missing` says; REFUSED for a 403, refused before the route ran, so nothing was
+ * done; UNHEARD for a route that may have run without Studio hearing how.
  */
 async function ask(post, route, outcomes, missing) {
   let res;
@@ -123,6 +126,8 @@ async function ask(post, route, outcomes, missing) {
   }
   if (res.status === 404) return { outcome: MISSING, pid: null, reason: missing };
   const body = await res.json().catch(() => null);
+  // Refused before the route ran (StudioServer's refusal: the call isn't Studio's own), so it did nothing.
+  if (res.status === 403) return { outcome: REFUSED, pid: null, reason: body?.error ?? 'the backend refused the call (HTTP 403).' };
   if (!res.ok) return { outcome: UNHEARD, pid: null, reason: body?.error ?? `the backend answered HTTP ${res.status}.` };
   if (!outcomes.includes(body?.outcome)) return { outcome: UNHEARD, pid: null, reason: 'the backend’s answer wasn’t one Studio knows.' };
   return { outcome: body.outcome, pid: Number.isInteger(body.pid) ? body.pid : null, reason: typeof body.reason === 'string' ? body.reason : '' };

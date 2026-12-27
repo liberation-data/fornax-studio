@@ -118,6 +118,8 @@ describe('askBefore', () => {
       const ask = await askBefore('private', state(), stoppedIn(p), running)
       expect([name, ask?.message ?? null]).toEqual([name, stopped ? null : 'This will stop the running chat, if it is Studio’s: other apps’ work on the shared server goes on.'])
     }
+    // a placement stopped: true from before the newest change, its read again not answered: not known, so it asks
+    expect((await askBefore('private', state(), undefined, running))?.message).toBe('This will stop the running chat, if it is Studio’s: other apps’ work on the shared server goes on.')
     // on Studio's own, a placement that says stopped (of a shared server Studio left) changes nothing
     expect((await askBefore('shared', state({ choice: 'private', engine: 'studio' }), true, running))?.message).toBe('This will stop the running chat.')
   })

@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Placement } from './api'
 import type { ServerChoiceState } from './ServerChoice'
-import { readNow, serverWords, SharedServerArea, SharedServerView, showsArea, STOP_ASK } from './SharedServer'
+import { readNow } from './usePlacement'
+import { serverWords, SharedServerArea, SharedServerView, showsArea, STOP_ASK } from './SharedServer'
 
 const state = (s: Partial<ServerChoiceState> = {}): ServerChoiceState =>
   ({ choice: 'shared', engine: 'shared', by: 'settings', busy: false, message: '', seq: 1, ...s })

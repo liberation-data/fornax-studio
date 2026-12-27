@@ -6,7 +6,7 @@ import type { RefObject } from 'react'
 import type { Placement } from './api'
 import { stoppedIn, useFocusBack, useServerChoice } from './ServerChoice'
 import type { ServerChoiceState } from './ServerChoice'
-import { usePlacement } from './usePlacement'
+import { useChangePlacement } from './usePlacement'
 
 /** The confirmation before Stop server, in the words decided on fornax4j#1205. Cancel is the default. */
 export const STOP_ASK = {
@@ -24,13 +24,6 @@ export function serverWords(placement: Placement | null | undefined): string {
   return 'Studio uses the shared Fornax4j server. Other apps on this computer use it too.'
 }
 
-/**
- * Whether `placement` is the one read for the newest change: neither unknown (undefined until a read answers, null when
- * it can't) nor still `before`, the one read before that change, which stands while the new read is under way.
- */
-export const readNow = (placement: Placement | null | undefined, before: Placement | null | undefined): boolean =>
-  placement != null && placement !== before
-
 /** Whether the Server area shows: on the shared server, as Settings chose it. */
 export const showsArea = (s: ServerChoiceState | null): s is ServerChoiceState =>
   !!s && s.by === 'settings' && s.engine === 'shared'
@@ -46,11 +39,7 @@ export const showsArea = (s: ServerChoiceState | null): s is ServerChoiceState =
 export function SharedServerArea() {
   const native = typeof window !== 'undefined' ? window.studioNative : undefined
   const state = useServerChoice()
-  const placement = usePlacement(state?.seq)
-  // The placement shown when the newest change came, which stands until the read it started answers.
-  const [read, setRead] = useState({ seq: state?.seq, before: placement })
-  if (read.seq !== state?.seq) setRead({ seq: state?.seq, before: placement })
-  const known = readNow(placement, read.before)
+  const { placement, known } = useChangePlacement(state?.seq)
   const [asking, setAsking] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
   // Focus goes back once the button can take it: the change over, and the placement read for it.

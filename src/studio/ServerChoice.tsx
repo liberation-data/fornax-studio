@@ -6,7 +6,7 @@ import type { RefObject } from 'react'
 import { loadStatus } from './api'
 import type { Kind, Model, Placement } from './api'
 import { OtherApps } from './OtherApps'
-import { usePlacement } from './usePlacement'
+import { useChangePlacement } from './usePlacement'
 
 /** Settings → Server's choice (fornax-studio#338): the shared Fornax4j server, opt-in, or Studio's own, private to it, the default. */
 export type Choice = 'shared' | 'private'
@@ -146,12 +146,13 @@ const asking = (to: Choice, message: string): Ask =>
 
 /**
  * The question to ask before switching from `state`, or null to switch at once. Where the environment chooses, or on a
- * shared server that is stopped (`stopped`, as the placement says), nothing runs that would be lost. When `load` can't
+ * shared server that is stopped (`stopped`, as the placement says), nothing runs that would be lost. Not known to be
+ * stopped (`stopped` undefined: the placement not read for the newest change), it is taken to run. When `load` can't
  * say what runs, it asks, saying so.
  */
-export function askBefore(to: Choice, state: ServerChoiceState, stopped: boolean, load: () => Promise<readonly Model[]>): Promise<Ask | null> {
-  if (state.by !== 'settings' || (state.engine === 'shared' && stopped)) return Promise.resolve(null)
-  const fromShared = onShared(state, stopped)
+export function askBefore(to: Choice, state: ServerChoiceState, stopped: boolean | undefined, load: () => Promise<readonly Model[]>): Promise<Ask | null> {
+  if (state.by !== 'settings' || (state.engine === 'shared' && stopped === true)) return Promise.resolve(null)
+  const fromShared = onShared(state, stopped === true)
   return load().then(
     models => switchAsk(to, fromShared, whatGoes(fromShared, models)),
     () => asking(to, `Studio couldn’t check what is loaded or running. Switching may ${fromShared ? 'stop work Studio is running' : 'unload models and stop work'}.`),
@@ -187,7 +188,9 @@ const OPTIONS: { value: Choice; label: string; description: string }[] = [
 export function ServerSettings({ placement }: { placement: Placement | null }) {
   const native = typeof window !== 'undefined' ? window.studioNative : undefined
   const state = useServerChoice()
-  const stopped = stoppedIn(usePlacement(state?.seq))
+  // Unknown (undefined) until the read for the newest change answers: a placement from before it may be stale.
+  const read = useChangePlacement(state?.seq)
+  const stopped = read.known ? stoppedIn(read.placement) : undefined
   const [asking, setAsking] = useState<{ to: Choice; ask: Ask } | null>(null)
   // Not disabled while what runs is read, so that the alert finds focus on the card to give it back to.
   const checking = useRef(false)
@@ -209,7 +212,7 @@ export function ServerSettings({ placement }: { placement: Placement | null }) {
     })
   }
   return (
-    <ServerSettingsView panel={panel} state={state} stopped={stopped} placement={placement} desktop={!!native?.serverChoice} asking={asking?.ask ?? null}
+    <ServerSettingsView panel={panel} state={state} stopped={stopped === true} placement={placement} desktop={!!native?.serverChoice} asking={asking?.ask ?? null}
       onChoose={choose} onCancel={() => setAsking(null)} onConfirm={() => asking && go(asking.to)} />
   )
 }
