@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { choiceNote, listed, onShared, ServerSettings, switchAsk, switchedWords, whatGoes } from './ServerChoice'
+import { askBefore, changing, choiceNote, focusBack, isChanging, listed, onShared, ServerSettings, stillSaid, switchAsk, switchedWords, whatGoes } from './ServerChoice'
 import type { ServerChoiceState } from './ServerChoice'
 
 const model = (m: Partial<Model>): Model => ({
@@ -71,6 +71,67 @@ describe('switchedWords', () => {
     expect(onShared(state())).toBe(true)
     expect(onShared(state({ held: true }))).toBe(false)
     expect(onShared(state({ engine: 'studio' }))).toBe(false)
+  })
+})
+
+describe('askBefore', () => {
+  const loaded = async () => [model({ loaded: true, inUse: true })]
+  const own = state({ choice: 'private', engine: 'studio' })
+  const down = () => Promise.reject(new Error('timed out'))
+
+  it('asks by what the backend says is loaded and running', async () => {
+    expect((await askBefore('shared', own, loaded))?.message).toBe('This will unload Qwen3 8B. This will stop the running chat.')
+    expect(await askBefore('private', state(), async () => [])).toBeNull()
+  })
+
+  it('asks when the backend can\'t say what is loaded or running', async () => {
+    expect(await askBefore('shared', own, down)).toEqual({
+      title: 'Switch to Shared?', message: 'Studio couldn’t check what is loaded or running. Switching may unload models and stop work.',
+      confirmLabel: 'Switch to Shared', cancelLabel: 'Cancel',
+    })
+    expect((await askBefore('private', state(), down))?.message).toContain('may stop work Studio is running.')
+  })
+
+  it('reads nothing and asks nothing where the environment chooses, or held off the shared server', async () => {
+    let read = 0
+    const load = async () => { read++; return [model({ loaded: true })] }
+    expect(await askBefore('private', state({ held: true }), load)).toBeNull()
+    expect(await askBefore('private', state({ by: 'environment' }), load)).toBeNull()
+    expect(read).toBe(0)
+  })
+})
+
+describe('across windows', () => {
+  it('is busy for every window until the change is over, however it ends', async () => {
+    const made = changing(async () => { expect(isChanging()).toBe(true) })
+    expect(isChanging()).toBe(true)
+    await made
+    expect(isChanging()).toBe(false)
+    await expect(changing(() => Promise.reject(new Error('gone')))).rejects.toThrow('gone')
+    expect(isChanging()).toBe(false)
+  })
+
+  it('drops what a window said once another change is made', () => {
+    const then = state()
+    const said = { words: 'Now using the shared server', of: then }
+    expect(stillSaid(said, then, false)).toBe(said.words)
+    expect(stillSaid(said, state({ held: true }), false)).toBe('')
+    expect(stillSaid(said, state({ held: true }), true)).toBe(said.words)
+  })
+
+  it('tells Settings that the shared server is stopped', () => {
+    expect(choiceNote(state({ held: true }))).toBe('The shared server is stopped. Start it with Start server in Memory.')
+  })
+
+  it('gives focus back only when it was lost to the page', () => {
+    let focused = 0
+    const to = { focus: () => { focused++ } }
+    const page = {}
+    focusBack(to, {}, page)
+    expect(focused).toBe(0)
+    focusBack(to, page, page)
+    focusBack(to, null, page)
+    expect(focused).toBe(2)
   })
 })
 

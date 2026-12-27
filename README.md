@@ -239,7 +239,7 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   **Private**, the default: in Studio's own server, which only Studio uses, as before. A change takes effect at once: the app starts
   its backend again with the other engine and says so ("Now using the shared server", "Now using Studio's own server").
   When a model is loaded, or work is running, where Studio is switching away from, it asks first, naming what goes ("This
-  will unload Qwen3 8B", "This will stop the running video"), with Cancel the default; the shared server keeps its models
+  will unload Qwen3 8B", "This will stop the running video"), with Cancel the default; when it can't check what is loaded or running, it asks too, and says so; the shared server keeps its models
   for the apps that use it. It replaces Other apps' switch, keeping its choice: on is Shared, off is Private.
   `FORNAX_STUDIO_ENGINE` wins over it, as does `FORNAX_SERVER`, and Settings says so. With
   `FORNAX_STUDIO_ENGINE=server`: the address other apps on this computer use, normally `http://127.0.0.1:54154`

@@ -80,6 +80,8 @@ app.on('second-instance', () => {
 
 let backendProcess = null;
 let serverProcess = null;
+// The backend address the studio's server was started with, which it keeps.
+let serverSendsTo = null;
 let serverReady = false;
 let logView = null;
 
@@ -156,6 +158,8 @@ async function startBackend() {
   let exited = null;
   child.on('error', error => {
     exited = `The Fornax backend could not start (${command}): ${error.message}. Fornax needs Java 25: set JAVA_HOME or FORNAX_STUDIO_JAVA.`;
+    // One that never ran never exits, so a restart must not wait for it to.
+    if (child.pid === undefined && backendProcess === child) backendProcess = null;
   });
   child.on('exit', code => {
     exited = exited ?? `The Fornax backend exited with code ${code} before it answered at ${BACKEND}`;
@@ -228,6 +232,14 @@ async function restartBackend() {
     backendProcess?.kill('SIGTERM');
     throw error;
   }
+  // A studio server started after a failed start sends requests nowhere, for as long as it runs: started again.
+  if (serverSendsTo === NOWHERE) {
+    log('[Electron] Starting the studio server again, to reach the backend');
+    const gone = new Promise(resolve => serverProcess.once('exit', resolve));
+    serverProcess.kill();
+    await gone;
+    await startServer();
+  }
   hubTokens ??= tokenStore({ dir: app.getPath('userData'), safeStorage });
   const token = hubTokens.read();
   if (token) await sendToken(BACKEND, token, SECRET).catch(error => logError('[Electron] Could not give the backend the Hugging Face token:', error.message));
@@ -248,10 +260,11 @@ async function startServer() {
     throw new Error(`Another server already answers at ${URL}. Stop it (npm run dev, say), or set PORT to a free port.`);
   }
 
+  serverSendsTo = backendUrl();
   // Electron's utilityProcess runs it in Electron's own Node, so no separate Node is needed.
   serverProcess = utilityProcess.fork(serverPath, [], {
     cwd: serverCwd,
-    env: { ...process.env, PORT, HOSTNAME: 'localhost', FORNAX_STUDIO_SERVER: backendUrl(), ...(SECRET ? { FORNAX_STUDIO_SECRET: SECRET } : {}) },
+    env: { ...process.env, PORT, HOSTNAME: 'localhost', FORNAX_STUDIO_SERVER: serverSendsTo, ...(SECRET ? { FORNAX_STUDIO_SECRET: SECRET } : {}) },
     stdio: 'pipe',
   });
   listen(serverProcess, 'server');

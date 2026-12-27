@@ -1,10 +1,10 @@
 'use client'
 
 import { Alert, Button, Section } from '@liberation-data/desk/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { stopSharedServer } from './api'
 import type { Placement, StopResult } from './api'
-import { keepServerChoice, switchedWords, useServerChoice } from './ServerChoice'
+import { changing, keepServerChoice, switchedWords, useChanging, useFocusBack, useSaid, useServerChoice } from './ServerChoice'
 import type { ServerChoiceState } from './ServerChoice'
 import { usePlacement } from './usePlacement'
 
@@ -94,28 +94,33 @@ export function SharedServerArea() {
   const state = useServerChoice()
   const placement = usePlacement(state)
   const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [said, setSaid] = useState('')
+  const busy = useChanging()
+  const [said, setSaid] = useSaid(state, busy)
+  const actions = useRef<HTMLDivElement>(null)
+  const changesHere = useFocusBack(busy, actions, 'button')
   if (!state || state.by !== 'settings' || state.engine !== 'shared' || !native?.holdShared || !native.resumeShared) return null
   const { holdShared, resumeShared } = native
 
   const stop = () => {
     setAsking(false)
-    setBusy(true)
-    setSaid('Stopping the shared server…')
-    stopShared({ holdShared, resumeShared }).then(setSaid).finally(() => setBusy(false))
+    changesHere()
+    void changing(() => {
+      setSaid('Stopping the shared server…')
+      return stopShared({ holdShared, resumeShared }).then(setSaid)
+    })
   }
   const start = () => {
-    setBusy(true)
-    setSaid('Starting the shared server…')
-    startShared(resumeShared)
-      .then(setSaid, (e: unknown) => setSaid(`Couldn’t start the shared server: ${e instanceof Error ? e.message : String(e)}`))
-      .finally(() => setBusy(false))
+    changesHere()
+    void changing(() => {
+      setSaid('Starting the shared server…')
+      return startShared(resumeShared)
+        .then(setSaid, (e: unknown) => setSaid(`Couldn’t start the shared server: ${e instanceof Error ? e.message : String(e)}`))
+    })
   }
   return (
     <Section title="Server">
       <p className="desk-text-small">{serverWords(state, placement)}</p>
-      <div className="studio-get-token-actions">
+      <div ref={actions} className="studio-get-token-actions">
         {state.held
           ? <Button size="small" disabled={busy} onClick={start}>Start server</Button>
           : <Button size="small" intent="destructive" disabled={busy} onClick={() => setAsking(true)}>Stop server</Button>}
