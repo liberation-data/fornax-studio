@@ -495,6 +495,11 @@ export interface Placement {
   shared?: boolean
   /** On the shared server, why it couldn't be joined, until it is (in fornax-api's words); absent or null otherwise. */
   notJoined?: string | null
+  /**
+   * True while Studio's Stop server holds the backend off the shared server (POST /api/server/stop), until Start server
+   * (POST /api/server/start); absent otherwise. The one source of whether the shared server is stopped.
+   */
+  stopped?: boolean
 }
 
 export const loadPlacement = (): Promise<Placement> =>

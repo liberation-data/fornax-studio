@@ -226,8 +226,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   stopped, not running, or couldn't, with the reason. Studio's backend stops it (fornax4j#1384), holding itself off it
   first, so nothing Studio asks starts it again; stopped, the area says so, with **Start server**, which joins it again,
   or starts it. A server that couldn't be stopped still runs, and Studio goes on using it; a backend too old to stop it
-  says so. When Stop or Start ends with no answer Studio knows (it timed out, say), Studio asks the backend whether it is stopped, and shows that; when the backend can't say, the area stays as it was. Switching to Private leaves the server stopped; Shared again joins it, or starts it. The app keeps what is chosen, what is stopped and what was last said, and every window shows the same: while
-  one change is made, from either window, both wait for it. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
+  says so. Whether the server is stopped is the backend's alone to say, in its placement, which each window reads as it
+  opens and again after every change; Stop and Start wait for that read. When Stop or Start ends with no answer Studio
+  knows (it timed out, say), it says it couldn't tell how it ended, and the area shows what the backend then says.
+  Switching to Private leaves the server stopped; Shared again joins it, or starts it. The app keeps what is chosen and
+  what was last said, and every window shows the same: while one change is made, from either window, both wait for it. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub (not in a Desk host, where Studio promotes nothing), and reporting an issue.

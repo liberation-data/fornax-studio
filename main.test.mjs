@@ -42,13 +42,14 @@ Module._load = function (request, ...rest) { return request === 'electron' ? ele
 require(path.join(appDir, 'main.cjs'))
 window.then(async () => {
   const event = { senderFrame: { url: 'http://localhost:' + process.env.PORT + '/' } }
-  // Each step is asked as the page would, and answered before the next; '&' first, it isn't waited for; 'quit' quits, and
-  // 'wait' waits as long as it says.
+  // Each step is asked as the page would, and answered before the next; '&' first, it isn't waited for; 'quit' quits,
+  // 'wait' waits as long as it says, and 'placement' reads the backend's placement, as each window does on every change.
   const answers = []
   let quit = false
   for (const [channel, ...args] of JSON.parse(steps)) {
     if (channel === 'quit') { quit = true; appEvents.emit('before-quit'); continue }
     if (channel === 'wait') { await new Promise(resolve => setTimeout(resolve, args[0])); continue }
+    if (channel === 'placement') { answers.push(await fetch('http://127.0.0.1:' + process.env.FORNAX_STUDIO_PORT + '/api/placement').then(r => r.json())); continue }
     const answer = handlers[channel.replace(/^&/, '')](event, ...args)
     answers.push(channel.startsWith('&') ? answer : await answer)
   }
@@ -62,7 +63,8 @@ window.then(async () => {
 
 /**
  * Answers where the backend would, noting what it was started with, and the shared server's routes, noting each asked and
- * whether it carried the launch's secret; exits at once on the engine FAIL_ON names.
+ * whether it carried the launch's secret; exits at once on the engine FAIL_ON names. It holds itself off the shared server
+ * as the backend does: a stop holds it, a start ends that, and its placement says "stopped": true while held, else nothing.
  */
 const JAVA = `#!${process.execPath}
 const fs = require('fs'), http = require('http')
@@ -75,12 +77,14 @@ const ROUTES = {
   '/api/server/stop': { outcome: 'stopped', pid: 4242, reason: 'stopped it' },
   '/api/server/start': { outcome: 'started', reason: 'started it' },
 }
+let held = false
 http.createServer((q, r) => {
-  // With STOP_FAILS, the stop errs after holding the backend off, which the placement then says.
-  const placement = process.env.STOP_FAILS && q.method === 'GET' && q.url === '/api/placement'
-  const answer = q.method === 'POST' && ROUTES[q.url] || placement && { stopped: true }
+  if (q.method === 'GET' && q.url === '/api/placement') return r.end(JSON.stringify({ placement: 'server', shared: true, ...(held ? { stopped: true } : {}) }))
+  const answer = q.method === 'POST' && ROUTES[q.url]
   if (answer) fs.appendFileSync(process.env.ASKED, JSON.stringify({ route: q.url, secret: !!secret && q.headers['x-fornax-studio-secret'] === secret }) + '\\n')
   if (answer && process.env.NO_ROUTES) { r.writeHead(404); return r.end() }
+  if (answer) held = q.url === '/api/server/stop'
+  // With STOP_FAILS, the stop errs after holding the backend off, which the placement then says.
   if (process.env.STOP_FAILS && q.url === '/api/server/stop') { r.writeHead(500); return r.end('{}') }
   r.end(answer ? JSON.stringify(answer) : undefined)
 }).listen(Number(process.env.FORNAX_STUDIO_PORT), '127.0.0.1')
@@ -130,30 +134,35 @@ async function run(steps, { env = {}, prepare = () => {} } = {}) {
 describe.skipIf(process.platform === 'win32')('the backend started again', () => {
   it('runs the shared server with Studio\'s own launcher; Stop and Start ask the backend, with the secret, and start nothing again', async () => {
     const { root, starts, asked, answers, forks, backend } = await run([
-      ['studio:server-choice-save', 'shared'], ['studio:shared-stop'], ['studio:shared-start'],
+      ['studio:server-choice-save', 'shared'], ['placement'], ['studio:shared-stop'], ['placement'], ['studio:shared-start'], ['placement'],
     ])
     const launcher = path.join(root, 'userData/shared-server/fornax')
     expect(starts).toEqual([{ engine: 'studio' }, { engine: 'shared', command: launcher }])
     expect(fs.readFileSync(launcher, 'utf8')).toContain(path.join(root, 'app/server/fornax-cli/lib'))
     expect(asked).toEqual([{ route: '/api/server/stop', secret: true }, { route: '/api/server/start', secret: true }])
-    expect(answers.map(a => [a.stopped, a.busy, a.message])).toEqual([
-      [false, false, 'Now using the shared server'],
-      [true, false, 'Stopped the shared server (pid 4242).'],
-      [false, false, 'Started the shared server.'],
+    // The app keeps no stopped of its own: the backend's placement says it, as each window reads it.
+    expect(answers.map(a => ('message' in a ? [a.busy, a.message] : a.stopped))).toEqual([
+      [false, 'Now using the shared server'], undefined,
+      [false, 'Stopped the shared server (pid 4242).'], true,
+      [false, 'Started the shared server.'], undefined,
     ])
+    expect(answers.filter(a => 'message' in a).every(a => !('stopped' in a))).toBe(true)
     expect(forks).toEqual([backend])
   }, 20_000)
 
   it('says a backend without the stop route can\'t stop the shared server yet', async () => {
-    const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop']], { env: { NO_ROUTES: '1' } })
+    const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop'], ['placement']], { env: { NO_ROUTES: '1' } })
     expect(asked).toEqual([{ route: '/api/server/stop', secret: true }])
-    expect(answers[1]).toMatchObject({ stopped: false, message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' })
+    expect(answers[1]).toMatchObject({ busy: false, message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' })
+    expect(answers[2].stopped).toBeUndefined()
   }, 20_000)
 
-  it('reads the backend\'s placement, with the secret, when a stop wasn\'t answered, and takes its word that it is stopped', async () => {
-    const { answers, asked } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop']], { env: { STOP_FAILS: '1' } })
-    expect(asked).toEqual([{ route: '/api/server/stop', secret: true }, { route: '/api/placement', secret: true }])
-    expect(answers[1]).toMatchObject({ stopped: true, busy: false, message: expect.stringContaining('The shared server is stopped') })
+  it('says it couldn\'t tell how a stop ended when it failed; the backend\'s placement then says it is stopped', async () => {
+    const { answers, asked, starts } = await run([['studio:server-choice-save', 'shared'], ['studio:shared-stop'], ['placement']], { env: { STOP_FAILS: '1' } })
+    expect(asked).toEqual([{ route: '/api/server/stop', secret: true }])
+    expect(answers[1]).toMatchObject({ busy: false, message: 'Studio couldn’t tell whether the shared server stopped: the backend answered HTTP 500.' })
+    expect(answers[2].stopped).toBe(true)
+    expect(starts).toEqual([{ engine: 'studio' }, expect.objectContaining({ engine: 'shared' })])
   }, 20_000)
 
   it('starts no backend after quit, when a switch was waiting for the old one to stop', async () => {

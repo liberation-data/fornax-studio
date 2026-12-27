@@ -44,14 +44,14 @@ const fakeWindows = () => {
 const STOPPED = { status: 200, body: { outcome: 'stopped', pid: 4242, reason: 'stopped it through its user unit' } }
 const STARTED = { status: 200, body: { outcome: 'started', reason: 'started it' } }
 /** The choice, on a folder where `saved` is saved (null: nothing saved, so the default, Private). */
-const setUp = ({ d = dir(), env = {}, fail = null, saved = 'shared', held, routes = { '/api/server/stop': STOPPED, '/api/server/start': STARTED } } = {}) => {
+const setUp = ({ d = dir(), env = {}, fail = null, saved = 'shared', routes = { '/api/server/stop': STOPPED, '/api/server/start': STARTED } } = {}) => {
   if (saved) fs.writeFileSync(path.join(d, FILE), JSON.stringify({ choice: saved }))
   const ipcMain = fakeIpc()
   const box = {}
   const r = fakeRestart(box, { fail })
   const backend = fakeBackend(routes)
   const w = fakeWindows()
-  box.sharing = serverChoice({ dir: d, env, ipcMain, fromStudio, restart: r.restart, post: backend.post, held, windows: w.windows })
+  box.sharing = serverChoice({ dir: d, env, ipcMain, fromStudio, restart: r.restart, post: backend.post, windows: w.windows })
   return { d, ipcMain, sharing: box.sharing, starts: r.starts, asked: backend.asked, sent: w.sent, call: (channel, ...args) => ipcMain.handlers[channel](STUDIO, ...args) }
 }
 /** The state without its count of changes. */
@@ -59,7 +59,7 @@ const plain = s => {
   const { seq, ...rest } = s
   return rest
 }
-const at = (s = {}) => ({ choice: 'shared', engine: 'shared', by: 'settings', stopped: false, busy: false, message: '', ...s })
+const at = (s = {}) => ({ choice: 'shared', engine: 'shared', by: 'settings', busy: false, message: '', ...s })
 
 describe('savedChoice', () => {
   it('is Private, the default (Shared is opt-in, fornax4j#1205 decision e), with nothing saved, or a file that can\'t be read', () => {
@@ -139,41 +139,6 @@ describe('backendRoutes', () => {
     await dev.post('/api/server/start')
     expect(dev.asked[0].headers).toEqual({})
   })
-
-  it('reads whether the backend holds off the shared server from the placement\'s stopped, true or false only as it says', async () => {
-    const r = routes({ body: '{"stopped":true}' })
-    expect(await r.held()).toBe(true)
-    expect(r.asked).toEqual([{ url: 'http://127.0.0.1:5191/api/placement', method: 'GET', headers: { 'x-fornax-studio-secret': 's3cret' }, limited: true }])
-    expect(await routes({ body: '{"stopped":false}' }).held()).toBe(false)
-  })
-
-  it('can\'t say (null) on a 404 or other refusal, a body that isn\'t JSON, no stopped, or one that isn\'t true or false', async () => {
-    for (const answer of [
-      { status: 404, body: 'Not Found' },
-      { status: 500, body: '{"stopped":true}' },
-      { body: '<html>' },
-      { body: 'null' },
-      { body: '{}' },
-      { body: '{"stopped":"true"}' },
-      { body: '{"stopped":null}' },
-    ]) expect([answer, await routes(answer).held()]).toEqual([answer, null])
-  })
-
-  it('rejects when the backend doesn\'t answer in time, which the choice takes as can\'t say', async () => {
-    const timedOut = new Error('The operation was aborted due to timeout')
-    await expect(routes(timedOut).held()).rejects.toBe(timedOut)
-    // driven through the choice: a start not heard, and a placement that timed out too, stays stopped
-    const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': timedOut }, held: routes(timedOut).held })
-    await call('studio:shared-stop')
-    expect((await call('studio:shared-start')).stopped).toBe(true)
-  })
-
-  it('a placement without stopped never reads as left join-only after a start not heard', async () => {
-    const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': new Error('timed out') }, held: routes({ body: '{}' }).held })
-    await call('studio:shared-stop')
-    const s = await call('studio:shared-start')
-    expect([s.stopped, s.message]).toEqual([true, 'Couldn’t start the shared server: the backend didn’t answer (timed out).'])
-  })
 })
 
 describe('serverChoice', () => {
@@ -215,12 +180,12 @@ describe('serverChoice', () => {
 
   it('Stop server asks the backend to stop the shared server, and says what it did; Start server asks it to start it again', async () => {
     const { call, asked, starts } = setUp()
-    expect(plain(await call('studio:shared-stop'))).toEqual(at({ stopped: true, message: 'Stopped the shared server (pid 4242).' }))
-    // stopped twice is still once
-    expect((await call('studio:shared-stop')).stopped).toBe(true)
+    expect(plain(await call('studio:shared-stop'))).toEqual(at({ message: 'Stopped the shared server (pid 4242).' }))
     expect(plain(await call('studio:shared-start'))).toEqual(at({ message: 'Started the shared server.' }))
-    expect((await call('studio:shared-start')).stopped).toBe(false)
-    expect(asked).toEqual(['/api/server/stop', '/api/server/start'])
+    // the app keeps no copy of whether it is stopped: each is asked again, and the backend's routes are safe to repeat
+    await call('studio:shared-start')
+    await call('studio:shared-stop')
+    expect(asked).toEqual(['/api/server/stop', '/api/server/start', '/api/server/start', '/api/server/stop'])
     // the backend holds itself: it is never started again for either
     expect(starts).toEqual([])
   })
@@ -228,54 +193,26 @@ describe('serverChoice', () => {
   it('says each outcome of the stop route', async () => {
     const stop = async body => {
       const { call } = setUp({ routes: { '/api/server/stop': { status: 200, body } } })
-      const s = await call('studio:shared-stop')
-      return [s.stopped, s.message]
+      return (await call('studio:shared-stop')).message
     }
-    expect(await stop({ outcome: 'stopped', pid: null, reason: '' })).toEqual([true, 'Stopped the shared server.'])
-    expect(await stop({ outcome: 'not_running', pid: null, reason: 'no shared server runs' })).toEqual([true, 'The shared server wasn’t running.'])
-    expect(await stop({ outcome: 'could_not_stop', pid: 4242, reason: 'systemctl refused' })).toEqual([false, 'Couldn’t stop the shared server: systemctl refused'])
-    expect(await stop({ outcome: 'gone fishing' })).toEqual([false, 'Couldn’t stop the shared server: the backend’s answer wasn’t one Studio knows.'])
+    expect(await stop({ outcome: 'stopped', pid: null, reason: '' })).toBe('Stopped the shared server.')
+    expect(await stop({ outcome: 'not_running', pid: null, reason: 'no shared server runs' })).toBe('The shared server wasn’t running.')
+    expect(await stop({ outcome: 'could_not_stop', pid: 4242, reason: 'systemctl refused' })).toBe('Couldn’t stop the shared server: systemctl refused')
+    expect(await stop({ outcome: 'gone fishing' })).toBe('Studio couldn’t tell whether the shared server stopped: the backend’s answer wasn’t one Studio knows.')
   })
 
-  it('a backend without the stop route couldn\'t stop it, and says so; nor one that refused, or didn\'t answer', async () => {
+  it('a backend without the stop route couldn\'t stop it, and says so; one that failed, or didn\'t answer, Studio can\'t tell', async () => {
     const missing = setUp({ routes: {} })
     expect(plain(await missing.call('studio:shared-stop')))
       .toEqual(at({ message: 'Couldn’t stop the shared server: This Studio’s backend can’t stop the shared server yet.' }))
-    const refused = setUp({ routes: { '/api/server/stop': { status: 403, body: { error: 'no secret' } } } })
-    expect((await refused.call('studio:shared-stop')).message).toBe('Couldn’t stop the shared server: no secret')
-    const down = setUp({ routes: { '/api/server/stop': new Error('fetch failed') } })
-    expect(await down.call('studio:shared-stop')).toMatchObject({ stopped: false, message: 'Couldn’t stop the shared server: the backend didn’t answer (fetch failed).' })
-  })
-
-  it('asks the backend whether it holds off the shared server when a stop or start wasn\'t heard, and takes its word', async () => {
-    const timedOut = new Error('The operation was aborted due to timeout')
-    // the stop ran, and held the backend off, but its answer came too late: stopped, by the backend's word
-    const late = setUp({ routes: { '/api/server/stop': timedOut }, held: async () => true })
-    expect(plain(await late.call('studio:shared-stop'))).toEqual(at({
-      stopped: true, message: 'The shared server is stopped, though Studio didn’t hear the backend’s answer: the backend didn’t answer (The operation was aborted due to timeout).',
+    const refused = setUp({ routes: { '/api/server/stop': { status: 500, body: { error: 'boom' } } } })
+    expect((await refused.call('studio:shared-stop')).message).toBe('Studio couldn’t tell whether the shared server stopped: boom')
+    const bare = setUp({ routes: { '/api/server/stop': { status: 502, body: null } } })
+    expect((await bare.call('studio:shared-stop')).message).toBe('Studio couldn’t tell whether the shared server stopped: the backend answered HTTP 502.')
+    const down = setUp({ routes: { '/api/server/stop': new Error('The operation was aborted due to timeout') } })
+    expect(plain(await down.call('studio:shared-stop'))).toEqual(at({
+      message: 'Studio couldn’t tell whether the shared server stopped: the backend didn’t answer (The operation was aborted due to timeout).',
     }))
-    // not held, or it can't say (it threw, or answered nothing it knows): not stopped, as before
-    for (const held of [async () => false, async () => { throw new Error('fetch failed') }, async () => 'yes']) {
-      const s = await setUp({ routes: { '/api/server/stop': { status: 500, body: { error: 'boom' } } }, held }).call('studio:shared-stop')
-      expect([s.stopped, s.message]).toEqual([false, 'Couldn’t stop the shared server: boom'])
-    }
-    // an answer the backend gave is never second-guessed
-    let asked = 0
-    const answered = setUp({ routes: { '/api/server/stop': { body: { outcome: 'could_not_stop', reason: 'refused' } } }, held: async () => { asked += 1; return true } })
-    expect((await answered.call('studio:shared-stop')).stopped).toBe(false)
-    expect(asked).toBe(0)
-
-    // the start left join-only, but its answer came too late: not stopped, by the backend's word
-    const start = async held => {
-      const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': timedOut }, held })
-      await call('studio:shared-stop')
-      const s = await call('studio:shared-start')
-      return [s.stopped, s.busy, s.message]
-    }
-    expect(await start(async () => false)).toEqual([false, false,
-      'Studio didn’t hear whether the shared server started (the backend didn’t answer (The operation was aborted due to timeout)). Studio’s next request joins it, or starts it.'])
-    expect(await start(async () => true)).toEqual([true, false, 'Couldn’t start the shared server: the backend didn’t answer (The operation was aborted due to timeout).'])
-    expect(await start(async () => null)).toEqual([true, false, 'Couldn’t start the shared server: the backend didn’t answer (The operation was aborted due to timeout).'])
   })
 
   it('says each outcome of the start route, and a backend without it plainly', async () => {
@@ -283,20 +220,21 @@ describe('serverChoice', () => {
       const { call } = setUp({ routes: { '/api/server/stop': STOPPED, '/api/server/start': answer } })
       await call('studio:shared-stop')
       const s = await call('studio:shared-start')
-      return [s.stopped, s.message]
+      return [s.busy, s.message]
     }
     expect(await start({ body: { outcome: 'found', reason: '' } })).toEqual([false, 'The shared server was running already. Studio uses it again.'])
     expect(await start({ body: { outcome: 'joined', reason: '' } })).toEqual([false, 'Studio joined the shared server again.'])
     expect(await start({ body: { outcome: 'could_not_start', reason: 'no fornax launcher' } })).toEqual([false, 'Couldn’t start the shared server: no fornax launcher'])
-    expect(await start(undefined)).toEqual([true, 'Couldn’t start the shared server: the backend has no route to start it (HTTP 404).'])
-    expect(await start(new Error('timed out'))).toEqual([true, 'Couldn’t start the shared server: the backend didn’t answer (timed out).'])
+    expect(await start(undefined)).toEqual([false, 'Couldn’t start the shared server: the backend has no route to start it (HTTP 404).'])
+    expect(await start(new Error('timed out'))).toEqual([false, 'Studio couldn’t tell whether the shared server started: the backend didn’t answer (timed out).'])
+    expect(await start({ body: { outcome: 'gone fishing' } })).toEqual([false, 'Studio couldn’t tell whether the shared server started: the backend’s answer wasn’t one Studio knows.'])
   })
 
   it('stops and starts nothing on Private, nor where the environment chose the engine', async () => {
     const priv = setUp({ saved: 'private' })
-    expect((await priv.call('studio:shared-stop')).stopped).toBe(false)
+    expect((await priv.call('studio:shared-stop')).message).toBe('')
     const env = setUp({ env: { FORNAX_STUDIO_ENGINE: 'shared' } })
-    expect((await env.call('studio:shared-stop')).stopped).toBe(false)
+    expect((await env.call('studio:shared-start')).message).toBe('')
     expect([...priv.asked, ...env.asked]).toEqual([])
   })
 
@@ -356,7 +294,7 @@ describe('serverChoice', () => {
     expect(starts).toEqual([])
     expect(sent.at(-1)[1]).toMatchObject({ busy: true, message: 'Stopping the shared server…' })
     answer(STOPPED)
-    expect(await stop).toMatchObject({ busy: true, stopped: true, message: 'Stopped the shared server (pid 4242).' })
+    expect(await stop).toMatchObject({ busy: true, message: 'Stopped the shared server (pid 4242).' })
     expect(plain(await change)).toEqual(at({ choice: 'private', engine: 'studio', message: 'Now using Studio’s own server' }))
     expect(starts).toEqual([{ FORNAX_STUDIO_ENGINE: 'studio' }])
     expect(sent.at(-1)[1].busy).toBe(false)

@@ -519,11 +519,11 @@ ipcMain.handle('studio:hub-token-save', async (event, token) => {
  * at once; and Memory's Stop server and Start server, which the backend does (fornax4j#1384), asked here with the launch's
  * secret. This process owns that state and sends it to every window on Studio's page (server-choice.cjs).
  */
-// The backend's routes, with the launch's secret: Stop and Start, and whether it holds off the shared server now, read
-// when a Stop or Start ended without Studio hearing how.
+// The backend's routes, with the launch's secret: Stop and Start. Whether the shared server is stopped is the backend's
+// alone, which each window reads in its placement.
 const backendRoute = backendRoutes({ url: backendUrl, secret: SECRET });
 const studioWindows = () => BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win.webContents.getURL().startsWith(`${URL}/`));
-const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend, post: backendRoute.post, held: backendRoute.held, windows: studioWindows });
+const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend, post: backendRoute.post, windows: studioWindows });
 
 // The key other apps use, for Settings: the page learns whether there is one and can copy it, never read it.
 serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });

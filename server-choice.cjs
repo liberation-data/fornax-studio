@@ -12,7 +12,11 @@
 //
 // Stop server and Start server are the backend's (fornax4j#1384): POST /api/server/stop puts its shared engine in
 // join-only mode, so nothing Studio asks starts the server again, then stops the server; POST /api/server/start ends that
-// and connects. The backend holds itself, so the app only asks it, with the launch's secret, and says what it answered.
+// and connects. The backend holds itself, and is the one source of whether the shared server is stopped (GET
+// /api/placement's `stopped`, which each window reads afresh on every change): the app only asks it, with the launch's
+// secret, and says what it answered. It keeps no copy of that state, which a late answer or a backend started again would
+// leave wrong; it keeps only what it owns: the choice (its saved file), the engine it started the backend with, whether a
+// change is under way, and what the last change said.
 const fs = require('fs');
 const path = require('path');
 
@@ -74,18 +78,23 @@ const NO_STOP_ROUTE = 'This Studio’s backend can’t stop the shared server ye
 /** Said when the backend has no start route: plainly, the 404 it answered. */
 const NO_START_ROUTE = 'the backend has no route to start it (HTTP 404).';
 
-/** What Stop server says the backend did: its outcome, with the reason when it couldn't stop the server. */
+/**
+ * What Stop server says the backend did: its outcome, with the reason when it couldn't stop the server; or, when Studio
+ * didn't hear how it ended, that it can't tell (the page's own read of the placement then shows whether it stopped).
+ */
 function stopWords({ outcome, pid, reason }) {
   if (outcome === 'stopped') return `Stopped the shared server${pid ? ` (pid ${pid})` : ''}.`;
   if (outcome === 'not_running') return 'The shared server wasn’t running.';
+  if (outcome === UNHEARD) return `Studio couldn’t tell whether the shared server stopped: ${reason}`;
   return `Couldn’t stop the shared server: ${reason}`;
 }
 
-/** What Start server says the backend did. */
+/** What Start server says the backend did, or that Studio can't tell. */
 function startWords({ outcome, reason }) {
   if (outcome === 'started') return 'Started the shared server.';
   if (outcome === 'found') return 'The shared server was running already. Studio uses it again.';
   if (outcome === 'joined') return 'Studio joined the shared server again.';
+  if (outcome === UNHEARD) return `Studio couldn’t tell whether the shared server started: ${reason}`;
   return `Couldn’t start the shared server: ${reason}`;
 }
 
@@ -95,71 +104,63 @@ function switchedWords(engine, failed) {
   return engine === 'shared' ? 'Now using the shared server' : 'Now using Studio’s own server';
 }
 
+/** A route's outcome when Studio didn't hear how it ended: no answer, a timeout, an error, or an answer it doesn't know. */
+const UNHEARD = 'unheard';
+/** A route's outcome when the backend has none (a 404). */
+const MISSING = 'missing';
+
 /**
  * One of the backend's routes, asked by `post` (main.cjs's: POST to the backend with the launch's secret, answering a
- * fetch Response), and its JSON answer when it is one of `outcomes`; else, as `{outcome: fallback, reason}`, why not.
- * A 404 is a backend without the route, which `missing` says. `unsure` marks a route that may have run without Studio
- * hearing how (no answer, a timeout, an error, an answer Studio doesn't know), so the caller asks the backend after.
+ * fetch Response), and its JSON answer when it is one of `outcomes`; else, as `{outcome, reason}`, why not: MISSING for a
+ * 404, a backend without the route, which `missing` says; UNHEARD for a route that may have run without Studio hearing how.
  */
-async function ask(post, route, outcomes, fallback, missing) {
+async function ask(post, route, outcomes, missing) {
   let res;
   try {
     res = await post(route);
   } catch (error) {
-    return { outcome: fallback, pid: null, reason: `the backend didn’t answer (${error?.message ?? String(error)}).`, unsure: true };
+    return { outcome: UNHEARD, pid: null, reason: `the backend didn’t answer (${error?.message ?? String(error)}).` };
   }
-  if (res.status === 404) return { outcome: fallback, pid: null, reason: missing };
+  if (res.status === 404) return { outcome: MISSING, pid: null, reason: missing };
   const body = await res.json().catch(() => null);
-  if (!res.ok) return { outcome: fallback, pid: null, reason: body?.error ?? `the backend answered HTTP ${res.status}.`, unsure: true };
-  if (!outcomes.includes(body?.outcome)) return { outcome: fallback, pid: null, reason: 'the backend’s answer wasn’t one Studio knows.', unsure: true };
+  if (!res.ok) return { outcome: UNHEARD, pid: null, reason: body?.error ?? `the backend answered HTTP ${res.status}.` };
+  if (!outcomes.includes(body?.outcome)) return { outcome: UNHEARD, pid: null, reason: 'the backend’s answer wasn’t one Studio knows.' };
   return { outcome: body.outcome, pid: Number.isInteger(body.pid) ? body.pid : null, reason: typeof body.reason === 'string' ? body.reason : '' };
 }
 
 /**
  * The backend's routes the choice asks, each with the launch's secret (none in development) and a time limit, at the
- * backend `url()` names now: `post(route)` answers the fetch Response (Stop server and Start server may take a while);
- * `held()`, GET /api/placement's `stopped`, whether the backend holds off the shared server now: true or false only as
- * it says so, else null (any status but 200, a body that isn't JSON, no `stopped`, or one that isn't true or false).
+ * backend `url()` names now: `post(route)` answers the fetch Response (Stop server and Start server may take a while).
  */
-function backendRoutes({ url, secret = null, fetch = globalThis.fetch, postWaitMs = 120_000, readWaitMs = 5000 }) {
-  const call = (route, method, ms) => fetch(`${url()}${route}`, {
-    method,
-    headers: secret ? { 'x-fornax-studio-secret': secret } : {},
-    signal: AbortSignal.timeout(ms),
-  });
+function backendRoutes({ url, secret = null, fetch = globalThis.fetch, postWaitMs = 120_000 }) {
   return {
-    post: route => call(route, 'POST', postWaitMs),
-    held: async () => {
-      const res = await call('/api/placement', 'GET', readWaitMs);
-      if (!res.ok) return null;
-      const stopped = (await res.json().catch(() => null))?.stopped;
-      return typeof stopped === 'boolean' ? stopped : null;
-    },
+    post: route => fetch(`${url()}${route}`, {
+      method: 'POST',
+      headers: secret ? { 'x-fornax-studio-secret': secret } : {},
+      signal: AbortSignal.timeout(postWaitMs),
+    }),
   };
 }
 
 /**
- * The choice, the shared server's state, and the IPC Settings and Memory's Server area use, owned here.
+ * The choice, and the IPC Settings and Memory's Server area use, owned here.
  *
  * - `restart` starts the backend again with what is chosen now (main.cjs's; it rejects when that start fails, or can't be
- *   made). `post(route)` asks the backend a route, with the launch's secret. `held()` reads whether the backend holds off
- *   the shared server now (GET /api/placement's `stopped`), or null when it can't say: asked when Stop server or Start
- *   server ended without Studio hearing how, so `stopped` is the backend's. `windows()` are the windows on Studio's page,
+ *   made). `post(route)` asks the backend a route, with the launch's secret. `windows()` are the windows on Studio's page,
  *   each sent the state as it changes.
- * - The state: `{choice, engine, by, stopped, busy, message}`: what is chosen; the engine the backend runs and who chose
- *   it; whether the shared server is stopped (Stop server put the backend in join-only mode); whether a change is under
- *   way, in either window; and what the last change said. `seq` counts changes, so a window keeps the newest.
+ * - The state: `{choice, engine, by, busy, message}`: what is chosen; the engine the backend runs and who chose it;
+ *   whether a change is under way, in either window; and what the last change said. `seq` counts changes, so a window
+ *   keeps the newest, and reads the backend's placement again, which alone says whether the shared server is stopped.
  * - Each IPC answers that state, or null when refused (not Studio's page, not a choice). One change at a time: a second
  *   waits for the first, and the state is busy until every change asked is over.
  */
-function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart, post, held = async () => null, windows = () => [] }) {
+function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart, post, windows = () => [] }) {
   let choice = savedChoice(dir);
-  let stopped = false;
   let pending = 0;
   let message = '';
   let seq = 0;
   const current = () => engineFor({ env, choice });
-  const state = () => ({ choice, ...current(), stopped, busy: pending > 0, message, seq });
+  const state = () => ({ choice, ...current(), busy: pending > 0, message, seq });
   const changed = () => {
     seq += 1;
     const snapshot = state();
@@ -194,8 +195,6 @@ function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart, po
     queue = next;
     return next;
   };
-  /** Whether the backend holds off the shared server, by its own word; null when it can't say. */
-  const heldNow = () => Promise.resolve().then(held).then(h => (typeof h === 'boolean' ? h : null), () => null);
   const sharedHere = () => {
     const { engine, by } = current();
     return engine === 'shared' && by === 'settings';
@@ -226,49 +225,29 @@ function serverChoice({ dir, env = process.env, ipcMain, fromStudio, restart, po
       } catch (error) {
         failed = error?.message ?? String(error);
       }
-      // A backend started again starts out of join-only mode, and Private leaves the shared server as it is.
-      stopped = false;
       say(switchedWords(engine, failed));
     });
   });
 
-  // Stop server: the backend holds itself off the shared server (join-only), then stops it.
+  // Stop server: the backend holds itself off the shared server (join-only), then stops it. Asked twice, it answers
+  // not_running; whether it is stopped is the backend's to say, in its placement.
   ipcMain.handle('studio:shared-stop', event => {
     if (!fromStudio(event)) return null;
     return inTurn(async () => {
-      if (!sharedHere() || stopped) return;
+      if (!sharedHere()) return;
       say('Stopping the shared server…');
-      const result = await ask(post, '/api/server/stop', ['stopped', 'not_running', 'could_not_stop'], 'could_not_stop', NO_STOP_ROUTE);
-      // Not heard how it went (a timeout, say): the backend may have held off, and stopped it, all the same.
-      if (result.unsure && (await heldNow()) === true) {
-        stopped = true;
-        return say(`The shared server is stopped, though Studio didn’t hear the backend’s answer: ${result.reason}`);
-      }
-      // Gone, the backend stays join-only; one it couldn't stop still runs, and the backend left join-only for it.
-      stopped = result.outcome !== 'could_not_stop';
-      say(stopWords(result));
+      say(stopWords(await ask(post, '/api/server/stop', ['stopped', 'not_running', 'could_not_stop'], NO_STOP_ROUTE)));
     });
   });
 
-  // Start server: the backend ends join-only, and joins the shared server, or starts it.
+  // Start server: the backend ends join-only, and joins the shared server, or starts it. Asked when not stopped, it
+  // answers joined.
   ipcMain.handle('studio:shared-start', event => {
     if (!fromStudio(event)) return null;
     return inTurn(async () => {
-      if (!sharedHere() || !stopped) return;
+      if (!sharedHere()) return;
       say('Starting the shared server…');
-      const result = await ask(post, '/api/server/start', ['started', 'found', 'joined', 'could_not_start'], null, NO_START_ROUTE);
-      if (result.outcome === null) {
-        // Not heard how it went: the backend may have left join-only all the same, which it says, so the next request
-        // joins the server, or starts it. Else it is as it was, join-only.
-        if (result.unsure && (await heldNow()) === false) {
-          stopped = false;
-          return say(`Studio didn’t hear whether the shared server started (${result.reason.replace(/\.$/, '')}). Studio’s next request joins it, or starts it.`);
-        }
-        return say(`Couldn’t start the shared server: ${result.reason}`);
-      }
-      // The backend left join-only, whether or not it could start the server: the next request tries again.
-      stopped = false;
-      say(startWords(result));
+      say(startWords(await ask(post, '/api/server/start', ['started', 'found', 'joined', 'could_not_start'], NO_START_ROUTE)));
     });
   });
 

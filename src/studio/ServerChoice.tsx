@@ -6,6 +6,7 @@ import type { RefObject } from 'react'
 import { loadStatus } from './api'
 import type { Kind, Model, Placement } from './api'
 import { OtherApps } from './OtherApps'
+import { usePlacement } from './usePlacement'
 
 /** Settings → Server's choice (fornax-studio#338): the shared Fornax4j server, opt-in, or Studio's own, private to it, the default. */
 export type Choice = 'shared' | 'private'
@@ -14,14 +15,14 @@ export type Choice = 'shared' | 'private'
  * Where models run, as the desktop app keeps it (server-choice.cjs), which owns it and sends it to every window as it
  * changes: what is chosen; the engine the backend runs (`shared`, `studio`, or `server`, a server inside it, which only
  * FORNAX_STUDIO_ENGINE chooses now); who chose that: the choice, FORNAX_STUDIO_ENGINE (which wins), or FORNAX_SERVER (a
- * server elsewhere); whether Stop server stopped the shared server; whether a change is under way, from either window;
- * what the last change said; and `seq`, which counts changes.
+ * server elsewhere); whether a change is under way, from either window; what the last change said; and `seq`, which
+ * counts changes. Whether the shared server is stopped isn't here: it is the backend's, in its placement
+ * ({@link stoppedIn}), which a window reads again on each change.
  */
 export interface ServerChoiceState {
   choice: Choice
   engine: 'shared' | 'studio' | 'server'
   by: 'settings' | 'environment' | 'fornax-server'
-  stopped: boolean
   busy: boolean
   message: string
   seq: number
@@ -88,8 +89,14 @@ export function focusBack(to: { focus(options?: FocusOptions): void } | null | u
   if (!active || active === page) to?.focus({ preventScroll: true })
 }
 
-/** Whether the backend runs on the shared server now: chosen, and not stopped by Stop server. */
-export const onShared = (s: ServerChoiceState): boolean => s.engine === 'shared' && !s.stopped
+/**
+ * Whether the backend's placement says the shared server is stopped (Stop server holds the backend off it): only when it
+ * says `stopped: true`; absent, false, or a placement not read (undefined) or that can't be (null), it isn't.
+ */
+export const stoppedIn = (placement: Placement | null | undefined): boolean => placement?.stopped === true
+
+/** Whether the backend runs on the shared server now: chosen, and not stopped by Stop server, as the placement says. */
+export const onShared = (s: ServerChoiceState, stopped: boolean): boolean => s.engine === 'shared' && !stopped
 
 /** What a model's running work is called, by its kind: "the running video". */
 const WORK: Partial<Record<Kind, string>> = {
@@ -139,22 +146,23 @@ const asking = (to: Choice, message: string): Ask =>
 
 /**
  * The question to ask before switching from `state`, or null to switch at once. Where the environment chooses, or on a
- * shared server that is stopped, nothing runs that would be lost. When `load` can't say what runs, it asks, saying so.
+ * shared server that is stopped (`stopped`, as the placement says), nothing runs that would be lost. When `load` can't
+ * say what runs, it asks, saying so.
  */
-export function askBefore(to: Choice, state: ServerChoiceState, load: () => Promise<readonly Model[]>): Promise<Ask | null> {
-  if (state.by !== 'settings' || (state.engine === 'shared' && state.stopped)) return Promise.resolve(null)
-  const fromShared = onShared(state)
+export function askBefore(to: Choice, state: ServerChoiceState, stopped: boolean, load: () => Promise<readonly Model[]>): Promise<Ask | null> {
+  if (state.by !== 'settings' || (state.engine === 'shared' && stopped)) return Promise.resolve(null)
+  const fromShared = onShared(state, stopped)
   return load().then(
     models => switchAsk(to, fromShared, whatGoes(fromShared, models)),
     () => asking(to, `Studio couldn’t check what is loaded or running. Switching may ${fromShared ? 'stop work Studio is running' : 'unload models and stop work'}.`),
   )
 }
 
-/** Who chose what runs, when it isn't this choice. */
-export function choiceNote(s: ServerChoiceState): string | null {
+/** Who chose what runs, when it isn't this choice; or that the shared server is stopped (`stopped`, as the placement says). */
+export function choiceNote(s: ServerChoiceState, stopped: boolean): string | null {
   if (s.by === 'environment') return 'FORNAX_STUDIO_ENGINE chooses where models run when Studio starts, and wins over this choice, which is kept for when it is unset.'
   if (s.by === 'fornax-server') return 'Studio runs its models on the Fornax4j server FORNAX_SERVER names, so this choice has no effect while that is set.'
-  if (s.engine === 'shared' && s.stopped) return 'The shared server is stopped. Start it with Start server in Memory.'
+  if (s.engine === 'shared' && stopped) return 'The shared server is stopped. Start it with Start server in Memory.'
   return null
 }
 
@@ -173,11 +181,13 @@ const OPTIONS: { value: Choice; label: string; description: string }[] = [
  * Settings → Server: in the desktop app, where models run, Shared or Private, taking effect at once (the app starts the
  * backend again with the other engine), after asking first when a loaded model or running work would go. With a server
  * inside the backend (FORNAX_STUDIO_ENGINE=server), its address and key for other apps ({@link OtherApps}). In a browser
- * there is no choice, only that address, when such a server runs. It shows the desktop app's state, and keeps none.
+ * there is no choice, only that address, when such a server runs. It shows the desktop app's state, and keeps none;
+ * whether the shared server is stopped it reads in the backend's placement, as it opens and on each change.
  */
 export function ServerSettings({ placement }: { placement: Placement | null }) {
   const native = typeof window !== 'undefined' ? window.studioNative : undefined
   const state = useServerChoice()
+  const stopped = stoppedIn(usePlacement(state?.seq))
   const [asking, setAsking] = useState<{ to: Choice; ask: Ask } | null>(null)
   // Not disabled while what runs is read, so that the alert finds focus on the card to give it back to.
   const checking = useRef(false)
@@ -192,22 +202,23 @@ export function ServerSettings({ placement }: { placement: Placement | null }) {
   const choose = (to: Choice) => {
     if (!state || to === state.choice || state.busy || checking.current) return
     checking.current = true
-    askBefore(to, state, () => loadStatus().then(s => s.models)).then(ask => {
+    askBefore(to, state, stopped, () => loadStatus().then(s => s.models)).then(ask => {
       checking.current = false
       if (ask) setAsking({ to, ask })
       else go(to)
     })
   }
   return (
-    <ServerSettingsView panel={panel} state={state} placement={placement} desktop={!!native?.serverChoice} asking={asking?.ask ?? null}
+    <ServerSettingsView panel={panel} state={state} stopped={stopped} placement={placement} desktop={!!native?.serverChoice} asking={asking?.ask ?? null}
       onChoose={choose} onCancel={() => setAsking(null)} onConfirm={() => asking && go(asking.to)} />
   )
 }
 
 /** Settings → Server as the state says it: the cards, disabled while a change is under way, what it said, and the question. */
-export function ServerSettingsView({ panel, state, placement, desktop, asking, onChoose, onCancel, onConfirm }: {
+export function ServerSettingsView({ panel, state, stopped, placement, desktop, asking, onChoose, onCancel, onConfirm }: {
   panel?: RefObject<HTMLDivElement | null>
   state: ServerChoiceState | null
+  stopped: boolean
   placement: Placement | null
   desktop: boolean
   asking: Ask | null
@@ -215,7 +226,7 @@ export function ServerSettingsView({ panel, state, placement, desktop, asking, o
   onCancel(): void
   onConfirm(): void
 }) {
-  const note = state && choiceNote(state)
+  const note = state && choiceNote(state, stopped)
   return (
     <div ref={panel} className="desk-text-small studio-other-apps">
       {state && (
