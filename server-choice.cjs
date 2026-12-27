@@ -105,7 +105,7 @@ function startWords({ outcome, reason }) {
  * none (inside a closing quote or bracket counts); a full stop alone when there is no reason.
  */
 const because = reason => {
-  const words = reason.trim();
+  const words = typeof reason === 'string' ? reason.trim() : '';
   if (!words) return '.';
   return /[.!?…]["'”’)\]]*$/.test(words) ? `: ${words}` : `: ${words}.`;
 };
