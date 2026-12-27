@@ -6,45 +6,57 @@ import type { ReactNode, TextareaHTMLAttributes } from 'react'
 import type { Kind, Model, PickedKind } from './api'
 import { timeLeft } from './downloads'
 import { bytes, seconds } from './format'
-import { pickerEmpty, sizeWords, unavailableWords } from './modelList'
+import { NOT_AVAILABLE_NOW, pickerEmpty, sizeWords, unavailableWords } from './modelList'
 import { useStudio } from './state'
-import { featureUse, usePlacement } from './usePlacement'
+import { featureUse, REREAD_MS, usePlacement } from './usePlacement'
+import { heldReason, VIDEO_NEEDS_PRIVATE } from './modelActions'
+import { useServerChoice } from './ServerChoice'
 import { transcriptionTraits } from './transcription'
 
 /**
  * The model a window uses, chosen from those of its kind in the cache: the loaded ones first, lit green (amber while
  * loading), then the rest in their order; one not downloaded in full is listed, dimmed. The chosen model's light is on
  * the button, and beside it its state in words: loaded, loading, or that it loads when the window next asks it for
- * something.
+ * something. Where models run now holds the kind back (`held`, the window's useServerMode's: video on the shared
+ * server), its models are still listed, each unavailable, saying why, and none is chosen: the button says they aren't
+ * available now, with no state beside it.
  */
-export function ModelPicker({ kind, disabled }: { kind: PickedKind; disabled?: boolean }) {
+export function ModelPicker({ kind, disabled, held = null }: { kind: PickedKind; disabled?: boolean; held?: string | null }) {
   const { status, chosen, choose, pending } = useStudio()
   const models = pickerOrder((status?.models ?? []).filter(m => m.kind === kind), pending)
-  const current = chosen(kind)
+  const current = held === null ? chosen(kind) : null
   return (
-    <div className="studio-picker">
+    <div className="studio-picker" data-held={held !== null || undefined}>
       <PopUpButton
         label="Model"
         labelHidden
         size="small"
         disabled={disabled || models.length === 0}
-        placeholder={pickerEmpty(status)}
+        placeholder={held !== null && models.length > 0 ? NOT_AVAILABLE_NOW : pickerEmpty(status)}
         value={current?.id ?? null}
         onChange={id => choose(kind, id)}
-        options={models.map(m => {
-          const light = LIGHT[modelState(m, pending.has(m.id))]
-          return {
-            value: m.id,
-            label: m.name,
-            description: m.available ? pickerDetail(m, pending.has(m.id)) : unavailableWords(m),
-            icon: light && <Led color={light} />,
-            disabled: !m.available,
-          }
-        })}
+        options={pickerOptions(models, pending, held)}
       />
       {current && <ChosenState model={current} pending={pending.has(current.id)} kind={kind} />}
     </div>
   )
+}
+
+/**
+ * The picker's options: each model with its light and its detail, or, where it can't be chosen, why: one not downloaded
+ * in full, or every one while where models run now holds the kind back (`held`).
+ */
+export function pickerOptions(models: readonly Model[], pending: ReadonlySet<string>, held: string | null = null) {
+  return models.map(m => {
+    const light = LIGHT[modelState(m, pending.has(m.id))]
+    return {
+      value: m.id,
+      label: m.name,
+      description: !m.available ? unavailableWords(m) : held ?? pickerDetail(m, pending.has(m.id)),
+      icon: light && <Led color={light} />,
+      disabled: !m.available || held !== null,
+    }
+  })
 }
 
 /** Where a model stands, for the picker: in memory, on its way, or only on disk. */
@@ -165,9 +177,11 @@ export type ServerModeFeature = 'image' | 'song' | 'video' | 'transcription'
 
 /**
  * What a window says when the placement has its feature unsupported with a server: the server may list and load its models,
- * for its other apps, but Studio doesn't run the work there yet, and never runs it on this computer instead.
+ * for its other apps, but Studio doesn't run the work there yet, and never runs it on this computer instead. On the
+ * shared server, video says to switch to Private (modelActions' VIDEO_NEEDS_PRIVATE, until fornax4j#1206).
  */
-export function serverModeWords(feature: ServerModeFeature, server: string | null): string {
+export function serverModeWords(feature: ServerModeFeature, server: string | null, shared = false): string {
+  if (feature === 'video' && shared) return VIDEO_NEEDS_PRIVATE
   return `Studio doesn’t make ${RUNS[feature]} on ${server ?? 'a server'} yet. In Models, you can still load and pin its models there for the server’s other apps.`
 }
 
@@ -175,16 +189,28 @@ export function serverModeWords(feature: ServerModeFeature, server: string | nul
 export interface ServerMode {
   unsupported: boolean
   server: string | null
+  /** Whether that server is the shared one (Settings → Server: Shared). */
+  shared: boolean
+  /** Why the window's models can't run now, for its picker (modelActions' heldReason), or null where they can. */
+  held: string | null
   /** The server the window's work runs on, where the placement runs it there (fornax-studio#143); null where it runs here. */
   on: string | null
 }
 
-/** Whether `feature` is unsupported with the server the placement names (the window then runs nothing), or runs there. */
+/**
+ * Whether `feature` is unsupported with the server the placement names (the window then runs nothing), or runs there.
+ * The placement is read as the window opens and again on each change of the desktop app's server choice (its `seq`),
+ * so a switch to Shared or back to Private shows at once; a read that can't be made (the backend starting again) is
+ * made again until one answers.
+ */
 export function useServerMode(feature: ServerModeFeature): ServerMode {
-  const placement = usePlacement()
+  const placement = usePlacement(useServerChoice()?.seq, undefined, REREAD_MS)
   const use = featureUse(placement, feature)
   const server = placement?.server ?? null
-  return { unsupported: use === 'unsupported', server, on: use === 'server' ? server ?? 'the server' : null }
+  return {
+    unsupported: use === 'unsupported', server, shared: placement?.shared === true, held: heldReason(placement, feature),
+    on: use === 'server' ? server ?? 'the server' : null,
+  }
 }
 
 /** Where a run's done says it ran, as a figure: the server's address, or nothing for this computer (or an older backend). */
@@ -192,9 +218,9 @@ export const ranOnFigure = (ranOn: string | null | undefined): (readonly [string
   ranOn && ranOn !== 'this computer' ? [['On', ranOn] as const] : []
 
 /** Said in front of a window whose feature the placement has unsupported with a server (the window's useServerMode). */
-export function ServerModeNotice({ feature, mode: { unsupported, server } }: { feature: ServerModeFeature; mode: ServerMode }) {
+export function ServerModeNotice({ feature, mode: { unsupported, server, shared } }: { feature: ServerModeFeature; mode: ServerMode }) {
   if (!unsupported) return null
-  return <p className="studio-stub" role="note"><strong>Not supported in server mode yet.</strong> {serverModeWords(feature, server)}</p>
+  return <p className="studio-stub" role="note"><strong>Not supported in server mode yet.</strong> {serverModeWords(feature, server, shared)}</p>
 }
 
 /** What a load said while a request waited for it. */

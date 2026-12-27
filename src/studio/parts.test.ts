@@ -2,7 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model, PickedKind, Status } from './api'
-import { ModelPicker, ServerModeNotice, chosenWords, loadEstimate, modelState, pickerDetail, pickerOrder, ranOnFigure, serverModeWords } from './parts'
+import { ModelPicker, ServerModeNotice, chosenWords, loadEstimate, modelState, pickerDetail, pickerOptions, pickerOrder, ranOnFigure, serverModeWords } from './parts'
+import { VIDEO_NEEDS_PRIVATE } from './modelActions'
 
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
@@ -107,10 +108,53 @@ describe('ModelPicker', () => {
   })
 })
 
+describe('ModelPicker, with its kind held back (fornax-studio#359)', () => {
+  it('chooses none, saying on the button that its models aren\'t available now, with no state beside it', () => {
+    const ltx = model('video:ltx', { kind: 'video', name: 'LTX-2.5' })
+    studio.current = { status: { models: [ltx] } as unknown as Status, chosen: () => ltx, choose: () => {}, pending: new Set() }
+    const held = renderToStaticMarkup(createElement(ModelPicker, { kind: 'video', held: VIDEO_NEEDS_PRIVATE }))
+    expect(held).toContain('data-held="true"')
+    expect(held).toContain('>Not available now<')
+    expect(held).not.toContain('role="status"')
+    expect(held).not.toMatch(/<button[^>]*class="desk-popup-button"[^>]*disabled/)
+    const free = renderToStaticMarkup(createElement(ModelPicker, { kind: 'video' }))
+    expect(free).toContain('>LTX-2.5<')
+    expect(free).not.toContain('Not available now')
+    expect(free).toContain('role="status"')
+  })
+})
+
+describe('pickerOptions (fornax-studio#359)', () => {
+  const video = (id: string, more: Partial<Model> = {}) => model(id, { kind: 'video', ...more })
+
+  it('lists every model of a kind held back, each unavailable, saying why', () => {
+    const options = pickerOptions([video('ltx'), video('ltx-distilled', { loaded: false })], new Set(), VIDEO_NEEDS_PRIVATE)
+    expect(options.map(o => o.value)).toEqual(['ltx', 'ltx-distilled'])
+    for (const o of options) {
+      expect(o.disabled).toBe(true)
+      expect(o.description).toBe(VIDEO_NEEDS_PRIVATE)
+    }
+  })
+
+  it('offers them, with their detail, where nothing holds the kind back', () => {
+    const [o] = pickerOptions([video('ltx')], new Set())
+    if (!o) throw new Error('no option')
+    expect(o.disabled).toBe(false)
+    expect(o.description).toBe(pickerDetail(video('ltx')))
+  })
+
+  it('still says a model is missing files before why the kind is held back', () => {
+    const [o] = pickerOptions([video('ltx', { available: false })], new Set(), VIDEO_NEEDS_PRIVATE)
+    if (!o) throw new Error('no option')
+    expect(o.disabled).toBe(true)
+    expect(o.description).toBe('Missing files: see Models')
+  })
+})
+
 describe('the server-mode notice', () => {
   const server = 'http://127.0.0.1:54154'
   const notice = (unsupported: boolean, srv: string | null = server) =>
-    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, server: srv, on: null } }))
+    renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'image', mode: { unsupported, server: srv, shared: false, held: null, on: null } }))
 
   it('says Studio does not make the work on the server yet, and that its models can still be loaded there for other apps', () => {
     expect(serverModeWords('image', server)).toBe(`Studio doesn’t make images on ${server} yet. In Models, you can still load and pin its models there for the server’s other apps.`)
@@ -118,6 +162,13 @@ describe('the server-mode notice', () => {
     expect(serverModeWords('video', server)).toContain('make videos on')
     expect(serverModeWords('transcription', server)).toContain('make transcripts on')
     expect(serverModeWords('image', null)).toContain('on a server yet')
+  })
+
+  it('on the shared server, says video runs on Studio’s own server for now, and to switch to Private (fornax-studio#359)', () => {
+    expect(serverModeWords('video', server, true)).toBe(VIDEO_NEEDS_PRIVATE)
+    expect(serverModeWords('image', server, true)).toContain('make images on')
+    const html = renderToStaticMarkup(createElement(ServerModeNotice, { feature: 'video', mode: { unsupported: true, server, shared: true, held: VIDEO_NEEDS_PRIVATE, on: null } }))
+    expect(html).toContain('Video runs on Studio’s own server for now. Switch to Private in Settings to make videos.')
   })
 
   it('is shown, as a note, only when the placement has the feature unsupported', () => {

@@ -184,7 +184,7 @@ export function ImageWindow() {
   const current = made[shown]
   const form = (
     <Pane label="Image settings" padded>
-      <ModelPicker kind="image" disabled={busy} />
+      <ModelPicker kind="image" disabled={busy} held={serverMode.held} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} />
       {upsampler && (
         <UpsampleField upsampler={upsampler} checked={wantsUpsample} onChange={setWantsUpsample} disabled={busy} server={serverMode.on}

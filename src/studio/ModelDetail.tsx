@@ -65,7 +65,7 @@ export function ModelDetail({ group, server, can, pending, failures, underway = 
   const first = group.models[0]
   const resident = group.models.reduce((n, m) => n + (m.residentBytes ?? 0), 0)
   // One primary in the detail (#262): the first kind that can load now; its other kinds' Load is outlined.
-  const primary = group.models.find(m => !m.loaded && !m.loading && !pending.has(m.id) && loadReason(m, server) === null)?.id
+  const primary = group.models.find(m => !m.loaded && !m.loading && !pending.has(m.id) && (can.held?.[m.kind] ?? loadReason(m, server)) === null)?.id
   return (
     <div className="studio-model-detail" aria-label={groupName(group)} role="region">
       <h3 className="studio-model-detail-title">
@@ -124,8 +124,10 @@ function KindRow({ m, several, primary, server, can, busy, failure, underway, ac
   underway: boolean
   act: DetailActions
 }) {
-  const s = listState(m, busy, server)
-  const reason = loadReason(m, server)
+  // held back where models run now (video on the shared server): listed, its Load off, and why said under it
+  const held = can.held?.[m.kind] ?? null
+  const s = listState(m, busy, server, held)
+  const reason = held ?? loadReason(m, server)
   const context = m.loaded || m.loading ? contextWords(m) : null
   const download = m.download ? modelDetail(m, server) : null
   const sizes = offersContext(m)

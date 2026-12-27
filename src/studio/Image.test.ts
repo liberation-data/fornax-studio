@@ -22,7 +22,7 @@ vi.mock('@liberation-data/desk/react', async original => {
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null,
-  useServerMode: () => ({ unsupported: false, server: place.server, on: place.server }) }))
+  useServerMode: () => ({ unsupported: false, server: place.server, shared: false, held: null, on: place.server }) }))
 vi.mock('./hosted', async original => ({ ...await original<object>(), isHosted: () => place.hosted }))
 vi.mock('./sse', async original => ({
   ...await original<object>(),

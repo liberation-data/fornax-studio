@@ -22,6 +22,8 @@ vi.mock('@liberation-data/desk/react', async original => {
   return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => (result: string) => finished.calls.push(result) }))
+// No desktop app's server choice here: the window's placement is read as it opens.
+vi.mock('./ServerChoice', () => ({ useServerChoice: () => null }))
 vi.mock('./sse', () => ({ postStream: async (_url: string, _body: unknown, onEvent: (e: unknown) => void) => stream.events.forEach(onEvent) }))
 vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
 

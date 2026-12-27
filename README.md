@@ -242,9 +242,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   models loaded here may hold together; empty is Automatic, the machine's as Fornax works it out, with its reason. It applies when Studio next starts, and `FORNAX_STUDIO_BUDGET_GB`
   wins over it. Load and Pin point here when a size is over it. **Server**, in the desktop app: where models run, as two cards. **Shared**, which is opt-in:
   on the Fornax4j server this user's apps share on this computer, which Studio joins, or starts with its own `fornax`
-  launcher where Fornax4j isn't installed, and which keeps running after Studio quits; video needs Private there.
+  launcher where Fornax4j isn't installed, and which keeps running after Studio quits; video needs Private there: the Video
+  window says so, and any video model listed there is shown not available now, saying why (fornax-studio#359).
   **Private**, the default: in Studio's own server, which only Studio uses, as before. A change takes effect at once: the app starts
   its backend again with the other engine and says so ("Now using the shared server", "Now using Studio's own server").
+  Every window's models follow at once, with no restart.
   When a model is loaded, or work is running, where Studio is switching away from, it asks first, naming what goes ("This
   will unload Qwen3 8B", "This will stop the running video"), with Cancel the default; when it can't check what is loaded or running, it asks too, and says so; the shared server keeps its models
   for the apps that use it. It replaces Other apps' switch, keeping its choice: on is Shared, off is Private.

@@ -189,7 +189,7 @@ export function TranscribeWindow() {
 
   const form = (
     <Pane label="Transcription settings" padded>
-      <ModelPicker kind="transcription" disabled={busy} />
+      <ModelPicker kind="transcription" disabled={busy} held={serverMode.held} />
       {hint && <p className="desk-text-small desk-text-muted">{hint}</p>}
       {cannot && <p className="desk-text-small desk-text-muted">{cannot}</p>}
       <LicenseNote model={model} />

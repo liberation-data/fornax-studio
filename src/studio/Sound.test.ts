@@ -16,6 +16,8 @@ vi.mock('react', async original => {
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./usePlacement', async original => ({ ...await original<object>(), usePlacement: () => undefined }))
+// No desktop app's server choice here: the window's placement is read as it opens.
+vi.mock('./ServerChoice', () => ({ useServerChoice: () => null }))
 vi.mock('./sse', () => ({
   postStream: async (_url: string, body: Record<string, unknown>, onEvent: (e: unknown) => void) => {
     stream.sent.push(body)

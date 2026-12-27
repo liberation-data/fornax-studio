@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { HOST_SERVER_OFF, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
+import { HOST_SERVER_OFF, VIDEO_NEEDS_PRIVATE, heldReason, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
 
 const SERVER = 'https://fornax.example:8443'
 const placement = (p: Partial<Placement> = {}): Placement => ({
@@ -79,5 +79,31 @@ describe('idleSpan (fornax-studio#140)', () => {
     expect(idleSpan({ ...onServer(15), placement: 'local', server: null })).toBeNull()
     expect(idleSpan(null)).toBeNull()
     expect(idleSpan(undefined)).toBeNull()
+  })
+})
+
+describe('heldReason and held kinds (fornax-studio#359)', () => {
+  const shared = (video = 'unsupported' as const) => placement({ server: 'http://127.0.0.1:54154', shared: true, features: { load: 'server', video, image: 'server' } })
+
+  it('holds video back on the shared server, saying to switch to Private', () => {
+    expect(heldReason(shared(), 'video')).toBe(VIDEO_NEEDS_PRIVATE)
+    expect(VIDEO_NEEDS_PRIVATE).toBe('Video runs on Studio’s own server for now. Switch to Private in Settings to make videos.')
+    expect(modelActions(shared(), false, 'http://127.0.0.1:54154')).toEqual({ load: true, pin: true, note: null, held: { video: VIDEO_NEEDS_PRIVATE } })
+  })
+
+  it('holds nothing back where the kind runs: here, a server that runs it, or before the placement answers', () => {
+    for (const p of [local(), placement({ shared: true, features: { load: 'server', video: 'server' as never } }), undefined, null]) {
+      expect(heldReason(p, 'video')).toBeNull()
+      expect(modelActions(p, false, null).held).toBeUndefined()
+    }
+    // kinds no window here runs, or whose work the placement doesn't name, are never held
+    expect(heldReason(shared(), 'chat')).toBeNull()
+    expect(heldReason(shared(), 'image')).toBeNull()
+  })
+
+  it('on a server that isn\'t the shared one, says Studio doesn\'t run the kind there yet, with no switch to suggest', () => {
+    const elsewhere = placement({ features: { load: 'server', video: 'unsupported' } })
+    expect(heldReason(elsewhere, 'video')).toBe(`Studio doesn’t run video models on ${SERVER} yet.`)
+    expect(heldReason(elsewhere, 'video')).not.toContain('Private')
   })
 })

@@ -294,7 +294,7 @@ export function VideoWindow() {
   const current = made[shown]
   const form = (
     <Pane label="Video settings" padded>
-      <ModelPicker kind="video" disabled={busy} />
+      <ModelPicker kind="video" disabled={busy} held={serverMode.held} />
       <TextArea label="Prompt" rows={5} value={prompt} onChange={e => setPrompt(e.target.value)} disabled={busy} help="What is seen, how the camera moves, and what is heard." />
       <div className="desk-field">
         <span className="desk-label">First frame</span>

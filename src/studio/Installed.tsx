@@ -39,7 +39,7 @@ export function Installed({ groups, server, actions, idle, act, files, setIds, e
   const [picked, pick] = useState<string | null>(null)
   // the first is shown until one is chosen, so the detail is never empty beside a list that isn't
   const group = chosenGroup(groups, picked) ?? groups[0] ?? null
-  const columns = useMemo(() => installedColumns(id => pending.has(id), id => failures.has(id), server), [pending, failures, server])
+  const columns = useMemo(() => installedColumns(id => pending.has(id), id => failures.has(id), server, actions.held), [pending, failures, server, actions.held])
   const unused = files ? unusable(files.rows, setIds) : []
   const list = (
     <Table
@@ -82,12 +82,13 @@ export function Installed({ groups, server, actions, idle, act, files, setIds, e
 }
 
 /** The installed list's columns: the state's light, the model (pinned, a stub, a failed load), its kinds and its size. */
-function installedColumns(busy: (id: string) => boolean, failed: (id: string) => boolean, server: string | null): Column<ModelGroup>[] {
+function installedColumns(busy: (id: string) => boolean, failed: (id: string) => boolean, server: string | null,
+  held: ModelActions['held']): Column<ModelGroup>[] {
   return [
     {
       key: 'state', header: <span className="studio-sr">State</span>, width: '2rem',
       render: g => {
-        const s = groupState(g, busy, server, failed)
+        const s = groupState(g, busy, server, failed, held)
         return <span className="studio-state" title={s.words}><Led color={s.color} label={s.words} /></span>
       },
     },

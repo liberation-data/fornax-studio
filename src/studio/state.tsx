@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { loadModel, loadStatus, pinModel, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
 import { finished as noteFinished, NONE, seen, settle } from './unseen'
+import { useServerChoice } from './ServerChoice'
 import type { Unseen } from './unseen'
 
 /**
@@ -126,6 +127,15 @@ export function useFinished(): (result: string) => void {
   return useCallback((result: string) => finished(here, result), [finished, here])
 }
 
+/**
+ * Calls `read` on each change of the desktop app's server choice (its `seq`), so what it reads follows a switch to Shared
+ * or back to Private at once, without waiting for the next poll or a restart. Nothing in a browser, where there is no choice.
+ */
+export function useOnServerChange(read: () => void): void {
+  const seq = useServerChoice()?.seq
+  useEffect(() => { if (seq !== undefined) read() }, [seq, read])
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -181,6 +191,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => { if (asking.current === 0) refresh() }, 3000)
     return () => window.clearInterval(timer)
   }, [refresh])
+  // And at once on each change of the desktop app's server choice: every list of models follows a switch.
+  useOnServerChange(refresh)
 
   const choose = useCallback((kind: Kind, id: string) => {
     setWanted(all => {
