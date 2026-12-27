@@ -119,6 +119,22 @@ describe('useChangePlacement', () => {
     expect(last).toEqual({ placement: again, known: true })
   })
 
+  it('reads again only every REREAD_MS while the backend can\'t answer, and never once the window has closed', async () => {
+    render()
+    api.reads[0]!.reject(new Error('connection refused'))
+    await settle()
+    vi.advanceTimersByTime(REREAD_MS - 1)
+    expect(api.reads, 'not before REREAD_MS').toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(api.reads).toHaveLength(2)
+    api.reads[1]!.reject(new Error('connection refused'))
+    await settle()
+    // The window closes with the next read waiting on its timer: React runs every effect's cleanup.
+    effects.forEach(e => e.cleanup?.())
+    vi.advanceTimersByTime(REREAD_MS * 3)
+    expect(api.reads).toHaveLength(2)
+  })
+
   it('makes no read again once the window has moved on to a newer change', async () => {
     render()
     api.reads[0]!.reject(new Error('connection refused'))
