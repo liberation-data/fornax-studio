@@ -72,3 +72,17 @@ describe('a model\'s group', () => {
     expect(groupsShown(all, [])).toEqual([])
   })
 })
+
+describe('a group held back where models run now (fornax-studio#359)', () => {
+  it('is listed as not available now, unlit, while its kind is held back', () => {
+    const g = groupModels([model('video:ltx')])[0]!
+    expect(groupState(g, () => false, 'http://127.0.0.1:54154', () => false, { video: 'Video runs on Studio’s own server for now.' }))
+      .toEqual({ color: 'off', words: 'Not available now' })
+    expect(groupState(g, () => false, null).words).toBe('In the cache')
+  })
+
+  it('still says missing files first', () => {
+    const g = groupModels([model('video:ltx', { available: false })])[0]!
+    expect(groupState(g, () => false, null, () => false, { video: 'held' }).words).toBe('Missing files')
+  })
+})

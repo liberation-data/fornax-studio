@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { loadModel, loadStatus, pinModel, unloadModel } from './api'
 import type { Kind, Model, Status } from './api'
 import { finished as noteFinished, NONE, seen, settle } from './unseen'
+import { useServerChoice } from './ServerChoice'
 import type { Unseen } from './unseen'
 
 /**
@@ -126,6 +127,32 @@ export function useFinished(): (result: string) => void {
   return useCallback((result: string) => finished(here, result), [finished, here])
 }
 
+/**
+ * Calls `read` on each change of the desktop app's server choice (its `seq`), so what it reads follows a switch to Shared
+ * or back to Private at once, without waiting for the next poll or a restart. Nothing in a browser, where there is no choice.
+ */
+export function useOnServerChange(read: () => void): void {
+  const seq = useServerChoice()?.seq
+  useEffect(() => { if (seq !== undefined) read() }, [seq, read])
+}
+
+/**
+ * Numbers reads as they start, and takes an answer only from one started after the last answer taken: a poll asked before
+ * a switch, answering after the read the switch made, doesn't put the old server's models back.
+ */
+export function inOrder(): { start(): number; take(read: number): boolean } {
+  let started = 0
+  let taken = 0
+  return {
+    start: () => ++started,
+    take: read => {
+      if (read < taken) return false
+      taken = read
+      return true
+    },
+  }
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -157,21 +184,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   // How many status requests are under way: the timer asks again only once the last has answered.
   const asking = useRef(0)
+  // An older read answering late is dropped (inOrder): the read a server switch made stands.
+  const [order] = useState(inOrder)
   const refresh = useCallback(() => {
     asking.current++
+    const read = order.start()
     loadStatus().then(
       s => {
+        if (!order.take(read)) return
         outage.answered()
         setStatus(s)
         setAsks(all => settleAsks(all, s.models))
         setProblem(null)
       },
       (e: unknown) => {
+        if (!order.take(read)) return
         const why = outage.failed(e instanceof Error ? e.message : String(e))
         if (why !== null) setProblem(why)
       },
     ).finally(() => { asking.current-- })
-  }, [outage])
+  }, [outage, order])
 
   useEffect(() => {
     setWanted(remembered())
@@ -181,6 +213,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => { if (asking.current === 0) refresh() }, 3000)
     return () => window.clearInterval(timer)
   }, [refresh])
+  // And at once on each change of the desktop app's server choice: every list of models follows a switch.
+  useOnServerChange(refresh)
 
   const choose = useCallback((kind: Kind, id: string) => {
     setWanted(all => {

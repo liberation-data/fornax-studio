@@ -55,12 +55,13 @@ const RANK = { red: 3, amber: 2, green: 1, off: 0 } as const
 /**
  * A group's light in the list, and what its tooltip says: the most pressing of its entries' (failed or missing, then
  * busy, then loaded, else off); the words are the one entry's, or each kind's where there are several. An entry whose
- * last Load, Unload or Pin `failed` is lit red, its state said with the failure (the detail says why).
+ * last Load, Unload or Pin `failed` is lit red, its state said with the failure (the detail says why); one of a kind
+ * `held` back where models run now is not available now.
  */
 export function groupState(g: ModelGroup, pending: (id: string) => boolean, server: string | null,
-  failed: (id: string) => boolean = () => false): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
+  failed: (id: string) => boolean = () => false, held: Partial<Record<Kind, string>> = {}): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
   const states = g.models.map(m => {
-    const s = listState(m, pending(m.id), server)
+    const s = listState(m, pending(m.id), server, held[m.kind] ?? null)
     return { kind: m.kind, ...(failed(m.id) ? { color: 'red' as const, words: `${s.words} · Failed` } : s) }
   })
   const color = states.reduce((a, s) => (RANK[s.color] > RANK[a] ? s.color : a), 'off' as keyof typeof RANK)

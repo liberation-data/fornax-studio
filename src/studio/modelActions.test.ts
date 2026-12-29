@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { HOST_SERVER_OFF, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
+import { HOST_SERVER_OFF, VIDEO_NEEDS_PRIVATE, VIDEO_OFF, heldReason, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
 
 const SERVER = 'https://fornax.example:8443'
 const placement = (p: Partial<Placement> = {}): Placement => ({
@@ -79,5 +79,55 @@ describe('idleSpan (fornax-studio#140)', () => {
     expect(idleSpan({ ...onServer(15), placement: 'local', server: null })).toBeNull()
     expect(idleSpan(null)).toBeNull()
     expect(idleSpan(undefined)).toBeNull()
+  })
+})
+
+describe('heldReason and held kinds (fornax-studio#359)', () => {
+  const shared = (video = 'unsupported' as const) => placement({ server: 'http://127.0.0.1:54154', shared: true, features: { load: 'server', video, image: 'server' } })
+
+  it('holds video back on the shared server, saying to switch to Private', () => {
+    expect(heldReason(shared(), 'video')).toBe(VIDEO_NEEDS_PRIVATE)
+    expect(VIDEO_NEEDS_PRIVATE).toBe('Video runs on Studio’s own server for now. Switch to Private in Settings to make videos.')
+    expect(modelActions(shared(), false, 'http://127.0.0.1:54154')).toEqual({ load: true, pin: true, note: null, held: { video: VIDEO_NEEDS_PRIVATE } })
+  })
+
+  it('holds nothing back where the kind runs: here, a server that runs it, or before the placement answers', () => {
+    for (const p of [local(), placement({ shared: true, features: { load: 'server', video: 'server' as never } }), undefined, null]) {
+      expect(heldReason(p, 'video')).toBeNull()
+      expect(modelActions(p, false, null).held).toBeUndefined()
+    }
+    // kinds no window here runs, or whose work the placement doesn't name, are never held
+    expect(heldReason(shared(), 'chat')).toBeNull()
+    expect(heldReason(shared(), 'image')).toBeNull()
+  })
+
+  it('on a server that isn\'t the shared one, says Studio doesn\'t run the kind there yet, with no switch to suggest', () => {
+    const elsewhere = placement({ features: { load: 'server', video: 'unsupported' } })
+    expect(heldReason(elsewhere, 'video')).toBe(`Studio doesn’t run video models on ${SERVER} yet.`)
+    expect(heldReason(elsewhere, 'video')).not.toContain('Private')
+  })
+
+  it('holds nothing back in Models but video on the shared server: elsewhere the window sends its models there to load for the server\'s other apps', () => {
+    const elsewhere = placement({ features: { load: 'server', video: 'unsupported', image: 'unsupported' } })
+    expect(modelActions(elsewhere, false, SERVER).held).toBeUndefined()
+    const sharedImage = placement({ shared: true, features: { load: 'server', video: 'server', image: 'unsupported' } })
+    expect(modelActions(sharedImage, false, SERVER).held).toBeUndefined()
+  })
+  it('holds video back on a server with it off (no ffmpeg), saying what to do, on the shared server and any other (fornax4j#1206)', () => {
+    expect(heldReason(shared('off' as never), 'video')).toBe(VIDEO_OFF)
+    expect(VIDEO_OFF).toBe('This server can’t make videos: it has no ffmpeg. Install ffmpeg where the server runs, or switch to Private in Settings.')
+    expect(modelActions(shared('off' as never), false, 'http://127.0.0.1:54154')).toEqual({ load: true, pin: true, note: null, held: { video: VIDEO_OFF } })
+    // a server the environment or Settings names: no Private to switch to, so the words don't suggest one
+    const elsewhere = placement({ features: { load: 'server', video: 'off' } })
+    expect(heldReason(elsewhere, 'video')).toBe(`${SERVER} can’t make videos: it has no ffmpeg. Install ffmpeg where the server runs.`)
+    expect(modelActions(elsewhere, false, SERVER).held).toEqual({ video: heldReason(elsewhere, 'video') })
+  })
+
+  it('keeps every other feature\'s off its own: loads off is the server managing its models, never a kind held back', () => {
+    const loadsOff = placement({ features: { load: 'off', video: 'server', image: 'off' as never } })
+    expect(modelActions(loadsOff, false, SERVER)).toEqual({ load: false, pin: false, note: `${SERVER} manages its own models: it is older than the routes Studio loads them through.` })
+    for (const kind of ['video', 'image', 'song', 'chat'] as const) expect(heldReason(loadsOff, kind)).toBeNull()
+    // and video off with no server (never sent) holds nothing back here
+    expect(heldReason(local(), 'video')).toBeNull()
   })
 })

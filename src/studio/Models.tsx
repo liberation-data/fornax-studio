@@ -30,6 +30,7 @@ import { defaultView, installedOf, modelsTabs } from './modelsTabs'
 import type { ModelsView } from './modelsTabs'
 import { useStudio } from './state'
 import { usePlacement } from './usePlacement'
+import { useServerChoice } from './ServerChoice'
 
 /** What the (+) beside the Models title does, its accessible name and its tooltip. */
 export const ADD_ANY = 'Add any model…'
@@ -128,10 +129,13 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
   const filesHere = !server && !hosted
   // What Installed lists, counts and searches; null until the status is read. The rest of the status is Get models' to offer.
   const installed = useMemo(() => status && installedOf(status.models, server !== null), [status, server])
-  // Read again when the polled status lists another place, so Get models follows a switch made while it is open.
+  // Read again when the polled status lists another place, so Get models follows a switch made while it is open, and
+  // on each change of the desktop app's server choice (its `seq`), so what it holds back follows a switch at once.
   // Read again for another server, and on Refresh: the same server may start taking loads, or change its idle span.
   const [placementAsked, askPlacement] = useState(0)
-  const placement = usePlacement(server, placementAsked)
+  const seq = useServerChoice()?.seq
+  // both counts only rise, so their sum moves whenever either does
+  const placement = usePlacement(server, placementAsked + (seq ?? 0))
   // Memoized: a server's downloads are a new object each time, and Get models reads the catalogue again when they change.
   const placed = useMemo(() => getModelsWhile(placement, hosted), [placement, hosted])
   const mode = getModels === undefined ? placed : getModels

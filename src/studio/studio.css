@@ -124,6 +124,8 @@ html, body { height: 100%; margin: 0; }
 .studio-picker > * { min-width: 0; }
 .desk-toolbar > .studio-picker { flex: 0 1 auto; min-width: 0; }
 .studio-picker-state { color: var(--desk-muted); }
+/* Held back, each option says why in a sentence: the list wraps it within a form pane, rather than running past its edge. */
+.studio-picker[data-held] .desk-popup-list { max-width: min(18rem, calc(100vw - 32px)); }
 .studio-model-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .studio-file-actions { display: inline-flex; gap: var(--desk-space-2); justify-content: flex-end; width: 100%; }
 .studio-model-detail {
@@ -289,6 +291,10 @@ html, body { height: 100%; margin: 0; }
 .studio-get-sheet { display: flex; flex-direction: column; gap: var(--desk-space-3); max-width: 36rem; }
 .studio-get-token { display: flex; flex-direction: column; gap: var(--desk-space-2); }
 .studio-get-token-actions { display: flex; gap: var(--desk-space-2); }
+/* Settings → Server and Memory's Server area (#338): their lines, the cards and the buttons on the Section's own 8 px,
+   with no paragraph margins between them, so what was said sits under what said it (HIG §2 Layout and spacing). */
+.studio-other-apps { display: flex; flex-direction: column; gap: var(--desk-space-2); }
+.studio-other-apps > p, .studio-server-words { margin: 0; }
 /* A wall's thumbnail in Settings' Background (#286): Desk fills the radio's picture square with it; its foot shows, where the glow is. */
 .studio-wall-thumb { object-position: 50% 100%; }
 

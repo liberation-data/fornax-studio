@@ -1,11 +1,14 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, videoPhase, videoRequest } from './Video'
+import { FirstFrameNote, LOW_FPS, VideoWindow, clipSize, cropped, firstFrameProblem, fpsHelp, framesAllowed, longClip, recipe, sizeAllowed, videoPace, videoPhase, videoRequest } from './Video'
+import { VIDEO_OFF } from './modelActions'
 import { sizeFor } from './pictures'
 
-const { studio, hooks, finished, stream } = vi.hoisted(() => ({
+const { studio, hooks, finished, stream, mode } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
+  // Where the window's work runs, as its useServerMode says: here, until a test says otherwise.
+  mode: { current: null as null | Record<string, unknown> },
   // What a window says it has finished, and the events its next request is answered with.
   finished: { calls: [] as string[] },
   stream: { events: [] as { event: string; data: unknown }[] },
@@ -22,8 +25,11 @@ vi.mock('@liberation-data/desk/react', async original => {
   return { ...desk, useWindowProgress: (p: never) => { if (!hooks.current) desk.useWindowProgress(p) } }
 })
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => (result: string) => finished.calls.push(result) }))
+// No desktop app's server choice here: the window's placement is read as it opens.
+vi.mock('./ServerChoice', () => ({ useServerChoice: () => null }))
 vi.mock('./sse', () => ({ postStream: async (_url: string, _body: unknown, onEvent: (e: unknown) => void) => stream.events.forEach(onEvent) }))
-vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null }))
+const HERE = { unsupported: false, off: false, server: null, shared: false, held: null, on: null }
+vi.mock('./parts', async original => ({ ...await original<object>(), ModelPicker: () => null, StubNotice: () => null, useServerMode: () => mode.current ?? HERE }))
 
 const form = {
   prompt: ' a fornax at dusk ', image: null, width: 672, height: 448, frames: 49, fps: 24, steps: 8, cfg: 1, seed: '', twoStage: true, audio: true,
@@ -69,6 +75,25 @@ describe('video form', () => {
     expect(videoPhase({ step: 1, steps: 3, secondsPerStep: 1, stage: 2, stages: 2 }, 'generating')).toBe('Refine at twice the size: step 1 of 3')
     expect(videoPhase({ step: 5, steps: 20, secondsPerStep: 1, stage: 1, stages: 1 }, 'generating')).toBe('Step 5 of 20')
     expect(videoPhase({ step: 3, steps: 3, secondsPerStep: 1, stage: 2, stages: 2 }, 'encoding')).toBe('Making the .mp4…')
+  })
+
+  it('says how many clips one waits behind on a server, or that it waits, where the server doesn\'t say (fornax4j#1206)', () => {
+    // the server's place in line is from 1, the next, and counts only the waiting ones (fornax4j's VideoJobs): the clip
+    // being made is ahead of them too, so place 2 has two clips ahead of it
+    expect(videoPhase(null, 'queued', 1)).toBe('Next in line on the server…')
+    expect(videoPhase(null, 'queued', 2)).toBe('Waiting behind 2 other clips on the server…')
+    expect(videoPhase(null, 'queued', 4)).toBe('Waiting behind 4 other clips on the server…')
+    expect(videoPhase(null, 'queued', 0)).toBe('Waiting for its turn on the server…')
+    expect(videoPhase(null, 'queued', null)).toBe('Waiting for its turn on the server…')
+    expect(videoPhase(null, 'queued')).toBe('Waiting for its turn on the server…')
+  })
+
+  it('says the pace and the time left where each is known: a server times no step before its second (fornax4j#1206)', () => {
+    const p = { step: 2, steps: 8, stage: 1, stages: 2 }
+    expect(videoPace({ ...p, secondsPerStep: 1.5 })).toBe('1.50 s a step')
+    expect(videoPace({ ...p, secondsPerStep: 1.5, remainingSeconds: 12 })).toBe('1.50 s a step, about 12.0 s to go')
+    expect(videoPace({ ...p, secondsPerStep: null, remainingSeconds: 12 })).toBe('About 12.0 s to go')
+    expect(videoPace({ ...p, secondsPerStep: null, remainingSeconds: null })).toBe('')
   })
 })
 
@@ -187,6 +212,42 @@ describe('the Video window', () => {
   it('has one pass only, with its steps and guidance, for a model with no two-stage', () => {
     const html = draw({ twoStage: false, cfgFixed: false })
     for (const shown of ['Guidance', 'Steps', 'Not for this model']) expect(html).toContain(shown)
+  })
+
+  describe('on a server (fornax4j#1206)', () => {
+    const server = 'http://127.0.0.1:54154'
+    afterEach(() => { mode.current = null })
+    const generate = (html: string) => html.match(/<button[^>]*>Generate<\/button>/)?.[0] ?? ''
+    const twoStage = (html: string) => html.match(/<input[^>]*type="checkbox"[^>]*>(?=(?:(?!<input).)*Two-stage)/s)?.[0] ?? ''
+
+    it('runs there, Two-stage held to the set\'s own recipe, and says so', () => {
+      mode.current = { ...HERE, server, shared: true, on: server }
+      const html = draw({ twoStage: true })
+      expect(html).toContain('The server uses the set’s own recipe.')
+      expect(twoStage(html)).toMatch(/disabled/)
+      expect(twoStage(html)).toMatch(/checked/)
+      expect(generate(html)).not.toMatch(/disabled/)
+      expect(html).not.toContain('role="note"')
+      // a one-pass set stays one pass, its steps shown
+      expect(draw({ twoStage: false })).toContain('Steps')
+    })
+
+    it('says video is off, and why, with Generate unavailable, on a server with no ffmpeg', () => {
+      mode.current = { ...HERE, server, shared: true, off: true, held: VIDEO_OFF, on: null }
+      const html = draw({ twoStage: true })
+      expect(html).toContain(`<strong>Video is off.</strong> ${VIDEO_OFF}`)
+      expect(generate(html)).toMatch(/disabled/)
+    })
+
+    it('changes nothing on Studio\'s own server: Two-stage is the person\'s, with no note', () => {
+      const html = draw({ twoStage: true })
+      expect(html).not.toContain('The server uses')
+      expect(html).not.toContain('Video is off.')
+      expect(twoStage(html)).toMatch(/checked/)
+      expect(generate(html)).toContain('Generate')
+      expect(twoStage(html)).not.toMatch(/disabled/)
+      expect(generate(html)).not.toMatch(/disabled/)
+    })
   })
 })
 
@@ -344,6 +405,18 @@ describe('the size, as pictures are chosen, sizes typed and models changed, and 
     await choose(1024, 1024)
     undo()
     expect(size()).toEqual([704, 448])
+  })
+  it('takes Two-stage from the set\'s recipe on a server, though it was unticked here (fornax4j#1206)', () => {
+    const box = () => (all(tree).find(field('Two-stage'))!.props as { checked?: boolean }).checked
+    act(field('Two-stage'), 'onChange', false)
+    expect(box()).toBe(false)
+    mode.current = { ...HERE, server: 'http://127.0.0.1:54154', on: 'http://127.0.0.1:54154' }
+    try {
+      render()
+      expect(box()).toBe(true)
+    } finally {
+      mode.current = null
+    }
   })
   it('tells the dock of a clip once made, by its URL', async () => {
     vi.stubGlobal('window', { setInterval: () => 0, clearInterval: () => {} })   // the clock while it renders

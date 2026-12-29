@@ -142,7 +142,7 @@ export function Sound() {
     <Pane label="Sound settings" padded>
       <SegmentedControl label="Make" size="small" width="fill" value={mode} onChange={v => setMode(v as Mode)} disabled={busy}
         options={MODES.map(m => ({ value: m.value, label: m.label }))} />
-      <ModelPicker kind="song" disabled={busy} />
+      <ModelPicker kind="song" disabled={busy} held={serverMode.held} />
       {refused && <p className="studio-failure-inline" role="alert">{refused}</p>}
       <LicenseNote model={model} />
       <TextArea label="Style" rows={3} value={caption} onChange={e => setCaption(e.target.value)} disabled={busy}

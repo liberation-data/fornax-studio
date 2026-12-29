@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react'
  * Studio is where the person gets models for that server and loads them: Models lists the server's models, loads, unloads
  * and pins them there when the server takes those requests (modelActions), and gets them to its disk when it downloads on
  * request (modelDownloads). Images, songs and transcripts are made there too, on the server's models (fornax-studio#143).
- * What belongs to the machine stays in the desktop app: the models' memory meters, and video, which no server makes. Unloading every model at once stays out of the menus too: the
+ * What belongs to the machine stays in the desktop app: the models' memory meters, and video. Unloading every model at once stays out of the menus too: the
  * host's other apps may be using them, so a model is unloaded by name, from its row.
  */
 

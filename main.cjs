@@ -14,7 +14,7 @@ const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
 const { appTheme } = require('./app-theme.cjs');
-const { otherApps } = require('./other-apps.cjs');
+const { serverChoice, backendRoutes } = require('./server-choice.cjs');
 const { outside, keepOnPage } = require('./external-links.cjs');
 const { guardPermissions } = require('./permissions.cjs');
 
@@ -80,6 +80,8 @@ app.on('second-instance', () => {
 
 let backendProcess = null;
 let serverProcess = null;
+// The backend address the studio's server was started with, which it keeps.
+let serverSendsTo = null;
 let serverReady = false;
 let logView = null;
 
@@ -110,7 +112,7 @@ const backendUrl = () => (['failed', 'stopped'].includes(backend.state) ? NOWHER
 // server mode.
 let appKeyKept = null;
 /*
- * With FORNAX_STUDIO_ENGINE=server, or Settings → Other apps' switch on (other-apps.cjs), the backend runs its models on a Fornax4j Server inside it (fornax4j#728), which
+ * With FORNAX_STUDIO_ENGINE=server, the backend runs its models on a Fornax4j Server inside it (fornax4j#728), which
  * other apps on this computer may use with the key kept here (server-keys.cjs). The server reads its keys file only at
  * start, so it is written first. Studio starts whatever happens to the key: only other apps need it.
  */
@@ -142,23 +144,103 @@ async function startBackend() {
     }
     throw new Error(`Another server already answers at ${BACKEND}. Stop it, or set FORNAX_STUDIO_PORT to a free port.`);
   }
-  if (sharing.engine.server) appKey();
+  // Quit while a restart waited (restartBackend): before-quit found no backend to stop, so none is started now.
+  if (quitting) throw new Error('Studio is quitting.');
+  const engine = sharing.current();
+  if (engine.engine === 'server') appKey();
   const roots = appRoots();
-  const { command, args, env } = backendCommand({ env: sharing.backendEnv(process.env), roots, port: BACKEND_PORT, parentPid: process.pid, secret: SECRET });
-  log('[Electron] Starting the Fornax backend:', command, args.join(' '));
-  backendProcess = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  listen(backendProcess, 'backend');
+  const serverCommand = engine.engine === 'shared' && engine.by === 'settings' ? sharedLauncher(roots) : null;
+  const { command, args, env } = backendCommand({ env: sharing.backendEnv(process.env, { serverCommand }), roots, port: BACKEND_PORT, parentPid: process.pid, secret: SECRET });
+  log('[Electron] Starting the Fornax backend:', command, args.join(' '), `(${engineWords(engine)})`);
+  const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  backendProcess = child;
+  listen(child, 'backend');
   let exited = null;
-  backendProcess.on('error', error => {
+  child.on('error', error => {
     exited = `The Fornax backend could not start (${command}): ${error.message}. Fornax needs Java 25: set JAVA_HOME or FORNAX_STUDIO_JAVA.`;
+    // One that never ran never exits, so a restart must not wait for it to.
+    if (child.pid === undefined && backendProcess === child) backendProcess = null;
   });
-  backendProcess.on('exit', code => {
+  child.on('exit', code => {
     exited = exited ?? `The Fornax backend exited with code ${code} before it answered at ${BACKEND}`;
-    logs.add(quitting ? 'info' : 'error', 'backend', `Process exited with code ${code}`);
-    backendProcess = null;
-    if (backend.state === 'running') setBackend('stopped', `The Fornax backend stopped (exit code ${code}) while the app was running.`);
+    // One stopped to start it again (restartBackend) is no failure.
+    logs.add(quitting || child.restarting ? 'info' : 'error', 'backend', `Process exited with code ${code}`);
+    if (backendProcess === child) backendProcess = null;
+    if (backend.state === 'running' && !child.restarting) setBackend('stopped', `The Fornax backend stopped (exit code ${code}) while the app was running.`);
   });
   return waitForServer(health, { stopped: () => exited });
+}
+
+/** The engine a start runs, in words for the log. */
+function engineWords({ engine, by }) {
+  const what = engine === 'shared' ? 'the shared server' : engine === 'server' ? 'a server inside the backend' : 'Studio\'s own models';
+  return `${what}, chosen by ${by === 'settings' ? 'Settings' : by === 'environment' ? 'FORNAX_STUDIO_ENGINE' : 'FORNAX_SERVER'}`;
+}
+
+/*
+ * The launcher the backend starts the shared server with where Fornax4j isn't installed (FORNAX_STUDIO_SERVER_COMMAND,
+ * fornax4j#1205 step 6): fornax-cli's, as Install fornax command renders it, written to a file of the app's own, since
+ * the backend takes a regular file, never a template. Null in a build without fornax-cli, or when it can't be written:
+ * then only an installed Fornax4j starts the shared server, and the log says why.
+ */
+function sharedLauncher(roots) {
+  const cli = fornaxCommand.bundledCli({ roots });
+  if (!cli) return null;
+  const file = path.join(app.getPath('userData'), 'shared-server', 'fornax');
+  try {
+    const content = fornaxCommand.launcherFor(cli);
+    const kept = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    if (kept !== content) fornaxCommand.writeLauncher(file, content);
+    return file;
+  } catch (error) {
+    logError('[Electron] No launcher of Studio\'s own for the shared server, so only an installed Fornax4j can start it:', error.message);
+    return null;
+  }
+}
+
+/*
+ * Starts the backend again, with the engine chosen now (server-choice.cjs): Settings' Shared or Private. The one running
+ * is stopped with SIGTERM, as at quit, which unloads Studio's own models, and waited for (forced after RESTART_WAIT_MS); the new one takes the same port and secret, so the studio's
+ * server goes on passing requests to it, and gets the Hugging Face token again. Rejects with the reason when it doesn't
+ * start, as the Logs window then says too. In development the backend is one the app didn't start, so it can't.
+ */
+const RESTART_WAIT_MS = 30_000;
+async function restartBackend() {
+  if (isDev) throw new Error('In development Studio uses a backend it didn\'t start, so this takes effect when the backend next starts.');
+  if (quitting) throw new Error('Studio is quitting.');
+  const old = backendProcess;
+  setBackend('starting');
+  if (old) {
+    old.restarting = true;
+    log('[Electron] Stopping the Fornax backend to start it again');
+    const gone = new Promise(resolve => old.once('exit', resolve));
+    old.kill('SIGTERM');
+    const late = setTimeout(() => {
+      logError('[Electron] The Fornax backend didn\'t stop in time; ending it');
+      old.kill('SIGKILL');
+    }, RESTART_WAIT_MS);
+    await gone.finally(() => clearTimeout(late));
+  }
+  try {
+    await startBackend();
+    setBackend('running');
+  } catch (error) {
+    logError('[Electron] The backend failed to start again:', error.message);
+    setBackend('failed', error.message);
+    backendProcess?.kill('SIGTERM');
+    throw error;
+  }
+  // A studio server started after a failed start sends requests nowhere, for as long as it runs: started again.
+  if (serverSendsTo === NOWHERE) {
+    log('[Electron] Starting the studio server again, to reach the backend');
+    const gone = new Promise(resolve => serverProcess.once('exit', resolve));
+    serverProcess.kill();
+    await gone;
+    await startServer();
+  }
+  hubTokens ??= tokenStore({ dir: app.getPath('userData'), safeStorage });
+  const token = hubTokens.read();
+  if (token) await sendToken(BACKEND, token, SECRET).catch(error => logError('[Electron] Could not give the backend the Hugging Face token:', error.message));
 }
 
 async function startServer() {
@@ -176,10 +258,11 @@ async function startServer() {
     throw new Error(`Another server already answers at ${URL}. Stop it (npm run dev, say), or set PORT to a free port.`);
   }
 
+  serverSendsTo = backendUrl();
   // Electron's utilityProcess runs it in Electron's own Node, so no separate Node is needed.
   serverProcess = utilityProcess.fork(serverPath, [], {
     cwd: serverCwd,
-    env: { ...process.env, PORT, HOSTNAME: 'localhost', FORNAX_STUDIO_SERVER: backendUrl(), ...(SECRET ? { FORNAX_STUDIO_SECRET: SECRET } : {}) },
+    env: { ...process.env, PORT, HOSTNAME: 'localhost', FORNAX_STUDIO_SERVER: serverSendsTo, ...(SECRET ? { FORNAX_STUDIO_SECRET: SECRET } : {}) },
     stdio: 'pipe',
   });
   listen(serverProcess, 'server');
@@ -431,9 +514,16 @@ ipcMain.handle('studio:hub-token-save', async (event, token) => {
   return { set, usable: hubTokens.usable() };
 });
 
-// Settings → Other apps' switch (fornax-studio#248): whether this start's backend runs its models on a server other apps
-// on this computer may use, and saving that for the next start.
-const sharing = otherApps({ dir: app.getPath('userData'), ipcMain, fromStudio });
+/*
+ * Settings → Server's choice (fornax-studio#338): Shared or Private, which starts the backend again with the other engine
+ * at once; and Memory's Stop server and Start server, which the backend does (fornax4j#1384), asked here with the launch's
+ * secret. This process owns that state and sends it to every window on Studio's page (server-choice.cjs).
+ */
+// The backend's routes, with the launch's secret: Stop and Start. Whether the shared server is stopped is the backend's
+// alone, which each window reads in its placement.
+const backendRoute = backendRoutes({ url: backendUrl, secret: SECRET });
+const studioWindows = () => BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win.webContents.getURL().startsWith(`${URL}/`));
+const sharing = serverChoice({ dir: app.getPath('userData'), ipcMain, fromStudio, restart: restartBackend, post: backendRoute.post, windows: studioWindows });
 
 // The key other apps use, for Settings: the page learns whether there is one and can copy it, never read it.
 serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });

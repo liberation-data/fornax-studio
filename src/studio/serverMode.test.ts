@@ -6,15 +6,27 @@ import { ImageWindow } from './Image'
 import { Sound } from './Sound'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
+import { VIDEO_NEEDS_PRIVATE } from './modelActions'
 
-const { studio, placement } = vi.hoisted(() => ({
+const { studio, placement, asked, choice } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
   placement: { current: undefined as Placement | null | undefined },
+  /** What the window last asked useChangePlacement with: the change it reads again on. */
+  asked: { current: [] as unknown[] },
+  /** The desktop app's server choice, as useServerChoice gives it; null in a browser. */
+  choice: { current: null as { seq: number } | null },
 }))
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./usePlacement', async original => ({
   ...(await original<typeof import('./usePlacement')>()),
-  usePlacement: () => placement.current,
+  useChangePlacement: (...args: unknown[]) => {
+    asked.current = args
+    return { placement: placement.current, known: placement.current != null }
+  },
+}))
+vi.mock('./ServerChoice', async original => ({
+  ...(await original<typeof import('./ServerChoice')>()),
+  useServerChoice: () => choice.current,
 }))
 
 const SERVER = 'http://127.0.0.1:54154'
@@ -143,3 +155,42 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
   })
 })
 
+
+describe('the Video window on the shared server (fornax-studio#359)', () => {
+  const video: Model = { ...image, id: 'video:ltx-2.5', kind: 'video', name: 'LTX-2.5', engine: 'ltx' }
+  const shared: Placement = {
+    placement: 'server', server: SERVER, provided: false, valid: true, problem: null, local: 'off', shared: true,
+    features: { video: 'unsupported', image: 'server' },
+  }
+  beforeEach(() => {
+    studio.current = { status: { models: [video], stubs: [], server: SERVER }, chosen: () => video, refresh: () => {}, choose: () => {}, pending: new Set() }
+    choice.current = null
+  })
+
+  it('says why video can\'t be made, and what to do, and offers no Generate', () => {
+    placement.current = shared
+    const html = renderToStaticMarkup(createElement(VideoWindow))
+    expect(html).toContain(VIDEO_NEEDS_PRIVATE)
+    expect(html).toContain('Switch to Private in Settings to make videos.')
+    expect(generate(html)).toContain('disabled')
+  })
+
+  it('makes videos again in Private, saying nothing of the shared server', () => {
+    placement.current = { ...shared, placement: 'local', server: null, shared: undefined, features: { video: 'local' } }
+    studio.current = { ...studio.current, status: { models: [video], stubs: [], server: null } }
+    const html = renderToStaticMarkup(createElement(VideoWindow))
+    expect(html).not.toContain(VIDEO_NEEDS_PRIVATE)
+    expect(html).not.toContain('Not supported in server mode yet.')
+    expect(generate(html)).not.toContain('disabled')
+  })
+
+  it('reads the placement again on each change of the server choice (seq), as Settings and Memory do (useChangePlacement)', () => {
+    placement.current = shared
+    choice.current = { seq: 7 }
+    renderToStaticMarkup(createElement(VideoWindow))
+    expect(asked.current).toEqual([7])
+    choice.current = { seq: 8 }
+    renderToStaticMarkup(createElement(VideoWindow))
+    expect(asked.current[0]).toBe(8)
+  })
+})

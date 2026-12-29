@@ -65,10 +65,11 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   (its `GET /v1/models`), not this computer's cache: every model the server serves, of every kind. The window's title
   bar names the server once, by host and port (fornax-studio#236); off a desk, with no title bar, the footer does. Studio runs chat and
   vision models there, and, where the backend runs them there (its placement says `server` for the feature), the Image,
-  Sound and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
-  goes, and a run's figures say which server it ran on. A server's word times come without how sure it was of each, and where a
-  model there times nothing the transcript says so; stopping only stops waiting: the server finishes the work. The Video window, and any window whose
-  feature the backend doesn't run on the server, says "Not supported in server mode yet" and runs nothing, here or there. Embedding, speech, stems and rerank models,
+  Sound, Video and Transcribe windows too: the work runs on the server's model and the result comes back, with no steps as it
+  goes (a clip does show its steps), and a run's figures say which server it ran on. A server's word times come without how sure it was of each, and where a
+  model there times nothing the transcript says so; stopping only stops waiting: the server finishes the work (but stopping a clip stops it there). On a server with no
+  ffmpeg, the Video window says video is off. Any window whose
+  feature the backend doesn't run on the server says "Not supported in server mode yet" and runs nothing, here or there. Embedding, speech, stems and rerank models,
   which no window here runs, are there "for its other apps": Studio loads them for the server's other clients (a
   Desk host's apps). Each is listed with its state there (loaded, downloading with its progress, or a download that failed, in the server's words). Chat
   and Inspect pick from those, so a model downloaded to the server is picked and chatted with there without being on
@@ -220,7 +221,19 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   use. Unload one (a pinned one asks first), or all that aren't in use or pinned. A Desk widget in the desk's top right corner says the same in brief, with
   the GPU engine, and opens this window; with a Fornax4j server, and hosted, it says what is loaded on the server, by
   Studio or any other client, and the memory it holds there, KV cache included (its files' size is in the tooltip; from
-  a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
+  a server that doesn't say, the files' size, marked "about"), or that Studio couldn't list its models. On the shared server
+  (Settings → Server: Shared), its **Server** area says where the server is, with **Stop server**, which asks first
+  ("Stop the shared server? Other apps using it lose their models too.", Cancel the default), then says what happened:
+  stopped, not running, or couldn't, with the reason. Studio's backend stops it (fornax4j#1384), holding itself off it
+  first, so nothing Studio asks starts it again; stopped, the area says so, with **Start server**, which joins it again,
+  or starts it. A server that couldn't be stopped still runs, and Studio goes on using it; a backend too old to stop it
+  says so. Whether the server is stopped is the backend's alone to say, in its placement, which each window reads as it
+  opens and again after every change, and every few seconds while it can't be read (the backend starting, say); Stop
+  and Start wait for that read, and Settings asks before a switch until it has answered. When Stop or Start ends with no
+  answer Studio knows (it timed out, say), it says it couldn't tell how it ended, and the area shows what the backend then
+  says; when the backend turns the call away before acting on it, it says it couldn't, with the backend's reason.
+  Switching to Private leaves the server stopped; Shared again joins it, or starts it. The app keeps what is chosen and
+  what was last said, and every window shows the same: while one change is made, from either window, both wait for it. It is behind the windows unless you tick it (**Status**) under **Fornax4j Studio → Widgets in front**,
   which is kept as the theme is; a small screen, where the desk shows one window at a time, goes without it. The app's title
   bar also says when the backend isn't answering.
 - **Help** (the right-most menu; in a Desk host, at the foot of the Fornax4j Studio menu): the Fornax website, starring Fornax on GitHub (not in a Desk host, where Studio promotes nothing), and reporting an issue.
@@ -228,10 +241,19 @@ Both are x64. For macOS (Apple silicon), the `.dmg` is on the [releases](https:/
   ones, and in Fornax's, behind the windows, Ember glow (the default) or Clay glow ([docs/walls.md](docs/walls.md)); each applies at
   once and is kept. Desk's standard Settings window. **Memory**: the model budget, how much memory the
   models loaded here may hold together; empty is Automatic, the machine's as Fornax works it out, with its reason. It applies when Studio next starts, and `FORNAX_STUDIO_BUDGET_GB`
-  wins over it. Load and Pin point here when a size is over it. **Other apps**, in the desktop app: **Let other apps use these models**,
-  off by default, which from the next start runs Studio's models on a Fornax4j Server inside its backend that other apps on
-  this computer can use too, as `FORNAX_STUDIO_ENGINE=server` does (which wins over it, as does `FORNAX_SERVER`, and
-  Settings says so). While that server runs: the address other apps on this computer use, normally `http://127.0.0.1:54154`
+  wins over it. Load and Pin point here when a size is over it. **Server**, in the desktop app: where models run, as two cards. **Shared**, which is opt-in:
+  on the Fornax4j server this user's apps share on this computer, which Studio joins, or starts with its own `fornax`
+  launcher where Fornax4j isn't installed, and which keeps running after Studio quits. Video runs there too, waiting its turn
+  in the server's line and following each set's own recipe. Where a server can't make videos (no ffmpeg), or with an older
+  backend that can't send them to a server, the Video window says so and its models are shown not available now, saying why.
+  **Private**, the default: in Studio's own server, which only Studio uses, as before. A change takes effect at once: the app starts
+  its backend again with the other engine and says so ("Now using the shared server", "Now using Studio's own server").
+  Every window's models follow at once, with no restart.
+  When a model is loaded, or work is running, where Studio is switching away from, it asks first, naming what goes ("This
+  will unload Qwen3 8B", "This will stop the running video"), with Cancel the default; when it can't check what is loaded or running, it asks too, and says so; the shared server keeps its models
+  for the apps that use it. It replaces Other apps' switch, keeping its choice: on is Shared, off is Private.
+  `FORNAX_STUDIO_ENGINE` wins over it, as does `FORNAX_SERVER`, and Settings says so. With
+  `FORNAX_STUDIO_ENGINE=server`: the address other apps on this computer use, normally `http://127.0.0.1:54154`
   (when another program has that port, the server takes a free one, and this says so), with Copy, and in the desktop app a
   Copy for the key they send as a bearer token, which goes straight to the clipboard and is never shown. Neither is shown in
   hosted Studio, where models run on the host's server or the shared one. Hosted, Settings is opened from the host's
@@ -310,7 +332,7 @@ A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, a
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server or the shared one, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, Arrange, then its Help links under a
-header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which no server makes, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound and Transcribe make their work on the host's server or the shared one. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. Where the host says a welcome for Studio (Desk's `useHostWelcome`), the empty desk shows the host's words in place of Studio's: its title (or Studio's name) and its body as plain text with its line breaks, and its one action as a link or a button that sends its command back to the host; Studio's work buttons stay under it. The launch line:
+header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which stays in the desktop app, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound and Transcribe make their work on the host's server or the shared one. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. Where the host says a welcome for Studio (Desk's `useHostWelcome`), the empty desk shows the host's words in place of Studio's: its title (or Studio's name) and its body as plain text with its line breaks, and its one action as a link or a button that sends its command back to the host; Studio's work buttons stay under it. The launch line:
 
 | Field | |
 |---|---|
@@ -372,7 +394,7 @@ Settings, from the environment:
 | `PORT`, `FORNAX_STUDIO_PORT` | the page's and the backend's ports (5190, 5191) |
 | `FORNAX_STUDIO_TEST_WINDOWS` | `background`: the window opens without focus, small, at the bottom right (set by `npm run electron:test` where there's no Xvfb; unpackaged builds only) |
 | `FORNAX_STUDIO_SECRET` | set by the app each launch; when set, the backend answers only requests that carry it, and the studio's server adds it |
-| `FORNAX_STUDIO_ENGINE` | `server` runs every model on a Fornax4j Server inside the backend, on loopback (fornax4j#728; off by default, and never hosted), as Settings → Other apps' switch does; `studio` runs them in Studio's own pool. Either wins over the switch. Not with `FORNAX_SERVER`. Other apps on this computer reach it with a key the app makes, kept encrypted by the OS keychain beside the Hub token, whose hash it writes to `<home>/server/keys` (0600) before the backend starts; revoking it (`studio-apps`) makes the app make a new one at the next start. Settings → Other apps gives the address and copies the key. With no keychain, or where the server would refuse the file (a folder on its path that group or others may write), it writes none and says why in the log; Studio still runs, unless such a file is already there, which the server refuses, and the backend with it |
+| `FORNAX_STUDIO_ENGINE` | `server` runs every model on a Fornax4j Server inside the backend, on loopback (fornax4j#728; never hosted); `shared` on the Fornax4j Server this user's apps share on this computer; `studio` in Studio's own pool. Each wins over Settings → Server's choice, which starts the backend with `shared` or `studio` (and `FORNAX_STUDIO_SERVER_COMMAND`, Studio's own launcher, rendered to `<userData>/shared-server/fornax`). Not with `FORNAX_SERVER`. With `server`, other apps on this computer reach it with a key the app makes, kept encrypted by the OS keychain beside the Hub token, whose hash it writes to `<home>/server/keys` (0600) before the backend starts; revoking it (`studio-apps`) makes the app make a new one at the next start. Settings → Server gives the address and copies the key. With no keychain, or where the server would refuse the file (a folder on its path that group or others may write), it writes none and says why in the log; Studio still runs, unless such a file is already there, which the server refuses, and the backend with it |
 
 `npm run package:linux` packs the app with electron-builder, with the backend jar, the native libraries and, after
 `npm run server:jre`, a Java runtime as resources (in `server/`). `server:jre` jlinks one from the JDK at `JAVA_HOME`

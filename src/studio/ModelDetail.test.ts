@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { Model } from './api'
+import { VIDEO_NEEDS_PRIVATE } from './modelActions'
 import type { ModelActions } from './modelActions'
 import { AnatomySmall } from './Anatomy'
 import { ModelDetail, PinMark, heldWords } from './ModelDetail'
@@ -276,5 +277,23 @@ describe('the pin mark', () => {
     const html = renderToStaticMarkup(createElement(PinMark))
     expect(html).toContain('role="img" aria-label="Pinned"')
     expect(html).toContain('title="Pinned: kept loaded until it is unpinned or unloaded"')
+  })
+})
+
+describe('a model whose kind is held back where models run now (fornax-studio#359)', () => {
+  const ltx = model('video:ltx', 'LTX-2.5', { kind: 'video' })
+  const shared: ModelActions = { ...THERE, held: { video: VIDEO_NEEDS_PRIVATE } }
+
+  it('is not available now, its Load off and Pin held, saying why in words under them', () => {
+    const html = drawn([ltx], { server: 'http://127.0.0.1:54154', can: shared })
+    expect(html).toContain('Not available now')
+    expect(controls(html)).toEqual([`Load disabled (${VIDEO_NEEDS_PRIVATE})`, 'Pinned off disabled'])
+    expect(html).toContain(`<p class="desk-text-caption desk-text-muted">${VIDEO_NEEDS_PRIVATE}</p>`)
+  })
+
+  it('loads as before where nothing holds it back (Private)', () => {
+    const html = drawn([ltx], { can: HERE })
+    expect(html).not.toContain(VIDEO_NEEDS_PRIVATE)
+    expect(controls(html)).toEqual(['Load'])
   })
 })

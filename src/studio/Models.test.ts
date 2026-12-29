@@ -20,11 +20,17 @@ import { defaultView, installedOf, modelsTabs } from './modelsTabs'
 const { studio } = vi.hoisted(() => ({ studio: { current: {} as Record<string, unknown> } }))
 vi.mock('./state', () => ({ useStudio: () => studio.current }))
 /** The backend's placement as the window reads it: undefined (not yet read), as a static render has it, unless a test says. */
-const { placed, following } = vi.hoisted(() => ({ placed: { current: undefined as Placement | null | undefined }, following: { current: undefined as unknown } }))
-vi.mock('./usePlacement', async original => ({ ...(await original<typeof import('./usePlacement')>()), usePlacement: (f?: unknown) => {
+const { placed, following, again, choice } = vi.hoisted(() => ({
+  placed: { current: undefined as Placement | null | undefined }, following: { current: undefined as unknown }, again: { current: undefined as unknown },
+  /** The desktop app's server choice, as useServerChoice gives it; null in a browser. */
+  choice: { current: null as { seq: number } | null },
+}))
+vi.mock('./usePlacement', async original => ({ ...(await original<typeof import('./usePlacement')>()), usePlacement: (f?: unknown, a?: unknown) => {
   following.current = f
+  again.current = a
   return placed.current
 } }))
+vi.mock('./ServerChoice', async original => ({ ...(await original<typeof import('./ServerChoice')>()), useServerChoice: () => choice.current }))
 /** The props the search field was last drawn with, to type into it and press keys. */
 const { field } = vi.hoisted(() => ({ field: { current: {} as { onChange?: (e: unknown) => void; onKeyDown?: (e: unknown) => void; ref?: { current: unknown } } } }))
 /** The commands the window last answered, by id. */
@@ -931,6 +937,14 @@ describe('with a server, the server\'s models', () => {
     // the placement is read again as the polled status moves to another place
     renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: localDownloads } }))
     expect(following.current).toBe(SERVER)
+    // and again on each change of the desktop app's server choice (fornax-studio#359), as on Refresh
+    choice.current = { seq: 4 }
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: localDownloads } }))
+    const before = again.current as number
+    choice.current = { seq: 5 }
+    renderToStaticMarkup(createElement(ModelLists, { query: '', onQuery: () => {}, getModels: { on: localDownloads } }))
+    expect(again.current).toBe(before + 1)
+    choice.current = null
     // the status is the server's, Get models still this computer's: none of the server's is said of a local row
     expect(getModels.current?.failedOnServer?.('acme/fail-GGUF:Q4_K_M', null)).toBeNull()
     expect(getModels.current?.onServer?.('acme/ready-GGUF:Q4_K_M', null)).toBe(false)

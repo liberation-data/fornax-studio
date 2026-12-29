@@ -10,14 +10,18 @@ import { SERVER_ACCESS } from './ServerAccess'
  * has no files here, may be downloading there or have failed to, and its size may not be known.
  */
 
-/** A model's state in the list, and its light: its download's, else whether it is loaded (here, or on `server`). */
-export function listState(m: Model, pending: boolean, server: string | null = null): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
+/**
+ * A model's state in the list, and its light: its download's, else whether it is loaded (here, or on `server`). One
+ * `held` back where models run now (modelActions' heldReason: video on the shared server) is not available now.
+ */
+export function listState(m: Model, pending: boolean, server: string | null = null, held: string | null = null): { color: 'green' | 'amber' | 'off' | 'red'; words: string } {
   if (m.download?.state === 'failed') return { color: 'red', words: 'Download failed' }
   if (m.download?.state === 'downloading') {
     const f = m.download.progress?.fraction ?? -1
     return { color: 'amber', words: f >= 0 ? `Downloading ${Math.floor(f * 100)}%` : 'Downloading…' }
   }
   if (!m.available) return { color: 'red', words: 'Missing files' }
+  if (held !== null && !m.loaded && !m.loading) return { color: 'off', words: NOT_AVAILABLE_NOW }
   if (m.loading || (pending && !m.loaded)) return { color: 'amber', words: 'Loading…' }
   if (m.inUse) return { color: 'green', words: 'Working' }
   if (m.loaded) return { color: 'green', words: m.stub ? 'Loaded (stub)' : 'Loaded' }
@@ -46,6 +50,9 @@ export function servedAs(m: Pick<Model, 'id' | 'name'>): string {
   // a catalogue id (`qwen3-0.6b`) is no reference: a catalogue set's title says it
   return served.includes('/') && served !== m.name ? ` · ${served}` : ''
 }
+
+/** What a list says of a model held back where models run now; its detail and the picker say why. */
+export const NOT_AVAILABLE_NOW = 'Not available now'
 
 /** Why a picker can't offer a model, pointing to the Models window. */
 export function unavailableWords(m: Pick<Model, 'download'>): string {

@@ -180,7 +180,7 @@
       "fornax-command.cjs",
       "app-menu.cjs",
       "app-theme.cjs",
-      "other-apps.cjs",
+      "server-choice.cjs",
       "package-install.cjs",
       "about.cjs",
       "log.cjs",

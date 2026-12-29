@@ -1,7 +1,19 @@
-import { describe, expect, it } from 'vitest'
-import { failuresOf, met, outages, remembered, settleAsks, stillUnderway, underwayOf, withAsk } from './state'
+import { describe, expect, it, vi } from 'vitest'
+import { failuresOf, inOrder, met, outages, remembered, settleAsks, stillUnderway, underwayOf, useOnServerChange, withAsk } from './state'
 import type { Ask } from './state'
 import type { Model } from './api'
+
+const { effects, choice } = vi.hoisted(() => ({
+  /** React's useEffect as the provider's own, when it is driven: there is no DOM here for React to do it. */
+  effects: { current: null as null | ((f: () => void, deps: unknown[]) => void) },
+  /** The desktop app's server choice, as useServerChoice gives it; null in a browser. */
+  choice: { current: null as { seq: number } | null },
+}))
+vi.mock('react', async original => {
+  const react = await original<Record<string, (...args: never[]) => unknown>>()
+  return { ...react, useEffect: (...args: never[]) => (effects.current ?? react.useEffect!)(...args) }
+})
+vi.mock('./ServerChoice', () => ({ useServerChoice: () => choice.current }))
 
 const storage = (items: Record<string, string>) => ({ getItem: (key: string) => items[key] ?? null })
 
@@ -114,5 +126,59 @@ describe('stillUnderway', () => {
     expect(stillUnderway({ underway: 'true' })).toBe(false)
     expect(stillUnderway(null)).toBe(false)
     expect(stillUnderway(undefined)).toBe(false)
+  })
+})
+
+describe('useOnServerChange (fornax-studio#359)', () => {
+  /** Renders the hook as React would, its effect run when its deps change; answers how often it read. */
+  const driven = () => {
+    let deps: unknown[] | null = null
+    let reads = 0
+    const read = () => { reads++ }
+    const render = () => {
+      effects.current = (f, next) => {
+        if (!deps || next.some((d, i) => !Object.is(d, deps![i]))) { deps = next; f() }
+      }
+      useOnServerChange(read)
+      effects.current = null
+      return reads
+    }
+    return render
+  }
+
+  it('reads again on each change of the server choice (seq), once each', () => {
+    const render = driven()
+    choice.current = { seq: 1 }
+    expect(render()).toBe(1)
+    expect(render()).toBe(1)
+    choice.current = { seq: 2 }
+    expect(render()).toBe(2)
+    choice.current = { seq: 3 }
+    expect(render()).toBe(3)
+  })
+
+  it('reads nothing more in a browser, where there is no choice', () => {
+    const render = driven()
+    choice.current = null
+    expect(render()).toBe(0)
+    expect(render()).toBe(0)
+  })
+})
+
+describe('inOrder (fornax-studio#359)', () => {
+  it('takes no answer from a read older than one already taken: a poll answering after the read a switch made', () => {
+    const order = inOrder()
+    const poll = order.start()     // the poll, asked before the switch
+    const afterSwitch = order.start()
+    expect(order.take(afterSwitch)).toBe(true)
+    expect(order.take(poll)).toBe(false)
+  })
+
+  it('takes each answer that comes in the order asked', () => {
+    const order = inOrder()
+    const first = order.start()
+    expect(order.take(first)).toBe(true)
+    const second = order.start()
+    expect(order.take(second)).toBe(true)
   })
 })
