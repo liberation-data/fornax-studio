@@ -204,6 +204,9 @@ describe('the host’s theme', () => {
     expect(set.get('--desk-accent-fill')).toBe('initial')
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#ff0', '--desk-on-accent': '#000', '--desk-accent-fill': '#ff0' } }, root)
     expect(set.get('--desk-accent-fill')).toBe('#ff0')
+    // The next theme's accent without a fill: the host's old fill goes (applyTheme), and Desk's comes back.
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff' } }, root)
+    expect(set.get('--desk-accent-fill')).toBe('initial')
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
     expect(set.has('--desk-accent-fill')).toBe(false)
   })
