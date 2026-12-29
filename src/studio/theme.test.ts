@@ -186,16 +186,19 @@ describe('the scheme Studio kept before Desk\'s Appearance', () => {
 const sheet = (file: string) => readFileSync(path.join(import.meta.dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const SHEETS = sheet('../../node_modules/@liberation-data/desk/dist/desk.css') + sheet('theme.css')
 
-/** Every custom property a :root rule sets that holds for this theme, the later or more particular rule winning. */
+/**
+ * Every custom property a :root rule sets that holds for this theme, the later or more particular rule winning. Desk's
+ * own are in :where() (desk#414, Desk 0.84), so they have no specificity and any of theme.css's wins over them.
+ */
 function tokens(mode: 'light' | 'dark', palette: string, wall = 'embers', hostWallpaper = false, sheets = SHEETS): Map<string, string> {
   const set = new Map<string, { value: string; weight: number }>()
-  for (const [, selector = '', body = ''] of sheets.matchAll(/(:root(?:\[[^\]]*\]|:not\([^)]*\))*)\s*\{([^}]*)\}/g)) {
+  for (const [, where, selector = '', body = ''] of sheets.matchAll(/(?:^|[\s}])(:where\()?(:root(?:\[[^\]]*\]|:not\([^)]*\))*)(?:,[^{]*)?\)?\s*\{([^}]*)\}/g)) {
     if (selector.includes(':not([data-host-wallpaper])') && hostWallpaper) continue
     if (selector.includes('data-palette="neutral"') && palette !== 'neutral') continue
     if (selector.includes('data-wall="clay"') && wall !== 'clay') continue
     const dark = selector.includes(':not([data-theme="light"])') || selector.includes('[data-theme="dark"]')
     if (dark && mode !== 'dark') continue
-    const weight = (selector.match(/\[/g) ?? []).length
+    const weight = where ? -1 : (selector.match(/\[/g) ?? []).length
     for (const [, name = '', value = ''] of body.matchAll(/(--[\w-]+|color-scheme)\s*:\s*([^;]+);/g)) {
       if (weight >= (set.get(name)?.weight ?? -1)) set.set(name, { value: value.trim(), weight })
     }
@@ -459,5 +462,11 @@ describe('the sign-in notes', () => {
   it('wear Desk’s font: drawn outside the stage, they would otherwise take the browser’s serif', () => {
     const hint = /\n\.studio-hint\s*\{([^}]*)\}/.exec(sheet('studio.css'))?.[1] ?? ''
     expect(hint).toMatch(/font-family:\s*var\(--desk-font\)/)
+  })
+})
+
+describe('studio.css', () => {
+  it('never draw the accent itself as a mark, a ring or words: Desk derives each (#365)', () => {
+    expect(sheet('studio.css')).not.toContain('var(--desk-accent)')
   })
 })
