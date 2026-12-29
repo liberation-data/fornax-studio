@@ -76,6 +76,13 @@ export function wearHostTheme(theme: DeskTheme, root?: HTMLElement): void {
     if (accent) on.style.setProperty(name, value)
     else on.style.removeProperty(name)
   }
+  // theme.css fills default buttons with Studio's accent itself, for its dark words (#365). A host's accent comes with the
+  // host's words, so Desk's own fill, worked out for white words, comes back ('initial' drops theme.css's); a host's own
+  // fill (applyTheme set it) stays.
+  if (!tokens['--desk-accent-fill']?.trim()) {
+    if (accent) on.style.setProperty('--desk-accent-fill', 'initial')
+    else on.style.removeProperty('--desk-accent-fill')
+  }
   // Studio's badge is its accent, now the host's, so its ink is the accent's unless the host gives a badge of its own.
   // A host's badge ink without its badge is for a badge Studio does not wear, so the accent's ink wins over it.
   if (accent && !tokens['--desk-badge']?.trim()) on.style.setProperty('--desk-badge-ink', 'var(--desk-on-accent)')

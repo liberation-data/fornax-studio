@@ -245,6 +245,38 @@ function oklch(l: number, c: number, h: number): Rgb {
   const encode = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
   return linear.map(v => Math.round(Math.min(1, Math.max(0, encode(v))) * 255)) as unknown as Rgb
 }
+/** An sRGB colour, 0–255, as OKLCH (the inverse of oklch() above). */
+function toOklch(rgb: Rgb): [number, number, number] {
+  const [r, g, b] = rgb.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number]
+  const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt) as [number, number, number]
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360]
+}
+/** oklch() as the browser draws one out of sRGB: each channel clipped. */
+function oklchClipped(l: number, c: number, h: number): Rgb {
+  const a = c * Math.cos((h * Math.PI) / 180), b = c * Math.sin((h * Math.PI) / 180)
+  const [lc, mc, sc] = [l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b, l - 0.0894841775 * a - 1.291485548 * b].map(v => v ** 3) as [number, number, number]
+  const encode = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+  return [4.0767416621 * lc - 3.3077115913 * mc + 0.2309699292 * sc, -1.2684380046 * lc + 2.6097574011 * mc - 0.3413193965 * sc, -0.0041960863 * lc - 0.7034186147 * mc + 1.707614701 * sc]
+    .map(v => Math.round(Math.min(1, Math.max(0, encode(Math.min(1, Math.max(0, v))))) * 255)) as unknown as Rgb
+}
+/**
+ * What Desk 0.84+ paints from the accent (tokens.css, desk#391, #416): the fill under the accent's words, the focus
+ * ring and the link (the same, with no --desk-link-ink), and the mark, from the parameters each scheme sets. jsdom has no
+ * relative colour, so this works the formulas out as the browser would.
+ */
+function derived(t: Map<string, string>, c: (name: string) => Rgb) {
+  const n = (name: string) => Number.parseFloat(t.get(name) ?? '')
+  const [l, ch, h] = toOklch(c('--desk-accent'))
+  const fill = (t.get('--desk-accent-fill') ?? '').trim() ? c('--desk-accent-fill') : oklchClipped(Math.min(l, 0.53), ch, h)
+  const white = n('--desk-link-white') / 100
+  const capped = toOklch(oklchClipped(Math.min(l, n('--desk-link-cap')), ch, h))
+  // color-mix(in oklab, …, white W%): white is L 1, a 0, b 0.
+  const [ml, mc] = [capped[0] * (1 - white) + white, capped[1] * (1 - white)]
+  const ring = oklchClipped(ml, mc, capped[2])
+  const mark = oklchClipped(Math.min(Math.max(l, n('--desk-mark-floor')), n('--desk-mark-cap')), Math.min(ch, n('--desk-mark-chroma')), h)
+  return { fill, ring, link: ring, mark }
+}
 const mix = (a: Rgb, share: number, b: Rgb) => a.map((v, i) => v * share + (b[i] ?? 0) * (1 - share)) as unknown as Rgb
 const luminance = (c: Rgb) => c.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   .reduce((sum, v, i) => sum + v * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0)
@@ -304,17 +336,20 @@ describe.each(['light', 'dark'].flatMap(mode => LOOKS.flatMap(([palette, wall]) 
     // studio.css: a disabled button's words are muted, on a twentieth of the ink.
     expect(contrast(c('--desk-muted'), mix(c('--desk-ink'), 0.05, surface))).toBeGreaterThanOrEqual(4.5)
   })
-  it('a button in the accent reads, links read, and the focus ring shows', () => {
-    expect(contrast(c('--desk-on-accent'), c('--desk-accent'))).toBeGreaterThanOrEqual(4.5)
-    // Links are AA in either accent (#246, #262).
-    for (const name of surfaces) expect(contrast(c('--desk-accent'), c(name)), name).toBeGreaterThanOrEqual(4.5)
-    // A primary button under the pointer and pressed: Desk steps the accent 12% and 20% away from its words (desk#243,
+  it('a button in the accent reads on Desk\'s fill, links read, and the focus ring and marks show (Desk 0.84, #365)', () => {
+    const { fill, ring, link, mark } = derived(t, c)
+    expect(contrast(c('--desk-on-accent'), fill), 'the fill').toBeGreaterThanOrEqual(4.5)
+    // Links are AA in either accent (#246, #262), as Desk draws them: --desk-link, worked out from the accent.
+    for (const name of surfaces) expect(contrast(link, c(name)), `a link on ${name}`).toBeGreaterThanOrEqual(4.5)
+    for (const name of surfaces) expect(contrast(ring, c(name)), `the ring on ${name}`).toBeGreaterThanOrEqual(3)
+    for (const name of surfaces) expect(contrast(mark, c(name)), `a mark on ${name}`).toBeGreaterThanOrEqual(3)
+    // A primary button under the pointer and pressed: Desk steps the fill 12% and 20% away from its words (desk#243,
     // desk#249). Its words AA in both.
     const away: Rgb = luminance(c('--desk-on-accent')) > 0.18 ? [0, 0, 0] : [255, 255, 255]
-    expect(contrast(c('--desk-on-accent'), mix(c('--desk-accent'), 0.88, away)), 'hovered').toBeGreaterThanOrEqual(4.5)
-    expect(contrast(c('--desk-on-accent'), mix(c('--desk-accent'), 0.8, away)), 'pressed').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--desk-on-accent'), mix(fill, 0.88, away)), 'hovered').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--desk-on-accent'), mix(fill, 0.8, away)), 'pressed').toBeGreaterThanOrEqual(4.5)
     // Behind the windows, where the welcome's buttons are: on the wall, or on the panel over the picture.
-    for (const at of behind) expect(contrast(c('--desk-accent'), at), String(at)).toBeGreaterThanOrEqual(3)
+    for (const at of behind) expect(contrast(fill, at), String(at)).toBeGreaterThanOrEqual(3)
   })
   it('a control that can be used shows Desk\'s edge on every surface and around a field (fornax-studio#237, #242, #257)', () => {
     const edge = deskControlEdge(c('--desk-ink'), c('--desk-surface'))

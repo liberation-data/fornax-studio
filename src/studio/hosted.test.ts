@@ -196,6 +196,18 @@ describe('the host’s theme', () => {
     for (const name of [...Object.keys(HOST_ACCENT_TOKENS), '--desk-badge-ink']) expect(set.has(name), name).toBe(false)
   })
 
+  // Studio fills its default buttons with its accent itself, for its dark words (theme.css, #365). A host's accent comes
+  // with the host's words, so the fill goes back to Desk's, worked out for white words, unless the host gives its own.
+  it('hands the accent fill back to Desk under a host’s accent, keeps a fill the host gives, and drops it with the accent (#365)', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff' } }, root)
+    expect(set.get('--desk-accent-fill')).toBe('initial')
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#ff0', '--desk-on-accent': '#000', '--desk-accent-fill': '#ff0' } }, root)
+    expect(set.get('--desk-accent-fill')).toBe('#ff0')
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
+    expect(set.has('--desk-accent-fill')).toBe(false)
+  })
+
   it('leaves the control edge to the host or to Desk, which draws its own from the colours worn (#257)', () => {
     const { set, root } = styled()
     for (const tokens of [{ '--desk-surface': '#111' }, { '--desk-ink': '#eee' }, {}] as Record<string, string>[]) {
