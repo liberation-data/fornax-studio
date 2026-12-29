@@ -78,8 +78,10 @@ describe('video form', () => {
   })
 
   it('says how many clips one waits behind on a server, or that it waits, where the server doesn\'t say (fornax4j#1206)', () => {
-    expect(videoPhase(null, 'queued', 1)).toBe('Waiting behind 1 other clip on the server…')
-    expect(videoPhase(null, 'queued', 3)).toBe('Waiting behind 3 other clips on the server…')
+    // the server's place in line is from 1, the next (fornax4j's VideoProgress): 1 has none ahead of it
+    expect(videoPhase(null, 'queued', 1)).toBe('Next in line on the server…')
+    expect(videoPhase(null, 'queued', 2)).toBe('Waiting behind 1 other clip on the server…')
+    expect(videoPhase(null, 'queued', 4)).toBe('Waiting behind 3 other clips on the server…')
     expect(videoPhase(null, 'queued', null)).toBe('Waiting for its turn on the server…')
     expect(videoPhase(null, 'queued')).toBe('Waiting for its turn on the server…')
   })
