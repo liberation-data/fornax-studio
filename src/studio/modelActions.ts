@@ -36,7 +36,7 @@ export const HOST_SERVER_OFF = 'The host’s Fornax4j server is off, so models c
  */
 export function modelActions(placement: Placement | null | undefined, hosted: boolean, server: string | null): ModelActions {
   const actions = placedActions(placement, hosted, server)
-  const held = heldKinds(placement)
+  const held = heldKinds(placement, hosted)
   return held ? { ...actions, held } : actions
 }
 
@@ -78,16 +78,17 @@ const FEATURE_OF: Partial<Record<Kind, string>> = { image: 'image', song: 'song'
  * ffmpeg, which refuses a clip and its models' loads: {@link VIDEO_OFF}). Only video's `off` holds a kind back: `off`
  * for loads and downloads says the server manages its own models, which modelActions' note and Models say apart. On
  * the shared server, video unsupported says to switch to Private; elsewhere (a server the environment or Settings
- * names), that Studio doesn't run the kind there yet.
+ * names), that Studio doesn't run the kind there yet. Hosted, where Settings has no Private to switch to, the shared
+ * server is said as any other server is (fornax-studio#361).
  */
-export function heldReason(placement: Placement | null | undefined, kind: Kind): string | null {
+export function heldReason(placement: Placement | null | undefined, kind: Kind, hosted = false): string | null {
   const feature = FEATURE_OF[kind]
   if (!placement || !feature) return null
   const use = placement.features[feature]
   if (kind === 'video' && use === 'off' && placement.placement === 'server')
-    return placement.shared === true ? VIDEO_OFF : videoOffOn(placement.server)
+    return placement.shared === true && !hosted ? VIDEO_OFF : videoOffOn(placement.server)
   if (use !== 'unsupported') return null
-  if (kind === 'video' && placement.shared === true) return VIDEO_NEEDS_PRIVATE
+  if (kind === 'video' && placement.shared === true && !hosted) return VIDEO_NEEDS_PRIVATE
   return `Studio doesn’t run ${kind} models on ${placement.server ?? 'a server'} yet.`
 }
 
@@ -97,8 +98,8 @@ export function heldReason(placement: Placement | null | undefined, kind: Kind):
  * elsewhere a window whose kind {@link heldReason} holds back sends its models to Models, to load and pin there for the
  * server's other apps (parts' serverModeWords), so Models leaves them loadable.
  */
-function heldKinds(placement: Placement | null | undefined): Partial<Record<Kind, string>> | null {
-  const why = heldReason(placement, 'video')
+function heldKinds(placement: Placement | null | undefined, hosted: boolean): Partial<Record<Kind, string>> | null {
+  const why = heldReason(placement, 'video', hosted)
   return why !== null && (why === VIDEO_NEEDS_PRIVATE || placement?.features.video === 'off') ? { video: why } : null
 }
 

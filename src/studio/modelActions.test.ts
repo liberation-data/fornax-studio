@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Model, Placement } from './api'
-import { HOST_SERVER_OFF, VIDEO_NEEDS_PRIVATE, VIDEO_OFF, heldReason, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
+import { HOST_SERVER_OFF, VIDEO_NEEDS_PRIVATE, VIDEO_OFF, heldReason, videoOffOn, idleLine, idleSpan, loadReason, modelActions } from './modelActions'
 
 const SERVER = 'https://fornax.example:8443'
 const placement = (p: Partial<Placement> = {}): Placement => ({
@@ -89,6 +89,14 @@ describe('heldReason and held kinds (fornax-studio#359)', () => {
     expect(heldReason(shared(), 'video')).toBe(VIDEO_NEEDS_PRIVATE)
     expect(VIDEO_NEEDS_PRIVATE).toBe('Video runs on Studio’s own server for now. Switch to Private in Settings to make videos.')
     expect(modelActions(shared(), false, 'http://127.0.0.1:54154')).toEqual({ load: true, pin: true, note: null, held: { video: VIDEO_NEEDS_PRIVATE } })
+  })
+
+  it('hosted, says the shared server as any other, with no Private to switch to (fornax-studio#361)', () => {
+    const server = 'http://127.0.0.1:54154'
+    expect(heldReason(shared('off' as never), 'video', true)).toBe(videoOffOn(server))
+    expect(heldReason(shared(), 'video', true)).toBe(`Studio doesn’t run video models on ${server} yet.`)
+    expect(modelActions(shared('off' as never), true, server).held).toEqual({ video: videoOffOn(server) })
+    expect(modelActions(shared(), true, server).held).toBeUndefined()
   })
 
   it('holds nothing back where the kind runs: here, a server that runs it, or before the placement answers', () => {
