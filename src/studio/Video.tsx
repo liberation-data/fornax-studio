@@ -145,10 +145,9 @@ export function videoPace(p: VideoProgress): string {
 export function videoPhase(p: VideoProgress | null, state: LoadStatus['state'] | null, queuePosition: number | null = null): string {
   if (state === 'encoding') return 'Making the .mp4…'
   if (state === 'queued') {
-    // its place from 1, the next: so the clips ahead of it are one fewer
+    // the place counts only the waiting clips, from 1, the next: the one being made is ahead too, so place n has n ahead
     if (queuePosition == null || queuePosition < 1) return 'Waiting for its turn on the server…'
-    const ahead = queuePosition - 1
-    return ahead === 0 ? 'Next in line on the server…' : `Waiting behind ${ahead} other clip${ahead === 1 ? '' : 's'} on the server…`
+    return queuePosition === 1 ? 'Next in line on the server…' : `Waiting behind ${queuePosition} other clips on the server…`
   }
   if (!p) return state === 'generating' ? 'Reading the prompt…' : 'Starting…'
   const step = `step ${p.step} of ${p.steps}`
