@@ -98,7 +98,6 @@ a.desk-link:focus-visible { outline: 2px solid var(--desk-focus-ring); outline-o
 .studio-search-lead { position: absolute; inset-inline-start: var(--desk-space-2); top: 50%; transform: translateY(-50%); z-index: 1;
   display: inline-flex; align-items: center; gap: 4px; pointer-events: none; color: var(--desk-muted); font-size: var(--desk-text-small); }
 .studio-models-search input { padding-inline-start: calc(5.25rem * var(--desk-text-scale, 1)); }
-.studio-models-title { flex: none; }
 .studio-glyph { flex: none; }
 /* A narrow window (a hosted workspace's can be): the search takes a row of its own, below the kinds. */
 @container studio-models (max-width: 60rem) {

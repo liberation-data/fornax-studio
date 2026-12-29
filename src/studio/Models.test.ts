@@ -418,7 +418,7 @@ describe('Add any model…', () => {
   const searchRow = (html: string) => html.split('class="studio-models-search"')[1]?.split('</div></div>')[0] ?? ''
 
   /** The window title's markup: the heading "Models", and what sits beside it before the pane's actions. */
-  const title = (html: string) => html.split('class="desk-pane-title-text studio-models-title"')[1]?.split('class="desk-pane-title-actions"')[0] ?? ''
+  const title = (html: string) => html.split('class="desk-pane-title-text"')[1]?.split('class="desk-pane-title-actions"')[0] ?? ''
 
   it('is a (+) beside the window\'s title where models can be got, here or on a server, and not where they can\'t (#209)', () => {
     for (const where of [{ on: localDownloads }, { on: serverDownloads('https://fornax.example:8443') }]) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Pane, SegmentedControl, Tabs, TextField, useCommand, useWindowNote } from '@liberation-data/desk/react'
+import { Button, Pane, PaneHeader, SegmentedControl, Tabs, TextField, useCommand, useWindowNote } from '@liberation-data/desk/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Model, Placement, Status } from './api'
 import { offersContext } from './contextSizes'
@@ -287,17 +287,14 @@ export function ModelLists({ query, onQuery, segment: chosen = ALL, onSegment = 
     <Pane
       label="Models"
       header={
-        // PaneHeader's line, with "Add any model…" a (+) beside the title (fornax-studio#209), its words its name and its
-        // tooltip: beside the heading rather than in it, which PaneHeader's title is, so the heading is named "Models" alone.
-        // Desk's own class names, until PaneHeader has a slot beside its title (liberation-data/desk#234)
-        <div className="desk-pane-title">
-          <h2 className="desk-pane-title-text studio-models-title">Models</h2>
-          {canAdd && <Button ref={addButton} size="small" intent="quiet" className="studio-models-add" icon={<Glyph d={PLUS} />}
+        // "Add any model…" is a (+) beside the title (fornax-studio#209), its words its name and its tooltip: beside the
+        // heading rather than in it, so the heading is named "Models" alone (PaneHeader's beside, desk#234).
+        <PaneHeader
+          title="Models"
+          beside={canAdd && <Button ref={addButton} size="small" intent="quiet" className="studio-models-add" icon={<Glyph d={PLUS} />}
             aria-label={ADD_ANY} title={ADD_ANY} onClick={() => askToAdd('')} />}
-          <div className="desk-pane-title-actions">
-            <Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>
-          </div>
-        </div>
+          actions={<Button size="small" intent="quiet" onClick={() => { refresh(); askPlacement(n => n + 1) }}>Refresh</Button>}
+        />
       }
       footer={status && !(address && addressInTitleBar) && <p className="studio-footnote desk-text-caption desk-text-muted">{server ? `Models on ${server}` : `Hugging Face cache: ${status.cacheRoot ?? ''}`}</p>}
     >
