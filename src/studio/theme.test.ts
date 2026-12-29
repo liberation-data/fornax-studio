@@ -465,6 +465,17 @@ describe('the sign-in notes', () => {
   })
 })
 
+describe('links', () => {
+  // Every link in a window is Desk's (.desk-link, painted --desk-link, #339); the empty desk's, on the wall, is the panel's ink (#194).
+  it('take Desk’s link colour, worked out on the link, everywhere but the empty desk', () => {
+    expect(sheet('studio.css')).toMatch(/\na\.desk-link \{ color: var\(--desk-link\); \}/)
+    const dir = import.meta.dirname
+    const bare = readdirSync(dir).filter(f => f.endsWith('.tsx') && f !== 'Welcome.tsx')
+      .flatMap(f => (readFileSync(path.join(dir, f), 'utf8').match(/<a\s[^>]*>/g) ?? []).filter(a => !a.includes('className="desk-link"')).map(a => `${f}: ${a}`))
+    expect(bare).toEqual([])
+  })
+})
+
 describe('studio.css', () => {
   it('never draw the accent itself as a mark, a ring or words: Desk derives each (#365)', () => {
     expect(sheet('studio.css')).not.toContain('var(--desk-accent)')

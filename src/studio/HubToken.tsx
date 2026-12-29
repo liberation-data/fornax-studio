@@ -36,7 +36,7 @@ export function HubToken({ message, termsUrl, onChanged }: { message: string | n
       {message != null && (
         <p className="studio-failure">
           {message}
-          {termsUrl && <> <a href={termsUrl} target="_blank" rel="noreferrer">Its terms, to accept</a></>}
+          {termsUrl && <> <a className="desk-link" href={termsUrl} target="_blank" rel="noreferrer">Its terms, to accept</a></>}
         </p>
       )}
       {native && kept?.set && <p className="desk-text-small">Fornax4j Studio keeps a token, and sends it before HF_TOKEN or your hf login. Forget it to use those instead.</p>}
@@ -55,7 +55,7 @@ export function HubToken({ message, termsUrl, onChanged }: { message: string | n
             spellCheck={false}
             value={token}
             onChange={e => setToken(e.target.value)}
-            help={<>A read token from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a>, kept in your system&apos;s keychain.</>}
+            help={<>A read token from <a className="desk-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">huggingface.co/settings/tokens</a>, kept in your system&apos;s keychain.</>}
             error={problem ?? undefined}
           />
           <div className="studio-get-token-actions">

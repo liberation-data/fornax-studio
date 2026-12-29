@@ -103,7 +103,7 @@ export function AboutView({ about, draft, saving, onDraft, onSave, now = Date.no
   return (
     <div className="studio-model-about">
       {about.description
-        ? <p className="studio-model-description">{about.description.text} <a href={about.description.url} target="_blank" rel="noreferrer">Model card</a></p>
+        ? <p className="studio-model-description">{about.description.text} <a className="desk-link" href={about.description.url} target="_blank" rel="noreferrer">Model card</a></p>
         : about.descriptionProblem && <p className="desk-text-caption desk-text-muted">No description yet: {about.descriptionProblem}</p>}
       <p className="desk-text-caption desk-text-muted">{usageWords(about.usage, now)}</p>
       <TextArea label="Your notes" rows={3} maxLength={NOTES_MAX} value={draft} onChange={e => onDraft(e.target.value)} onBlur={onSave} help={savingWords(saving)} helpLive />
