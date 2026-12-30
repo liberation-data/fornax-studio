@@ -24,14 +24,22 @@
    * The accent (fornax-studio#246): radio dots, the focus ring, links, selection, and Studio's own highlights (the
    * loaded dot, meters, pins, tints, the dock badge) in each palette's own accent below (ember, or the neutral set's blue),
    * as Jasper asked back (#262). Set --studio-accent-primary to 100% for the primary hue instead: Desk's accent is then at a
-   * lightness of its own, per theme, for links on a surface and the focus ring on the wall (0.72 in dark, for the clay
-   * wall), and Studio's at the fill's, for what glows or is filled.
+   * lightness of its own, per theme (0.72 in dark, for the clay wall), and Studio's at the fill's, for what glows or is
+   * filled. Since Desk 0.84 Desk works its links, focus ring and marks out from Desk's accent (--desk-link,
+   * --desk-focus-ring, --desk-accent-mark), and fills its default buttons with it (--desk-accent-fill, below).
    */
   --studio-accent-primary: 0%;
   --studio-accent-l: 0.54;
   --studio-ink-on-accent: #ffffff;
   --desk-accent: color-mix(in oklch, oklch(var(--studio-accent-l) var(--studio-fill-c) var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-own-accent));
   --desk-on-accent: color-mix(in oklch, var(--studio-ink-on-accent) var(--studio-accent-primary), var(--studio-own-on-accent));
+  /*
+   * A default button, a highlighted menu row and a chosen table row are filled in the accent itself, under --desk-on-accent.
+   * Desk 0.84 otherwise fills them with the accent held at an OKLCH lightness of 0.53, for white words; Studio's dark
+   * accents are light, under dark words, which that fill would take under 3.5:1 (#365). HIG §2: an app with dark words on
+   * its accent sets the fill to the accent. Hosted, hosted.ts hands the fill back to Desk where the host gives none.
+   */
+  --desk-accent-fill: var(--desk-accent);
   --studio-accent: color-mix(in oklch, oklch(var(--studio-fill-l) var(--studio-fill-c) var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-ember));
   --studio-accent-soft: color-mix(in oklch, oklch(0.75 0.1 var(--studio-hue-primary)) var(--studio-accent-primary), var(--studio-ember-soft));
   --studio-on-accent: color-mix(in oklch, var(--studio-on-fill) var(--studio-accent-primary), var(--studio-on-ember));

@@ -326,6 +326,20 @@ keeps the user's language and number format, though the JVM then names days and 
 a non-UTF-8 `LC_ALL` is set). Without one, a data folder with a non-ASCII name, `/home/zoë/...` for example, fails at
 start (`-Dsun.jnu.encoding` and `-Dfile.encoding` don't change it). Hosted, the host's `LANG`, `LC_ALL` and `LC_CTYPE` pass on to the backend.
 
+### Theming and links
+
+Studio's colours are `src/studio/theme.css`, loaded after Desk's tokens (which are in `:where()`, so Studio's win). It
+sets Desk's accent and its words (`--desk-accent`, `--desk-on-accent`) for each palette, light and dark. Desk works the
+link, focus ring and mark out from that accent, so Studio's own CSS draws with `--desk-link`, `--desk-focus-ring` and
+`--desk-accent-mark`, never `--desk-accent` itself (a test holds studio.css to that). Studio's dark accents are light,
+under dark words, so it fills default buttons with the accent itself (`--desk-accent-fill`). Hosted, a host's accent
+comes with its own words, so Studio drops that fill and Desk's comes back, unless the host gives a fill of its own
+(`wearHostTheme`, hosted.ts). `theme.test.ts` checks the contrast of every palette, wall and scheme as Desk paints them.
+
+Every link in a window takes `className="desk-link"` (Markdown's chat links too) and is drawn in `--desk-link`; a test
+fails on a bare `<a>`. The one exception is the empty desk's host welcome link, which takes the panel's ink so it reads on
+any wall or wallpaper.
+
 ### Hosted in a Desk host
 
 A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin

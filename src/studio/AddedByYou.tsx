@@ -86,8 +86,8 @@ export function AddedByYou({ models, progress, failures, downloaded, pulling = N
         <div className="studio-model-name">
           <span>{m.license ?? 'Not stated'}</span>
           <span className="desk-text-caption">
-            <a href={m.cardUrl} target="_blank" rel="noreferrer">Card<span className="studio-sr"> of {m.ref}</span></a>
-            {m.licenseLink && <> · <a href={m.licenseLink} target="_blank" rel="noreferrer">Licence<span className="studio-sr"> of {m.ref}</span></a></>}
+            <a className="desk-link" href={m.cardUrl} target="_blank" rel="noreferrer">Card<span className="studio-sr"> of {m.ref}</span></a>
+            {m.licenseLink && <> · <a className="desk-link" href={m.licenseLink} target="_blank" rel="noreferrer">Licence<span className="studio-sr"> of {m.ref}</span></a></>}
           </span>
         </div>
       ),

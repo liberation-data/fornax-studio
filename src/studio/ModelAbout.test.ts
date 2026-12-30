@@ -60,7 +60,7 @@ describe('a model\'s usage', () => {
 describe('what Studio keeps about a model (fornax-studio#191)', () => {
   it('shows the card\'s summary with a link to the card', () => {
     const html = view(about({ description: { text: 'A vision model.', repo: 'Qwen/Qwen3-VL-4B', url: 'https://huggingface.co/Qwen/Qwen3-VL-4B' } }))
-    expect(html).toContain('<p class="studio-model-description">A vision model. <a href="https://huggingface.co/Qwen/Qwen3-VL-4B" target="_blank" rel="noreferrer">Model card</a></p>')
+    expect(html).toContain('<p class="studio-model-description">A vision model. <a class="desk-link" href="https://huggingface.co/Qwen/Qwen3-VL-4B" target="_blank" rel="noreferrer">Model card</a></p>')
   })
 
   it('says why there is no description yet, and nothing where the card has none', () => {
