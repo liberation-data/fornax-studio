@@ -11,6 +11,7 @@ import { useStudio } from './state'
 import { featureUse, useChangePlacement } from './usePlacement'
 import { heldReason, VIDEO_NEEDS_PRIVATE } from './modelActions'
 import { useServerChoice } from './ServerChoice'
+import { isHosted } from './hosted'
 import { transcriptionTraits } from './transcription'
 
 /**
@@ -194,7 +195,7 @@ export interface ServerMode {
    */
   off: boolean
   server: string | null
-  /** Whether that server is the shared one (Settings → Server: Shared). */
+  /** Whether that server is the shared one Settings → Server chose (Shared); never hosted, where Settings has no such choice. */
   shared: boolean
   /** Why the window's models can't run now, for its picker (modelActions' heldReason), or null where they can. */
   held: string | null
@@ -212,9 +213,10 @@ export function useServerMode(feature: ServerModeFeature): ServerMode {
   const { placement } = useChangePlacement(useServerChoice()?.seq)
   const use = featureUse(placement, feature)
   const server = placement?.server ?? null
+  const hosted = isHosted()
   return {
     unsupported: use === 'unsupported', off: feature === 'video' && use === 'off' && placement?.placement === 'server',
-    server, shared: placement?.shared === true, held: heldReason(placement, feature),
+    server, shared: placement?.shared === true && !hosted, held: heldReason(placement, feature, hosted),
     on: use === 'server' ? server ?? 'the server' : null,
   }
 }
