@@ -90,7 +90,7 @@ function Fenced({ node }: ExtraProps): ReactElement {
 /** A link opens in the system browser (Electron's window-open handler), never inside Studio; one going elsewhere is text. */
 function Link({ href, children }: { href?: string; children?: ReactNode }): ReactElement {
   const url = safeUrl(href)
-  return url ? <a href={url} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>
+  return url ? <a className="desk-link" href={url} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>
 }
 
 /** An image is never fetched (a reply could make Studio call any address): its alt text, and the address as a link. */
@@ -98,7 +98,7 @@ function Picture({ src, alt }: { src?: string | Blob; alt?: string }): ReactElem
   const url = typeof src === 'string' ? safeUrl(src) : null
   return (
     <span className="studio-md-image">
-      Image{alt ? `: ${alt}` : ''}{url && <> (<a href={url} target="_blank" rel="noreferrer">{url}</a>)</>}
+      Image{alt ? `: ${alt}` : ''}{url && <> (<a className="desk-link" href={url} target="_blank" rel="noreferrer">{url}</a>)</>}
     </span>
   )
 }

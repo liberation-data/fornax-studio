@@ -198,7 +198,7 @@ export function AddModelBody({ text, onText, onLook, problem, at, accepted, onAc
         {at.step === 'refused' && refused && (
           <p className="studio-failure studio-add-refusal">
             {refused.words}
-            {refused.gated && !downloads.hubToken && at.failure.termsUrl && <> <a href={at.failure.termsUrl} target="_blank" rel="noreferrer">Its page, where its terms are</a></>}
+            {refused.gated && !downloads.hubToken && at.failure.termsUrl && <> <a className="desk-link" href={at.failure.termsUrl} target="_blank" rel="noreferrer">Its page, where its terms are</a></>}
           </p>
         )}
       </div>
@@ -221,7 +221,7 @@ export function AddIntro({ downloads }: { downloads: ModelDownloads }) {
       <li>Its own licence applies, not Studio&apos;s: Look up shows it, and nothing downloads until you accept it.</li>
       <li>
         A gated repo also needs its terms accepted on its Hugging Face page, and a{' '}
-        <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">token</a> that can read it:{' '}
+        <a className="desk-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noreferrer">token</a> that can read it:{' '}
         {downloads.server == null
           ? 'Studio sends the one it keeps (it asks for one if Hugging Face refuses), else HF_TOKEN or your hf login here.'
           : `Studio looks it up with HF_TOKEN or your hf login here, and ${downloads.server} downloads with its own token, which Studio can’t give it.`}
@@ -260,10 +260,10 @@ function Read({ at, accepted, onAccepted, downloads }: {
         <dd>
           {licenceWords(lookup)}
           {lookup.license == null && <span className="desk-text-muted">: its card doesn&apos;t say. Read the card before you use it.</span>}
-          {lookup.licenseLink && <> · <a href={lookup.licenseLink} target="_blank" rel="noreferrer">Read the licence</a></>}
+          {lookup.licenseLink && <> · <a className="desk-link" href={lookup.licenseLink} target="_blank" rel="noreferrer">Read the licence</a></>}
         </dd>
         <dt>Card</dt>
-        <dd><a href={lookup.cardUrl} target="_blank" rel="noreferrer">{lookup.repo} on Hugging Face</a></dd>
+        <dd><a className="desk-link" href={lookup.cardUrl} target="_blank" rel="noreferrer">{lookup.repo} on Hugging Face</a></dd>
       </dl>
       {lookup.gated && (
         <p className="desk-text-small">
