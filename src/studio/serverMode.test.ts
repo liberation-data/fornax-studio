@@ -127,7 +127,7 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     expect(html).toContain(`Speech to text on ${SERVER}: its transcription models hear the recording there.`)
     expect(html).not.toContain('Not from')
     expect(html).toContain('When each word starts and ends.')
-    expect(html).toMatch(/<input [^>]*type="checkbox"(?![^>]*disabled)[^>]*\/><span class="desk-check-text"><label [^>]*>Word times</)
+    expect(html).toMatch(/<input [^>]*type="checkbox"(?![^>]*disabled)[^>]*\/><\/span><span class="desk-check-text"><label [^>]*>Word times</)
     expect(html).not.toContain('in the JVM')
   })
 

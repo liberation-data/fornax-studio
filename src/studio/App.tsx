@@ -1,6 +1,6 @@
 'use client'
 
-import { createDesk, hostLogs, windowType } from '@liberation-data/desk'
+import { createDesk, declareInstalledApp, hostLogs, windowType } from '@liberation-data/desk'
 import type { Desk, WindowLimits } from '@liberation-data/desk'
 import {
   ABOUT_WINDOW, Button, DeskShell, Desktop, Dock, dockItem, dockSeparator, openAbout, SETTINGS_WINDOW, useColorScheme, useDocumentTitle,
@@ -158,6 +158,16 @@ const DOCK = [
   // Desk adds the gear and About after Memory, from the app's declaration.
 ]
 
+/**
+ * The desktop app is installed (HIG §5): a window of its own, which Electron reports as a browser tab's display mode, so
+ * it says so, once, at start (Desk 0.78, desk#342). Hosted, the page is the host's workspace, and in a browser a tab.
+ */
+export const declareInstalled = (desktop = typeof window !== 'undefined' && window.studioNative != null, hosted = isHosted()): boolean => {
+  const installed = desktop && !hosted
+  if (installed) declareInstalledApp()
+  return installed
+}
+
 /** Studio's own keys: Ctrl+F (⌘F) to the search of the window that has one; anywhere else, the browser's find. */
 const KEYS = { 'mod+f': FIND_MODELS }
 
@@ -170,6 +180,7 @@ function Studio({ hosted }: { hosted: boolean }) {
   useDocumentTitle(title, { app: shortAbout(about, problem) })
   const openSettings = useOpenSettings()
   useShortcuts(KEYS)
+  useEffect(() => void declareInstalled(), [])
   // Once the desk is on screen, whose size says where windows open; once only: the query names what to open at start.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => openFromQuery(window.location.search, desk, openSettings), [])

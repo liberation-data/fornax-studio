@@ -49,7 +49,7 @@
     "test": "vitest run --maxWorkers=4 --exclude '**/node_modules/**' --exclude '.next/**'"
   },
   "dependencies": {
-    "@liberation-data/desk": "^0.70.0",
+    "@liberation-data/desk": "^0.90.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
