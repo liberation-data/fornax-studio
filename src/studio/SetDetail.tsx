@@ -33,7 +33,7 @@ export function SetFailureWords({ failure }: { failure: PullFailure }) {
   return (
     <span className="desk-text-caption studio-failure">
       {failure.message}
-      {terms && <> <a href={terms} target="_blank" rel="noreferrer">Accept the terms</a></>}
+      {terms && <> <a className="desk-link" href={terms} target="_blank" rel="noreferrer">Accept the terms</a></>}
     </span>
   )
 }
@@ -103,7 +103,7 @@ export function SetDetail({ set, shown, progress, failure, plan, downloads, acti
         {set.license && <Fact term="Licence"><span title={set.license}>{licenseName(set.license)}</span></Fact>}
         {set.gated && (
           <Fact term="Gated">
-            Accept its terms on Hugging Face first{set.termsUrl && <>: <a href={set.termsUrl} target="_blank" rel="noreferrer">its terms</a></>}
+            Accept its terms on Hugging Face first{set.termsUrl && <>: <a className="desk-link" href={set.termsUrl} target="_blank" rel="noreferrer">its terms</a></>}
           </Fact>
         )}
         {set.capabilities && set.capabilities.length > 0 && <Fact term="Does">{set.capabilities.join(', ')}</Fact>}

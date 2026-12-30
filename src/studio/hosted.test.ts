@@ -24,17 +24,17 @@ describe('hosted', () => {
     expect(isHosted()).toBe(true)
   })
 
-  it('leaves out video and Memory, and keeps the rest, songs included (fornax-studio#143); unhosted, everything', () => {
-    expect(['models', 'chat', 'image', 'sound', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
-    expect(['video', 'memory'].some(shownWhen(true))).toBe(false)
+  it('leaves out Memory, and keeps the rest, songs and video included (fornax-studio#143, #361); unhosted, everything', () => {
+    expect(['models', 'chat', 'image', 'sound', 'video', 'inspect', 'transcribe', 'logs'].every(shownWhen(true))).toBe(true)
+    expect(['memory'].some(shownWhen(true))).toBe(false)
     expect(['sound', 'video', 'memory'].every(shownWhen(false))).toBe(true)
   })
 
   it('has a dock of the work the host’s server does, and sends no tile of its own for the host to draw (#165)', () => {
     const items = dockFor(true).filter(entry => entry.type === 'item')
-    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'sound', 'inspect', 'transcribe'])
+    expect(items.map(item => item.id)).toEqual(['models', 'chat', 'image', 'sound', 'video', 'inspect', 'transcribe'])
     for (const item of items) expect(item.type === 'item' && item.image).toBeUndefined()
-    expect(dockFor(false)).toHaveLength(dockFor(true).length + 2)
+    expect(dockFor(false)).toHaveLength(dockFor(true).length + 1)
   })
 
   it('hosted, gives each item its glyph’s picture once drawn, and none before, so the host draws its own tile behind it (#165)', () => {
@@ -72,17 +72,17 @@ describe('hosted', () => {
     expect(labels.some(label => ['models', 'chat', 'logs', 'video', 'memory', 'Memory…', 'Unload Every Model', 'Window'].includes(label))).toBe(false)
   })
 
-  it('opens from ?open= only the windows it has, so a link can’t bring back video or Memory', () => {
+  it('opens from ?open= only the windows it has, so a link can’t bring back Memory', () => {
     vi.stubGlobal('window', {})
     vi.stubGlobal('deskHost', bridge())
     const desk = createDesk()
     openFromQuery('?open=song,video,memory,chat', desk, () => {})
-    expect(desk.getState().windows.map(w => w.id)).toEqual(['sound', 'chat'])
+    expect(desk.getState().windows.map(w => w.id)).toEqual(['sound', 'video', 'chat'])
   })
 
   it('draws nothing for a window it has no place for, however it was opened', () => {
-    for (const id of ['video', 'memory']) expect(renderHostedWindow(id)).toBeNull()
-    for (const id of ['models', 'chat', 'image', 'sound', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
+    for (const id of ['memory']) expect(renderHostedWindow(id)).toBeNull()
+    for (const id of ['models', 'chat', 'image', 'sound', 'video', 'inspect', 'transcribe', 'logs']) expect(renderHostedWindow(id)).not.toBeNull()
   })
 
   it('says in About what a workspace leaves out', () => {
@@ -194,6 +194,21 @@ describe('the host’s theme', () => {
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff' } }, root)
     wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
     for (const name of [...Object.keys(HOST_ACCENT_TOKENS), '--desk-badge-ink']) expect(set.has(name), name).toBe(false)
+  })
+
+  // Studio fills its default buttons with its accent itself, for its dark words (theme.css, #365). A host's accent comes
+  // with the host's words, so the fill goes back to Desk's, worked out for white words, unless the host gives its own.
+  it('hands the accent fill back to Desk under a host’s accent, keeps a fill the host gives, and drops it with the accent (#365)', () => {
+    const { set, root } = styled()
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff' } }, root)
+    expect(set.get('--desk-accent-fill')).toBe('initial')
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#ff0', '--desk-on-accent': '#000', '--desk-accent-fill': '#ff0' } }, root)
+    expect(set.get('--desk-accent-fill')).toBe('#ff0')
+    // The next theme's accent without a fill: the host's old fill goes (applyTheme), and Desk's comes back.
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-accent': '#00f', '--desk-on-accent': '#fff' } }, root)
+    expect(set.get('--desk-accent-fill')).toBe('initial')
+    wearHostTheme({ mode: 'dark', look: 'mac', tokens: { '--desk-surface': '#111' } }, root)
+    expect(set.has('--desk-accent-fill')).toBe(false)
   })
 
   it('leaves the control edge to the host or to Desk, which draws its own from the colours worn (#257)', () => {

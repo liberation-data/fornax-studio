@@ -326,13 +326,27 @@ keeps the user's language and number format, though the JVM then names days and 
 a non-UTF-8 `LC_ALL` is set). Without one, a data folder with a non-ASCII name, `/home/zoë/...` for example, fails at
 start (`-Dsun.jnu.encoding` and `-Dfile.encoding` don't change it). Hosted, the host's `LANG`, `LC_ALL` and `LC_CTYPE` pass on to the backend.
 
+### Theming and links
+
+Studio's colours are `src/studio/theme.css`, loaded after Desk's tokens (which are in `:where()`, so Studio's win). It
+sets Desk's accent and its words (`--desk-accent`, `--desk-on-accent`) for each palette, light and dark. Desk works the
+link, focus ring and mark out from that accent, so Studio's own CSS draws with `--desk-link`, `--desk-focus-ring` and
+`--desk-accent-mark`, never `--desk-accent` itself (a test holds studio.css to that). Studio's dark accents are light,
+under dark words, so it fills default buttons with the accent itself (`--desk-accent-fill`). Hosted, a host's accent
+comes with its own words, so Studio drops that fill and Desk's comes back, unless the host gives a fill of its own
+(`wearHostTheme`, hosted.ts). `theme.test.ts` checks the contrast of every palette, wall and scheme as Desk paints them.
+
+Every link in a window takes `className="desk-link"` (Markdown's chat links too) and is drawn in `--desk-link`; a test
+fails on a bare `<a>`. The one exception is the empty desk's host welcome link, which takes the panel's ink so it reads on
+any wall or wallpaper.
+
 ### Hosted in a Desk host
 
 A Desk host runs `desk-server.cjs` with its own Node, from `.next/standalone`, and writes one line of JSON on stdin; stdin
 then stays open as the lease. `desk-server.cjs` starts the backend with `FORNAX_LOCAL=off`, placed on the host's Fornax4j
 server or the shared one, so it loads no native library and runs no model of its own, and serves the page behind the host's attestation
 gate. Hosted, Studio sends the host's bar one menu, Fornax4j Studio: Reload the Cache, Arrange, then its Help links under a
-header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Video, which stays in the desktop app, Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound and Transcribe make their work on the host's server or the shared one. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. Where the host says a welcome for Studio (Desk's `useHostWelcome`), the empty desk shows the host's words in place of Studio's: its title (or Studio's name) and its body as plain text with its line breaks, and its one action as a link or a button that sends its command back to the host; Studio's work buttons stay under it. The launch line:
+header, since a host's bar leaves out an app's menu named like one of its own, and a host has its own Help. Its windows open from the host's dock. Hosted, Studio has every window but Memory, whose meters are this machine's, and Logs when the host shares no log: Image, Sound, Video and Transcribe make their work on the host's server or the shared one, and Video says so where that server can't make videos. Studio wears the host's theme whole, its accent included, so its badges, tints and meters take the host's colour too; its orange stays in its icon, in the glow of its own wall where the host shows no wallpaper, and when it runs on its own. Where the host's theme has a wallpaper, or the host draws one itself under every app, Studio draws no wall of its own and the host's wallpaper shows; an empty desk's words sit on Desk's on-wallpaper panel, which keeps them readable whatever the picture, as they do on Studio's own. Where the host says a welcome for Studio (Desk's `useHostWelcome`), the empty desk shows the host's words in place of Studio's: its title (or Studio's name) and its body as plain text with its line breaks, and its one action as a link or a button that sends its command back to the host; Studio's work buttons stay under it. The launch line:
 
 | Field | |
 |---|---|

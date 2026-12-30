@@ -32,7 +32,7 @@ describe('a reply as markdown (#69)', () => {
 
   it('opens a web or mail link outside Studio', () => {
     expect(html('[site](https://example.com) [mail](mailto:a@example.com)'))
-      .toMatch(/<a href="https:\/\/example.com" target="_blank" rel="noreferrer">site<\/a> <a href="mailto:a@example.com" target="_blank"/)
+      .toMatch(/<a class="desk-link" href="https:\/\/example.com" target="_blank" rel="noreferrer">site<\/a> <a class="desk-link" href="mailto:a@example.com" target="_blank"/)
   })
 })
 
@@ -53,7 +53,7 @@ describe('a reply is untrusted (#69)', () => {
   it('fetches no image: its alt text, and its address as a link', () => {
     const drawn = html('![a cat](https://example.com/cat.png)')
     expect(drawn).not.toContain('<img')
-    expect(drawn).toContain('Image: a cat (<a href="https://example.com/cat.png" target="_blank" rel="noreferrer">https://example.com/cat.png</a>)')
+    expect(drawn).toContain('Image: a cat (<a class="desk-link" href="https://example.com/cat.png" target="_blank" rel="noreferrer">https://example.com/cat.png</a>)')
     expect(html('![x](javascript:alert(1))')).not.toMatch(/<img|<a/)
   })
 

@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { version } from '../../package.json'
 import { AboutContent, DeskProvider, SettingsContent } from '@liberation-data/desk/react'
-import { createDesk } from '@liberation-data/desk'
-import { App, dockFor, limitsOf, openFromQuery, studioApp } from './App'
+import { createDesk, declareInstalledApp, isInstalledApp } from '@liberation-data/desk'
+import { App, declareInstalled, dockFor, limitsOf, openFromQuery, studioApp } from './App'
 import { StudioProvider } from './state'
 import { ABOUT_LINKS } from './menus'
 
@@ -115,4 +115,17 @@ it('carries the Song window\'s kept place over to Sound as it loads, before its 
   vi.resetModules()
   await import('./App')
   expect(JSON.parse(kept.get('desk.layouts.fornax-studio')!)).toEqual({ sound: { mode: 'filled' } })
+})
+
+it('says it is installed in the desktop app alone: not hosted, nor in a browser tab (HIG §5, desk#342)', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  try {
+    expect(declareInstalled(false, false), 'a browser tab').toBe(false)
+    expect(declareInstalled(true, true), 'hosted').toBe(false)
+    expect(isInstalledApp()).toBe(false)
+    expect(declareInstalled(true, false), 'the desktop app').toBe(true)
+    expect(isInstalledApp()).toBe(true)
+  } finally {
+    declareInstalledApp(false)
+  }
 })

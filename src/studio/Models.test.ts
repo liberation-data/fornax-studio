@@ -418,7 +418,7 @@ describe('Add any model…', () => {
   const searchRow = (html: string) => html.split('class="studio-models-search"')[1]?.split('</div></div>')[0] ?? ''
 
   /** The window title's markup: the heading "Models", and what sits beside it before the pane's actions. */
-  const title = (html: string) => html.split('class="desk-pane-title-text studio-models-title"')[1]?.split('class="desk-pane-title-actions"')[0] ?? ''
+  const title = (html: string) => html.split('class="desk-pane-title-text"')[1]?.split('class="desk-pane-title-actions"')[0] ?? ''
 
   it('is a (+) beside the window\'s title where models can be got, here or on a server, and not where they can\'t (#209)', () => {
     for (const where of [{ on: localDownloads }, { on: serverDownloads('https://fornax.example:8443') }]) {
@@ -651,8 +651,8 @@ describe('Get models, where models run', () => {
 describe('the Installed and Get models tabs (#213)', () => {
   const drawn = (getModels: Parameters<typeof ModelLists>[0]['getModels'] = { on: localDownloads }, hosted = false, query = '') =>
     renderToStaticMarkup(createElement(ModelLists, { query, onQuery: () => {}, hosted, getModels }))
-  /** The tabs' names, in order, and which is chosen. */
-  const tabs = (html: string) => [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]*)</g)]
+  /** The tabs' names, in order, and which is chosen (Desk 0.85 puts each name in a span of its own, desk#430). */
+  const tabs = (html: string) => [...html.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>(?:<span class="desk-tab-label"[^>]*>)?([^<]*)</g)]
     .map(m => `${m[2]}${m[1] === 'true' ? ' (chosen)' : ''}`)
   /** Each tab's body, in order, and whether it is hidden. */
   const bodies = (html: string) => html.split('class="studio-tab"').slice(1)

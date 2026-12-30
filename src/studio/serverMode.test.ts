@@ -6,15 +6,21 @@ import { ImageWindow } from './Image'
 import { Sound } from './Sound'
 import { TranscribeWindow } from './Transcribe'
 import { VideoWindow } from './Video'
-import { VIDEO_NEEDS_PRIVATE } from './modelActions'
+import { VIDEO_NEEDS_PRIVATE, videoOffOn } from './modelActions'
 
-const { studio, placement, asked, choice } = vi.hoisted(() => ({
+const { studio, placement, asked, choice, hosted } = vi.hoisted(() => ({
   studio: { current: {} as Record<string, unknown> },
   placement: { current: undefined as Placement | null | undefined },
   /** What the window last asked useChangePlacement with: the change it reads again on. */
   asked: { current: [] as unknown[] },
   /** The desktop app's server choice, as useServerChoice gives it; null in a browser. */
   choice: { current: null as { seq: number } | null },
+  /** Whether Studio is hosted, as isHosted says (fornax-studio#361). */
+  hosted: { current: false },
+}))
+vi.mock('./hosted', async original => ({
+  ...(await original<typeof import('./hosted')>()),
+  isHosted: () => hosted.current,
 }))
 vi.mock('./state', () => ({ useStudio: () => studio.current, useFinished: () => () => {} }))
 vi.mock('./usePlacement', async original => ({
@@ -121,7 +127,7 @@ describe('a window whose feature the placement runs on a server (fornax-studio#1
     expect(html).toContain(`Speech to text on ${SERVER}: its transcription models hear the recording there.`)
     expect(html).not.toContain('Not from')
     expect(html).toContain('When each word starts and ends.')
-    expect(html).toMatch(/<input [^>]*type="checkbox"(?![^>]*disabled)[^>]*\/><span class="desk-check-text"><label [^>]*>Word times</)
+    expect(html).toMatch(/<input [^>]*type="checkbox"(?![^>]*disabled)[^>]*\/><\/span><span class="desk-check-text"><label [^>]*>Word times</)
     expect(html).not.toContain('in the JVM')
   })
 
@@ -165,6 +171,7 @@ describe('the Video window on the shared server (fornax-studio#359)', () => {
   beforeEach(() => {
     studio.current = { status: { models: [video], stubs: [], server: SERVER }, chosen: () => video, refresh: () => {}, choose: () => {}, pending: new Set() }
     choice.current = null
+    hosted.current = false
   })
 
   it('says why video can\'t be made, and what to do, and offers no Generate', () => {
@@ -173,6 +180,20 @@ describe('the Video window on the shared server (fornax-studio#359)', () => {
     expect(html).toContain(VIDEO_NEEDS_PRIVATE)
     expect(html).toContain('Switch to Private in Settings to make videos.')
     expect(generate(html)).toContain('disabled')
+  })
+
+  it('hosted, where Settings has no Private, says nothing of switching to it (fornax-studio#361)', () => {
+    hosted.current = true
+    placement.current = shared
+    const unsupported = renderToStaticMarkup(createElement(VideoWindow))
+    expect(unsupported).toContain(`Studio doesn’t make videos on ${SERVER} yet.`)
+    placement.current = { ...shared, features: { video: 'off' } }
+    const off = renderToStaticMarkup(createElement(VideoWindow))
+    expect(off).toContain(`<strong>Video is off.</strong> ${videoOffOn(SERVER)}`)
+    for (const html of [unsupported, off]) {
+      expect(html).not.toContain('Private')
+      expect(generate(html)).toContain('disabled')
+    }
   })
 
   it('makes videos again in Private, saying nothing of the shared server', () => {
