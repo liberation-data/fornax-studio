@@ -19,7 +19,7 @@ n=$(wc -l < "$CALLS"); if [ "$n" = "$AT" ]; then echo "$SAYS"; [ -z "$FAIL" ] ||
 if [ $verb = remove ]; then rm -f "$BIN/fornax" "$BIN/fornax-studio"; [ -n "$KEEP_MARKER" ] || rm -f "$SHARE/installed-by-package"; [ -n "$KEEP_RECORD" ] || rm -f "$MACHINE/install.json"; [ -z "$LEAVE" ] || [ "$n" -lt "$LEAVE_FROM" ] || ln -s /nonexistent "$BIN/$LEAVE"; exit 0; fi
 mkdir -p "$SHARE"; printf 'manager=%s\\npackage=fornax-studio\\nprefix=/opt/Fornax Studio\\n%s\\n' "$MANAGER" "$SETUP" > "$SHARE/installed-by-package"
 printf '#!/bin/sh\\n%s\\necho fornax %s\\n' "$MARKER" "\${last##*/}" > "$BIN/fornax"; chmod +x "$BIN/fornax"
-if [ -n "$RECORD_BY" ]; then mkdir -p "$MACHINE"; printf '{"format": 1, "launcher": "%s", "version": "%s", "installedBy": "%s", "package": "%s"}\\n' "$BIN/fornax" "\${last##*/}" "$RECORD_BY" "$RECORD_PACKAGE" > "$MACHINE/install.json"; chmod "$RECORD_MODE" "$MACHINE/install.json"; fi
+if [ -n "$RECORD_BY" ]; then mkdir -p "$MACHINE"; printf '{"format": 1, "launcher": "%s", "version": "%s", "installedBy": "%s", "package": "%s"}\\n' "$BIN/fornax$RECORD_LAUNCHER" "\${last##*/}" "$RECORD_BY" "$RECORD_PACKAGE" > "$MACHINE/install.json"; chmod "$RECORD_MODE" "$MACHINE/install.json"; fi
 rm -f "$BIN/fornax-studio"; [ "$n" = "$UNLINKED" ] || ln -s /bin/sh "$BIN/fornax-studio"
 exit 0`)
 writeFileSync(script, readFileSync('scripts/check-rpm.sh', 'utf8').replaceAll('/usr/bin', usrBin)
@@ -29,7 +29,7 @@ const run = (versions, env = {}) => {
   rmSync(usrBin, { recursive: true, force: true }); mkdirSync(usrBin, { recursive: true }); writeFileSync(calls, '')
   rmSync(share, { recursive: true, force: true }); rmSync(machine, { recursive: true, force: true })
   const r = spawnSync('bash', [script, ...versions.map(v => `/rpms/${v}`)], { encoding: 'utf8',
-    env: { PATH: `${stubs}:/usr/bin:/bin`, BIN: usrBin, SHARE: share, MACHINE: machine, RECORD_BY: 'dnf', RECORD_PACKAGE: 'fornax-studio', RECORD_MODE: '644', KEEP_RECORD: '', CALLS: calls, MARKER: '# fornax-studio-launcher', MANAGER: 'dnf', SETUP: 'setup=https://packages.liberation-data.com', KEEP_MARKER: '',
+    env: { PATH: `${stubs}:/usr/bin:/bin`, BIN: usrBin, SHARE: share, MACHINE: machine, RECORD_BY: 'dnf', RECORD_PACKAGE: 'fornax-studio', RECORD_MODE: '644', RECORD_LAUNCHER: '', KEEP_RECORD: '', CALLS: calls, MARKER: '# fornax-studio-launcher', MANAGER: 'dnf', SETUP: 'setup=https://packages.liberation-data.com', KEEP_MARKER: '',
       AT: '', SAYS: '', FAIL: '', LEAVE: '', LEAVE_FROM: '1', UNLINKED: '', ...env } })
   return { ok: r.status === 0, out: r.stdout + r.stderr, calls: readFileSync(calls, 'utf8').trim().split('\n') }
 }
@@ -70,6 +70,7 @@ describe('scripts/check-rpm.sh', () => {
     expect(run(['0.3.2'], { RECORD_BY: '' })).toMatchObject({ ok: false, out: expect.stringMatching(/fornax4j\/install.json isn't dnf's/) })
     expect(run(['0.3.2'], { RECORD_BY: 'apt' })).toMatchObject({ ok: false, out: expect.stringMatching(/fornax4j\/install.json isn't dnf's/) })
     expect(run(['0.3.2'], { RECORD_PACKAGE: 'fornax4j' })).toMatchObject({ ok: false, out: expect.stringMatching(/fornax4j\/install.json isn't dnf's/) })
+    expect(run(['0.3.2'], { RECORD_LAUNCHER: '-other' })).toMatchObject({ ok: false, out: expect.stringMatching(/fornax4j\/install.json isn't dnf's/) })
     expect(run(['0.3.2'], { RECORD_MODE: '664' })).toMatchObject({ ok: false, out: expect.stringMatching(/fornax4j\/install.json isn't dnf's/) })
     expect(run(['0.3.2'], { KEEP_RECORD: '1' })).toMatchObject({ ok: false, out: expect.stringMatching(/removed: .*fornax4j\/install.json is still there/) })
   })

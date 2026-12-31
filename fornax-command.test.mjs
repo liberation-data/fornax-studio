@@ -293,6 +293,15 @@ describe('build/linux/fornax-launcher.sh\'s install record', () => {
     fs.rmSync(out)
     run(res, out)
     expect(fs.existsSync(recordAt())).toBe(false)
+    run(res, out, recordAt(), '')  // a record but no word from rpm or dpkg: neither dnf's nor apt's
+    expect(fs.existsSync(recordAt())).toBe(false)
+  })
+
+  it('leaves out a version it can\'t put in JSON as it is', () => {
+    const res = withJar(path.join(tmp, 'res'), '0.4.14", "launcher": "x')
+    const out = path.join(tmp, 'fornax')
+    run(res, out, recordAt(), '1')
+    expect(JSON.parse(fs.readFileSync(recordAt(), 'utf8'))).toEqual({ format: 1, launcher: out, installedBy: 'dnf', package: 'fornax-studio' })
   })
 
   it('replaces its own record, never another package\'s', () => {

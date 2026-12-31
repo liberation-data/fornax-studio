@@ -303,7 +303,7 @@ launcher Studio renders into its settings folder (`<userData>/shared-server/forn
 from), so a record left by an app since moved or removed is passed over. It writes one only where there is none or the
 one there is its own, so an install.sh install's record stays as it is. The `.deb` and `.rpm` write the machine's record,
 `/usr/share/fornax4j/install.json`, naming `/usr/bin/fornax` (`"installedBy": "dnf"` or `"apt"`), and remove it with the
-app. On macOS, a fornax command of Studio's that still points where the app was before it moved is written again at
+app. On macOS, a fornax command of Studio's that points anywhere but this copy (it moved, or another copy was opened last) is written again at
 launch when that needs no administrator; otherwise the log says to install it again from the menu.
 
 ## How it fits together
