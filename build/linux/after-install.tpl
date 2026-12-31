@@ -62,6 +62,9 @@ fi
 
 # The fornax command, for every user: /usr/bin/fornax, the launcher the app ships rendered with the app's own Java, jars
 # and natives (as the app's Install fornax command does for ~/.local/bin). Not over a fornax that isn't Fornax Studio's.
+# Beside it, the machine's install record, which fornax-api reads to find it (fornax4j#1457): "$1" says whether rpm (a
+# number) or dpkg ("configure") runs this, for its installedBy.
 if [ -f '/opt/${sanitizedProductName}/resources/fornax-launcher.sh' ]; then
-  sh '/opt/${sanitizedProductName}/resources/fornax-launcher.sh' '/opt/${sanitizedProductName}/resources' /usr/bin/fornax || true
+  sh '/opt/${sanitizedProductName}/resources/fornax-launcher.sh' '/opt/${sanitizedProductName}/resources' /usr/bin/fornax \
+    /usr/share/fornax4j/install.json "$1" || true
 fi

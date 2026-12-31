@@ -137,6 +137,29 @@ function writeLauncher(file, content) {
   }
 }
 
+/**
+ * Keeps a fornax command of Fornax Studio's at file in step with the app (macOS, where the app can be moved, leaving the
+ * launcher pointing at where it was): 'absent' or 'other' (not Studio's) when there is nothing to do, 'current' when it
+ * says what `content` does, 'rewritten' when it didn't and its folder may be written without an administrator, else
+ * 'stale', for the caller to say so. Never asks for a password.
+ */
+function refreshLauncher(file, content) {
+  const state = launcherState(file);
+  if (state !== 'studio') return state;
+  try {
+    if (fs.readFileSync(file, 'utf8') === content) return 'current';
+  } catch {
+    return 'stale';
+  }
+  try {
+    fs.accessSync(path.dirname(file), fs.constants.W_OK);
+    writeLauncher(file, content);
+    return 'rewritten';
+  } catch {
+    return 'stale';
+  }
+}
+
 /** Removes file if it is Fornax Studio's launcher; answers whether it did. */
 function removeLauncher(file) {
   if (launcherState(file) !== 'studio') return false;
@@ -185,5 +208,5 @@ function adminScript(command) {
 
 module.exports = {
   MARKER, PLACEHOLDERS, shellQuote, renderLauncher, launcherFor, isStudioLauncher, bundledCli, locationProblem, installTargets,
-  launcherState, writeLauncher, removeLauncher, onPath, terminalPath, adminInstallCommand, adminScript,
+  launcherState, writeLauncher, refreshLauncher, removeLauncher, onPath, terminalPath, adminInstallCommand, adminScript,
 };
