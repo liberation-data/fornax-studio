@@ -178,6 +178,7 @@
       "hub-token.cjs",
       "server-keys.cjs",
       "fornax-command.cjs",
+      "install-record.cjs",
       "app-menu.cjs",
       "app-theme.cjs",
       "server-choice.cjs",

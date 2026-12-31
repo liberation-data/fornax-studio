@@ -216,6 +216,164 @@ describe('build/linux/fornax-launcher.sh (the .deb and .rpm\'s /usr/bin/fornax)'
   })
 })
 
+describe('refreshLauncher (macOS: a fornax command left behind when the app moved)', () => {
+  const ours = k.renderLauncher(TEMPLATE, { lib: '/Applications/Fornax Studio.app/Contents/Resources/server/fornax-cli/lib' })
+  const moved = k.renderLauncher(TEMPLATE, { lib: '/Users/u/Applications/Fornax Studio.app/Contents/Resources/server/fornax-cli/lib' })
+
+  it('does nothing where there is none, or it isn\'t Fornax Studio\'s', () => {
+    const file = path.join(tmp, 'fornax')
+    expect(k.refreshLauncher(file, ours)).toBe('absent')
+    expect(fs.existsSync(file)).toBe(false)
+    fs.writeFileSync(file, '#!/bin/sh\necho theirs\n')
+    expect(k.refreshLauncher(file, ours)).toBe('other')
+    expect(fs.readFileSync(file, 'utf8')).toBe('#!/bin/sh\necho theirs\n')
+  })
+
+  it('leaves one that is current as it is', () => {
+    const file = path.join(tmp, 'fornax')
+    k.writeLauncher(file, ours)
+    const before = fs.statSync(file).ino
+    expect(k.refreshLauncher(file, ours)).toBe('current')
+    expect(fs.statSync(file).ino).toBe(before)
+  })
+
+  it('rewrites one that is out of date where it may, and only says so where it may not', () => {
+    const dir = path.join(tmp, 'bin')
+    const file = path.join(dir, 'fornax')
+    k.writeLauncher(file, ours)
+    expect(k.refreshLauncher(file, moved)).toBe('rewritten')
+    expect(fs.readFileSync(file, 'utf8')).toBe(moved)
+    expect(fs.statSync(file).mode & 0o777).toBe(0o755)
+    fs.chmodSync(dir, 0o555)
+    try {
+      expect(k.refreshLauncher(file, ours)).toBe('stale')
+      expect(fs.readFileSync(file, 'utf8')).toBe(moved)
+      expect(fs.readdirSync(dir)).toEqual(['fornax'])
+    } finally { fs.chmodSync(dir, 0o755) }
+  })
+})
+
+// The machine's install record (fornax4j#1457), which the .deb and .rpm write beside /usr/bin/fornax.
+describe('build/linux/fornax-launcher.sh\'s install record', () => {
+  const run = (res, out, ...rest) => execFileSync('sh', [helper, res, out, ...rest], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const withJar = (dir, version = '0.4.14') => {
+    const res = resources(dir)
+    fs.writeFileSync(path.join(res, 'server', 'fornax-cli', 'lib', `fornax-cli-${version}.jar`), '')
+    fs.writeFileSync(path.join(res, 'server', 'fornax-cli', 'lib', `fornax-api-${version}.jar`), '')
+    return res
+  }
+  const recordAt = () => path.join(tmp, 'share', 'fornax4j', 'install.json')
+
+  it('names the launcher and the version, with rpm\'s dnf or deb\'s apt, 0644 in a folder 0755', () => {
+    const res = withJar(path.join(tmp, 'res'))
+    const out = path.join(tmp, 'fornax')
+    for (const [arg, by] of [['1', 'dnf'], ['2', 'dnf'], ['configure', 'apt']]) {
+      run(res, out, recordAt(), arg)
+      expect(JSON.parse(fs.readFileSync(recordAt(), 'utf8')), arg).toEqual({ format: 1, launcher: out, version: '0.4.14', installedBy: by, package: 'fornax-studio' })
+      expect(fs.statSync(recordAt()).mode & 0o777).toBe(0o644)
+      expect(fs.statSync(path.dirname(recordAt())).mode & 0o777).toBe(0o755)
+      expect(fs.readdirSync(path.dirname(recordAt()))).toEqual(['install.json'])
+    }
+  })
+
+  it('writes a launcher path JSON can read, quotes and all', () => {
+    const res = withJar(path.join(tmp, 'res'))
+    const out = path.join(tmp, 'a "b" \\ c', 'fornax')
+    fs.mkdirSync(path.dirname(out))
+    run(res, out, recordAt(), '1')
+    expect(JSON.parse(fs.readFileSync(recordAt(), 'utf8')).launcher).toBe(out)
+  })
+
+  it('writes none beside someone else\'s fornax, or without the scriptlet\'s argument', () => {
+    const res = withJar(path.join(tmp, 'res'))
+    const out = path.join(tmp, 'fornax')
+    fs.writeFileSync(out, '#!/bin/sh\necho theirs\n')
+    run(res, out, recordAt(), '1')
+    expect(fs.existsSync(recordAt())).toBe(false)
+    fs.rmSync(out)
+    run(res, out)
+    expect(fs.existsSync(recordAt())).toBe(false)
+    run(res, out, recordAt(), '')  // a record but no word from rpm or dpkg: neither dnf's nor apt's
+    expect(fs.existsSync(recordAt())).toBe(false)
+  })
+
+  it('leaves out a version it can\'t put in JSON as it is', () => {
+    const res = withJar(path.join(tmp, 'res'), '0.4.14", "launcher": "x')
+    const out = path.join(tmp, 'fornax')
+    run(res, out, recordAt(), '1')
+    expect(JSON.parse(fs.readFileSync(recordAt(), 'utf8'))).toEqual({ format: 1, launcher: out, installedBy: 'dnf', package: 'fornax-studio' })
+  })
+
+  it('replaces its own record, never another package\'s', () => {
+    const out = path.join(tmp, 'fornax')
+    run(withJar(path.join(tmp, 'old'), '0.4.13'), out, recordAt(), '1')
+    run(withJar(path.join(tmp, 'new'), '0.4.14'), out, recordAt(), '2')
+    expect(JSON.parse(fs.readFileSync(recordAt(), 'utf8')).version).toBe('0.4.14')
+    const theirs = '{"format": 1, "launcher": "/usr/bin/fornax", "version": "0.5.0", "installedBy": "dnf", "package": "fornax4j"}\n'
+    fs.writeFileSync(recordAt(), theirs)
+    run(withJar(path.join(tmp, 'newer'), '0.4.15'), out, recordAt(), '2')
+    expect(fs.readFileSync(recordAt(), 'utf8')).toBe(theirs)
+  })
+})
+
+// The fornax parts of the .deb's and .rpm's scripts, run with the app's folder, /usr/bin/fornax and /usr/share/fornax4j
+// in a temporary folder. electron-builder fills in the ${...} macros; here the one they use is filled in the same way.
+describe('build/linux/after-install.tpl and after-remove.tpl: the machine\'s install record', () => {
+  const part = tpl => fs.readFileSync(path.join(here, 'build', 'linux', tpl), 'utf8').split('\n# The fornax command')[1]
+  const script = (tpl, { app, bin, share }) => {
+    const text = '#!/bin/bash\n# The fornax command' + part(tpl)
+    const file = path.join(tmp, `${tpl}.sh`)
+    fs.writeFileSync(file, text.replaceAll('/opt/${sanitizedProductName}', app).replaceAll('/usr/bin/fornax', bin).replaceAll('/usr/share/fornax4j', share))
+    return file
+  }
+  const layout = () => {
+    const app = path.join(tmp, 'opt', 'Fornax Studio')
+    const res = resources(path.join(app, 'resources'))
+    fs.writeFileSync(path.join(res, 'server', 'fornax-cli', 'lib', 'fornax-cli-0.4.14.jar'), '')
+    fs.writeFileSync(path.join(res, 'server', 'fornax-studio-server.jar'), '')
+    fs.copyFileSync(helper, path.join(res, 'fornax-launcher.sh'))
+    return { app, bin: path.join(tmp, 'bin', 'fornax'), share: path.join(tmp, 'share', 'fornax4j') }
+  }
+  const sh = (file, arg) => execFileSync('bash', [file, arg], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+
+  it('after-install writes it after /usr/bin/fornax, dnf\'s for rpm and apt\'s for deb', () => {
+    const at = layout()
+    fs.mkdirSync(path.dirname(at.bin))
+    sh(script('after-install.tpl', at), '1')
+    expect(k.launcherState(at.bin)).toBe('studio')
+    expect(JSON.parse(fs.readFileSync(path.join(at.share, 'install.json'), 'utf8'))).toEqual({ format: 1, launcher: at.bin, version: '0.4.14', installedBy: 'dnf', package: 'fornax-studio' })
+    sh(script('after-install.tpl', at), 'configure')
+    expect(JSON.parse(fs.readFileSync(path.join(at.share, 'install.json'), 'utf8')).installedBy).toBe('apt')
+  })
+
+  it('after-remove removes Studio\'s once the app has gone, and keeps it on an upgrade', () => {
+    const at = layout()
+    fs.mkdirSync(path.dirname(at.bin))
+    sh(script('after-install.tpl', at), '1')
+    sh(script('after-remove.tpl', at), '1')  // an upgrade: the new version's files are in place
+    expect(fs.existsSync(path.join(at.share, 'install.json'))).toBe(true)
+    fs.rmSync(path.join(at.app, 'resources', 'server', 'fornax-studio-server.jar'))
+    sh(script('after-remove.tpl', at), '0')
+    expect(fs.existsSync(path.join(at.share, 'install.json'))).toBe(false)
+    expect(fs.existsSync(at.bin)).toBe(false)
+  })
+
+  it('after-remove leaves another package\'s record', () => {
+    const at = layout()
+    fs.mkdirSync(at.share, { recursive: true })
+    const theirs = '{"format": 1, "launcher": "/usr/bin/fornax", "installedBy": "dnf", "package": "fornax4j"}\n'
+    fs.writeFileSync(path.join(at.share, 'install.json'), theirs)
+    fs.rmSync(path.join(at.app, 'resources', 'server', 'fornax-studio-server.jar'))
+    sh(script('after-remove.tpl', at), 'remove')
+    expect(fs.readFileSync(path.join(at.share, 'install.json'), 'utf8')).toBe(theirs)
+  })
+
+  it('adds no ${...} of its own, which electron-builder would take for a macro', () => {
+    for (const tpl of ['after-install.tpl', 'after-remove.tpl'])
+      expect(part(tpl).match(/\$\{[^}]*\}/g).every(m => m === '${sanitizedProductName}'), tpl).toBe(true)
+  })
+})
+
 // fornax-cli's own launcher, when npm run server:build has put it in server/: rendered, it runs the java it names with
 // the jars and natives it names.
 describe.skipIf(!fs.existsSync(realTemplate))('fornax-cli\'s bin/fornax', () => {

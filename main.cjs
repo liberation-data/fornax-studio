@@ -10,6 +10,8 @@ const { answers, waitForServer, backendCommand, keptFromKiln } = require('./serv
 const { tokenStore, sendToken } = require('./hub-token.cjs');
 const { ensureAppKey, serverKeyIpc } = require('./server-keys.cjs');
 const fornaxCommand = require('./fornax-command.cjs');
+const installRecord = require('./install-record.cjs');
+const { installedByPackage } = require('./package-install.cjs');
 const { appMenu } = require('./app-menu.cjs');
 const { aboutFacts, WEBGL_RENDERER } = require('./about.cjs');
 const { createLog, logWindow, redactor } = require('./log.cjs');
@@ -195,6 +197,40 @@ function sharedLauncher(roots) {
   } catch (error) {
     logError('[Electron] No launcher of Studio\'s own for the shared server, so only an installed Fornax4j can start it:', error.message);
     return null;
+  }
+}
+
+/*
+ * At each launch (fornax4j#1457): Studio's own launcher is rendered (sharedLauncher), whatever engine the backend runs, and
+ * the account's install record names it, so fornax-api finds a launcher that matches where the app is now; and on macOS a
+ * fornax command of Studio's that the app's move left pointing at where it was is written again, where that needs no
+ * administrator, else the log says to install it again. The record and the command only from a packaged app: a
+ * checkout's launcher points into the checkout, which no other app should start. None of it is needed to run, so a
+ * failure is only logged.
+ */
+function keepInstallInStep() {
+  const roots = appRoots();
+  const cli = fornaxCommand.bundledCli({ roots });
+  if (!cli) return;
+  // An app run from somewhere that goes away when it quits (a Mac's disk image or translocated copy, an AppImage's
+  // mount) points nothing there: not the record, nor the launcher an earlier launch's record names, nor the command. A
+  // server another app started from there would outlive the mount it runs from.
+  if (fornaxCommand.locationProblem({ platform: process.platform, resourcesPath: cli.root })) return;
+  const launcher = sharedLauncher(roots);
+  if (!app.isPackaged) return;
+  const done = installRecord.accountRecord({ platform: process.platform, home: os.userInfo().homedir,
+    packageManager: installedByPackage(), cli, launcher });
+  if (done.result === 'failed') logError('[Electron] Could not write the install record', done.file, 'for other apps:', done.error.message);
+  else if (done.result === 'theirs') log('[Electron] The install record', done.file, 'is another installer\'s; left as it is');
+  else if (done.result === 'written') log('[Electron] Wrote the install record', done.file);
+  if (process.platform !== 'darwin') return;
+  let content;
+  try { content = fornaxCommand.launcherFor(cli); } catch (error) { logError('[Electron] Could not render the fornax command:', error.message); return; }
+  for (const { dir } of fornaxCommand.installTargets({ platform: process.platform, home: os.homedir() })) {
+    const file = path.join(dir, 'fornax');
+    const state = fornaxCommand.refreshLauncher(file, content);
+    if (state === 'rewritten') log('[Electron] Wrote the fornax command at', file, 'again, for where the app is now');
+    if (state === 'stale') log(`[Electron] The fornax command at ${file} is out of date (it points where Fornax4j Studio was): install it again from the menu (Install fornax command…)`);
   }
 }
 
@@ -530,6 +566,7 @@ serverKeyIpc({ ipcMain, fromStudio, clipboard, kept: () => appKeyKept });
 
 app.whenReady().then(async () => {
   log('[Electron] App ready');
+  try { keepInstallInStep(); } catch (error) { logError('[Electron] Could not keep the install record in step:', error.message); }
   try {
     // Without its backend the app can do nothing, but can say why: the Logs window opens, with the reason.
     await startBackend().then(() => setBackend('running'), error => {

@@ -295,6 +295,17 @@ A `fornax` that Fornax4j Studio didn't write is replaced only when you say so, a
 Fornax4j Studio's own (it marks it with a `# fornax-studio-launcher` line). Install it again after moving the app. Then try
 `fornax list`. The item is disabled when the app was built from a Fornax without fornax-cli.
 
+So that other apps' fornax-api finds Studio's server (fornax4j#1457), Studio writes the account's install record,
+`~/.local/share/fornax/install.json`, at each launch, on macOS and on Linux when no package installed it, though not
+from a disk image, a copy macOS translocated or an AppImage, which go away when it quits: it names the
+launcher Studio renders into its settings folder (`<userData>/shared-server/fornax`), the bundled server's version,
+`"installedBy": "fornax-studio"`, and `app`, the folder that launcher points into (the `.app`, or the folder the app runs
+from), so a record left by an app since moved or removed is passed over. It writes one only where there is none or the
+one there is its own, so an install.sh install's record stays as it is. The `.deb` and `.rpm` write the machine's record,
+`/usr/share/fornax4j/install.json`, naming `/usr/bin/fornax` (`"installedBy": "dnf"` or `"apt"`), and remove it with the
+app. On macOS, a fornax command of Studio's that points anywhere but this copy (it moved, or another copy was opened last) is written again at
+launch when that needs no administrator; otherwise the log says to install it again from the menu.
+
 ## How it fits together
 
 ```
