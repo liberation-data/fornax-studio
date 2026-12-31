@@ -29,9 +29,8 @@ describe('the app folder the launcher depends on', () => {
     expect(r.appFolder({ platform: 'darwin', root: '/Applications/Fornax Studio.app/Contents/Resources' })).toBe('/Applications/Fornax Studio.app')
     expect(r.appFolder({ platform: 'darwin', root: '/Users/u/Apps/My.app.d/Fornax Studio.app/Contents/Resources' })).toBe('/Users/u/Apps/My.app.d/Fornax Studio.app')
   })
-  it('is the folder the app runs from on Linux: its resources folder\'s, an AppImage\'s mount included', () => {
+  it('is the folder the app runs from on Linux: its resources folder\'s', () => {
     expect(r.appFolder({ platform: 'linux', root: '/home/u/Fornax Studio/resources' })).toBe('/home/u/Fornax Studio')
-    expect(r.appFolder({ platform: 'linux', root: '/tmp/.mount_FornaxAb/resources' })).toBe('/tmp/.mount_FornaxAb')
   })
 })
 

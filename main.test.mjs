@@ -209,4 +209,12 @@ describe.skipIf(process.platform === 'win32')('the backend started again', () =>
     const unpackaged = await run([])
     expect(fs.existsSync(record(unpackaged.root))).toBe(false)
   }, 20_000)
+
+  it('neither writes the record nor renders the launcher from somewhere that goes away when Studio quits (an AppImage)', async () => {
+    const record = root => path.join(root, 'account/.local/share/fornax/install.json')
+    const appImage = await run([], { env: { PACKAGED: '1', APPIMAGE: '/home/alex/Fornax_Studio.AppImage' } })
+    expect(fs.existsSync(record(appImage.root))).toBe(false)
+    // a launcher rendered there would point into the mount, under the record an earlier launch wrote naming it
+    expect(fs.existsSync(path.join(appImage.root, 'userData/shared-server/fornax'))).toBe(false)
+  }, 20_000)
 })

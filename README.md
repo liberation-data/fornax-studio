@@ -296,7 +296,8 @@ Fornax4j Studio's own (it marks it with a `# fornax-studio-launcher` line). Inst
 `fornax list`. The item is disabled when the app was built from a Fornax without fornax-cli.
 
 So that other apps' fornax-api finds Studio's server (fornax4j#1457), Studio writes the account's install record,
-`~/.local/share/fornax/install.json`, at each launch, on macOS and on Linux when no package installed it: it names the
+`~/.local/share/fornax/install.json`, at each launch, on macOS and on Linux when no package installed it, though not
+from a disk image, a copy macOS translocated or an AppImage, which go away when it quits: it names the
 launcher Studio renders into its settings folder (`<userData>/shared-server/fornax`), the bundled server's version,
 `"installedBy": "fornax-studio"`, and `app`, the folder that launcher points into (the `.app`, or the folder the app runs
 from), so a record left by an app since moved or removed is passed over. It writes one only where there is none or the

@@ -25,8 +25,8 @@ function recordFile({ platform, home }) {
 
 /**
  * The folder the launcher depends on, from `root`, where the app's files are (bundledCli's root): on macOS the .app
- * bundle around it; elsewhere the folder the app runs from, its resources folder's (an AppImage's mount, which is gone
- * once it quits, as the launcher's paths into it are).
+ * bundle around it; elsewhere the folder the app runs from, its resources folder's. Never somewhere that goes away when
+ * the app quits (a disk image, a translocated copy, an AppImage's mount): main.cjs writes no record from there.
  */
 function appFolder({ platform, root }) {
   if (platform === 'darwin') {

@@ -212,11 +212,12 @@ function keepInstallInStep() {
   const roots = appRoots();
   const cli = fornaxCommand.bundledCli({ roots });
   if (!cli) return;
+  // An app run from somewhere that goes away when it quits (a Mac's disk image or translocated copy, an AppImage's
+  // mount) points nothing there: not the record, nor the launcher an earlier launch's record names, nor the command. A
+  // server another app started from there would outlive the mount it runs from.
+  if (fornaxCommand.locationProblem({ platform: process.platform, resourcesPath: cli.root })) return;
   const launcher = sharedLauncher(roots);
   if (!app.isPackaged) return;
-  // A Mac app run from its disk image or a translocated copy is somewhere that goes away: neither the record nor the
-  // command is pointed there, over the ones for where it is installed.
-  if (process.platform === 'darwin' && fornaxCommand.locationProblem({ platform: process.platform, resourcesPath: cli.root })) return;
   const done = installRecord.accountRecord({ platform: process.platform, home: os.userInfo().homedir,
     packageManager: installedByPackage(), cli, launcher });
   if (done.result === 'failed') logError('[Electron] Could not write the install record', done.file, 'for other apps:', done.error.message);
