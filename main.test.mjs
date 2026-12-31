@@ -20,9 +20,11 @@ const stub = () => new Proxy(function () {}, {
 const handlers = {}, forks = [], appEvents = new EventEmitter()
 let opened
 const window = new Promise(resolve => { opened = resolve })
+// The account's home as the OS records it (install-record.cjs), always in the temp folder: never the real one.
+require('os').userInfo = () => ({ username: 'alex', uid: process.getuid(), gid: process.getgid(), shell: '/bin/sh', homedir: path.join(root, 'account') })
 const app = Object.assign(stub(), {
   getPath: () => path.join(root, 'userData'), getAppPath: () => path.join(root, 'app'), setPath: () => {},
-  isPackaged: false, requestSingleInstanceLock: () => true, on: (e, f) => appEvents.on(e, f), whenReady: () => Promise.resolve(),
+  isPackaged: process.env.PACKAGED === '1', requestSingleInstanceLock: () => true, on: (e, f) => appEvents.on(e, f), whenReady: () => Promise.resolve(),
   quit: () => process.exit(3),
 })
 const BrowserWindow = function () { opened(); return stub() }
@@ -191,5 +193,20 @@ describe.skipIf(process.platform === 'win32')('the backend started again', () =>
     const { answers, forks, backend } = await run([['studio:server-choice-save', 'shared']], { env: { FAIL_ON: 'studio' } })
     expect(answers[0].message).toBe('Now using the shared server')
     expect(forks).toEqual(['http://127.0.0.1:1', backend])
+  }, 20_000)
+
+  it('renders Studio\'s own launcher at every launch, though Private gets none', async () => {
+    const { root, starts } = await run([])
+    expect(starts).toEqual([{ engine: 'studio' }])
+    expect(fs.readFileSync(path.join(root, 'userData/shared-server/fornax'), 'utf8')).toContain(path.join(root, 'app/server/fornax-cli/lib'))
+  }, 20_000)
+
+  it('writes the account\'s install record when packaged (fornax4j#1457), and none from a checkout', async () => {
+    const record = root => path.join(root, 'account/.local/share/fornax/install.json')
+    const packaged = await run([], { env: { PACKAGED: '1' }, prepare: root => fs.writeFileSync(path.join(root, 'app/server/fornax-cli/lib/fornax-cli-0.4.14.jar'), '') })
+    expect(JSON.parse(fs.readFileSync(record(packaged.root), 'utf8'))).toMatchObject({ format: 1, launcher: path.join(packaged.root, 'userData/shared-server/fornax'),
+      version: '0.4.14', installedBy: 'fornax-studio', app: packaged.root })
+    const unpackaged = await run([])
+    expect(fs.existsSync(record(unpackaged.root))).toBe(false)
   }, 20_000)
 })
